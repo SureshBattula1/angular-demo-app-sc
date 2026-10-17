@@ -7,15 +7,19 @@ import { CompanySchoolService } from '../../../services/school.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { School } from '../../../../core/models/school.model';
 import { SchoolUserSelectionComponent, SchoolUserSelectionData } from '../school-user-selection/school-user-selection.component';
+import { AppLoaderComponent } from '../../../../shared/components/app-loader/app-loader.component';
+import { GlobalLoadingService } from '../../../../core/services/global-loading.service';
+import { inject } from '@angular/core';
 
 @Component({
   selector: 'app-school-view',
   standalone: true,
-  imports: [CommonModule, MaterialModule],
+  imports: [CommonModule, MaterialModule, AppLoaderComponent],
   templateUrl: './school-view.component.html',
   styleUrl: './school-view.component.scss'
 })
 export class SchoolViewComponent implements OnInit {
+  protected readonly globalLoading = inject(GlobalLoadingService);
   school?: School;
   stats?: any;
   isLoading = true;

@@ -31,25 +31,69 @@
         </div>
 
         <div class="form-group">
-          <label for="resMemberSearch">Member *</label>
-          <div class="search-row">
-            <input id="resMemberSearch" [(ngModel)]="memberSearch" (keyup.enter)="searchMembers()" placeholder="Search member name or ID..." class="input-ctrl" />
-            <button mat-flat-button color="primary" (click)="searchMembers()">Search</button>
-          </div>
-          <select *ngIf="memberList.length > 0" [(ngModel)]="formData.member_id" class="input-ctrl mt-2" aria-label="Select Member">
-            <option *ngFor="let m of memberList" [value]="m.id">{{ m.first_name }} {{ m.last_name }}</option>
-          </select>
+          <app-library-member-picker
+            [borrowerType]="formData.borrower_type"
+            [member]="selectedMember"
+            [compact]="true"
+            (memberChange)="onMemberChange($event)">
+          </app-library-member-picker>
         </div>
 
         <div class="form-group">
-          <label for="resBookSearch">Book Title *</label>
-          <div class="search-row">
-            <input id="resBookSearch" [(ngModel)]="bookSearch" (keyup.enter)="searchBooks()" placeholder="Search book title or author..." class="input-ctrl" />
-            <button mat-flat-button color="primary" (click)="searchBooks()">Search</button>
+          <label for="resBookSearch">Book *</label>
+
+          <div class="selected-book-card" *ngIf="selectedBook as book; else bookSearchBox">
+            <div class="book-icon"><mat-icon>menu_book</mat-icon></div>
+            <div class="book-info">
+              <div class="book-title">{{ book.title }}</div>
+              <div class="book-meta">by {{ book.author || 'Unknown' }}<span *ngIf="book.isbn"> · ISBN {{ book.isbn }}</span></div>
+            </div>
+            <span class="avail-chip" [class.none]="!book.available_copies">{{ availabilityLabel(book) }}</span>
+            <button mat-icon-button type="button" (click)="clearBook()" aria-label="Change book">
+              <mat-icon>close</mat-icon>
+            </button>
           </div>
-          <select *ngIf="bookList.length > 0" [(ngModel)]="formData.book_id" class="input-ctrl mt-2" aria-label="Select Book">
-            <option *ngFor="let b of bookList" [value]="b.id">{{ b.title }} (by {{ b.author }})</option>
-          </select>
+
+          <ng-template #bookSearchBox>
+            <div class="suggest-wrapper">
+              <div class="search-input-shell">
+                <mat-icon>search</mat-icon>
+                <input
+                  id="resBookSearch"
+                  [(ngModel)]="bookSearch"
+                  (ngModelChange)="onBookInput()"
+                  (focus)="onBookFocus()"
+                  (blur)="closeBookDropdown()"
+                  (keydown)="onBookKeydown($event)"
+                  placeholder="Type book title, author or ISBN..."
+                  autocomplete="off"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-controls="resBookSuggestions"
+                  [attr.aria-expanded]="bookDropdownOpen" />
+                <mat-icon class="spin" *ngIf="bookLoading">autorenew</mat-icon>
+              </div>
+
+              <div class="suggest-panel" id="resBookSuggestions" *ngIf="bookDropdownOpen" role="listbox">
+                <button
+                  type="button"
+                  class="suggest-row"
+                  *ngFor="let b of bookResults; let i = index"
+                  [class.active]="i === bookActiveIndex"
+                  (mousedown)="$event.preventDefault(); selectBook(b)"
+                  role="option"
+                  [attr.aria-selected]="i === bookActiveIndex">
+                  <div class="book-icon sm"><mat-icon>menu_book</mat-icon></div>
+                  <div class="row-main">
+                    <div class="row-title">{{ b.title }}</div>
+                    <div class="row-sub">by {{ b.author || 'Unknown' }}<span *ngIf="b.isbn"> · ISBN {{ b.isbn }}</span></div>
+                  </div>
+                  <span class="avail-chip" [class.none]="!b.available_copies">{{ availabilityLabel(b) }}</span>
+                </button>
+                <div class="suggest-empty" *ngIf="!bookResults.length">No books match this title, author or ISBN.</div>
+              </div>
+            </div>
+          </ng-template>
         </div>
 
         <div class="form-group">
@@ -60,7 +104,7 @@
 
       <div class="modal-footer">
         <button mat-button (click)="closeModal()">Cancel</button>
-        <button mat-flat-button color="primary" [disabled]="!formData.book_id || !formData.member_id" (click)="saveReservation()">
+        <button mat-flat-button color="primary" [disabled]="!formData.book_id || !formData.member_id || saving" (click)="saveReservation()">
           <mat-icon>check</mat-icon> Confirm Hold
         </button>
       </div>

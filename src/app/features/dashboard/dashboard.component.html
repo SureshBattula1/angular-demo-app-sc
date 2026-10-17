@@ -71,9 +71,8 @@
   </div>
 
   <!-- Loading State -->
-  <div *ngIf="loading" class="loading-container">
-    <mat-spinner diameter="50"></mat-spinner>
-    <p>Loading dashboard...</p>
+  <div *ngIf="loading && !globalLoader.visible()" class="loading-container">
+    <app-loader message="Loading dashboard..."></app-loader>
   </div>
 
   <!-- Error State -->
@@ -422,9 +421,8 @@
     </div>
 
     <!-- Loading State -->
-    <div *ngIf="loading" class="loading-container">
-      <mat-spinner diameter="50"></mat-spinner>
-      <p>Loading dashboard...</p>
+    <div *ngIf="loading && !globalLoader.visible()" class="loading-container">
+      <app-loader message="Loading dashboard..."></app-loader>
     </div>
 
     <!-- Error State -->

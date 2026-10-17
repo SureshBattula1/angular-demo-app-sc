@@ -1,5 +1,5 @@
 <div class="view-container">
-  
+
   <!-- 1. Header Card (Pattern from branches/view) -->
   <mat-card class="view-header-card">
     <mat-card-content>
@@ -27,18 +27,12 @@
 
         <!-- Mode Toggle in Header (Workspace vs Directory) -->
         <div class="header-view-actions">
-          <button
-            mat-flat-button
-            [class.active-header-btn]="activeView === 'workspace'"
-            class="header-toggle-btn"
+          <button mat-flat-button [class.active-header-btn]="activeView === 'workspace'" class="header-toggle-btn"
             (click)="activeView = 'workspace'">
             <mat-icon>group_add</mat-icon>
             Class Workspace
           </button>
-          <button
-            mat-flat-button
-            [class.active-header-btn]="activeView === 'directory'"
-            class="header-toggle-btn"
+          <button mat-flat-button [class.active-header-btn]="activeView === 'directory'" class="header-toggle-btn"
             (click)="activeView = 'directory'">
             <mat-icon>badge</mat-icon>
             Directory ({{ assignments.length }})
@@ -103,7 +97,7 @@
   <!-- VIEW 1: CLASS-BASED ASSIGNMENT WORKSPACE                              -->
   <!-- ===================================================================== -->
   <div *ngIf="activeView === 'workspace'" class="workspace-wrapper">
-    
+
     <!-- 3. Class / Grade Cards Strip (Patterned after branch facilities & stat badges) -->
     <mat-card class="class-selector-card">
       <mat-card-header>
@@ -115,11 +109,9 @@
       </mat-card-header>
       <mat-card-content>
         <div class="class-cards-strip">
-          
+
           <!-- ALL CLASSES CARD -->
-          <div
-            class="class-summary-card all-card"
-            [class.selected]="selectedGrade === ''"
+          <div class="class-summary-card all-card" [class.selected]="selectedGrade === ''"
             (click)="selectClassCard('')">
             <div class="card-top">
               <div class="card-icon-avatar all-icon">
@@ -135,9 +127,7 @@
               <span class="metric-total">/ {{ allClassesSummary.total_students }}</span>
             </div>
             <div class="mini-progress-bar">
-              <div
-                class="progress-fill"
-                [style.width.%]="allClassesSummary.coverage_percent">
+              <div class="progress-fill" [style.width.%]="allClassesSummary.coverage_percent">
               </div>
             </div>
             <div class="card-footer-text">
@@ -147,11 +137,8 @@
           </div>
 
           <!-- INDIVIDUAL GRADE CARDS -->
-          <div
-            *ngFor="let card of classCards"
-            class="class-summary-card"
-            [class.selected]="selectedGrade === card.grade_value"
-            (click)="selectClassCard(card.grade_value)">
+          <div *ngFor="let card of classCards" class="class-summary-card"
+            [class.selected]="selectedGrade === card.grade_value" (click)="selectClassCard(card.grade_value)">
             <div class="card-top">
               <div class="card-icon-avatar">
                 {{ card.label.substring(0, 3) }}
@@ -166,9 +153,7 @@
               <span class="metric-total">/ {{ card.total_students }}</span>
             </div>
             <div class="mini-progress-bar">
-              <div
-                class="progress-fill"
-                [style.width.%]="card.coverage_percent"
+              <div class="progress-fill" [style.width.%]="card.coverage_percent"
                 [class.high]="card.coverage_percent >= 50"
                 [class.med]="card.coverage_percent > 0 && card.coverage_percent < 50"
                 [class.none]="card.coverage_percent === 0">
@@ -191,7 +176,7 @@
 
     <!-- 4. Dual-Pane Master Detail (Patterned after .view-details-grid) -->
     <div class="workspace-dual-pane">
-      
+
       <!-- LEFT PANE: STUDENT CHECKLIST -->
       <mat-card class="detail-card roster-card">
         <mat-card-header>
@@ -203,70 +188,54 @@
             {{ selectedCount }} Selected
           </div>
         </mat-card-header>
-        
+
         <mat-card-content>
           <!-- Section filter chips -->
-          <div class="section-chips-row" *ngIf="sections.length > 0">
+          <div class="section-chips-row" *ngIf="selectedGrade">
             <span class="chips-label">Section:</span>
-            <button
-              type="button"
-              class="section-chip-btn"
-              [class.active]="selectedSection === ''"
-              (click)="selectSection('')">
-              All Sections
-            </button>
-            <button
-              *ngFor="let sec of sections"
-              type="button"
-              class="section-chip-btn"
-              [class.active]="selectedSection === sec.value"
-              (click)="selectSection(sec.value)">
-              {{ sec.label }}
-            </button>
+            <ng-container *ngIf="loadingSections">
+              <mat-spinner diameter="16"></mat-spinner>
+            </ng-container>
+            <ng-container *ngIf="!loadingSections">
+              <button type="button" class="section-chip-btn" [class.active]="selectedSection === ''"
+                (click)="selectSection('')">
+                All Sections
+              </button>
+              <button *ngFor="let sec of sections" type="button" class="section-chip-btn"
+                [class.active]="selectedSection === sec.value" (click)="selectSection(sec.value)">
+                {{ sec.label }}
+              </button>
+              <span class="chips-label" *ngIf="sections.length === 0">No sections configured for this class</span>
+            </ng-container>
           </div>
 
           <!-- Search & Status Row -->
           <div class="search-filter-row">
             <div class="search-input-wrapper">
               <mat-icon class="search-icon">search</mat-icon>
-              <input
-                type="text"
-                class="custom-search-input"
-                placeholder="Search student by name, admission no, roll no..."
-                [(ngModel)]="studentSearch"
+              <input type="text" class="custom-search-input"
+                placeholder="Search student by name, admission no, roll no..." [(ngModel)]="studentSearch"
                 (input)="onSearchChange()">
-              <button
-                *ngIf="studentSearch"
-                type="button"
-                class="clear-search-btn"
+              <button *ngIf="studentSearch" type="button" class="clear-search-btn"
                 (click)="studentSearch = ''; onSearchChange()">
                 <mat-icon>close</mat-icon>
               </button>
             </div>
 
             <div class="status-toggle-group">
-              <button
-                type="button"
-                class="status-toggle-btn"
-                [class.active]="statusFilter === 'all'"
+              <button type="button" class="status-toggle-btn" [class.active]="statusFilter === 'all'"
                 (click)="setStatusFilter('all')">
                 All ({{ allLoadedStudents.length }})
               </button>
-              <button
-                type="button"
-                class="status-toggle-btn unassigned-tab"
-                [class.active]="statusFilter === 'unassigned'"
-                (click)="setStatusFilter('unassigned')">
+              <button type="button" class="status-toggle-btn unassigned-tab"
+                [class.active]="statusFilter === 'unassigned'" (click)="setStatusFilter('unassigned')">
                 <mat-icon class="btn-icon">person_add</mat-icon>
-                Unassigned ({{ allClassesSummary.unassigned_count }})
+                Unassigned ({{ rosterUnassignedCount }})
               </button>
-              <button
-                type="button"
-                class="status-toggle-btn assigned-tab"
-                [class.active]="statusFilter === 'assigned'"
+              <button type="button" class="status-toggle-btn assigned-tab" [class.active]="statusFilter === 'assigned'"
                 (click)="setStatusFilter('assigned')">
                 <mat-icon class="btn-icon">check</mat-icon>
-                Assigned ({{ allClassesSummary.assigned_count }})
+                Assigned ({{ rosterAssignedCount }})
               </button>
             </div>
           </div>
@@ -275,12 +244,8 @@
           <div class="selection-action-bar">
             <div class="checklist-toggle-wrapper">
               <label class="custom-checkbox-label">
-                <input
-                  type="checkbox"
-                  [checked]="isAllSelected()"
-                  [indeterminate]="isPartiallySelected()"
-                  [disabled]="unassignedInView.length === 0"
-                  (change)="toggleSelectAll($event.target.checked)">
+                <input type="checkbox" [checked]="isAllSelected()" [indeterminate]="isPartiallySelected()"
+                  [disabled]="unassignedInView.length === 0" (change)="toggleSelectAll($event.target.checked)">
                 <span class="custom-checkbox-text">
                   <strong>Select All Unassigned</strong> in view ({{ unassignedInView.length }})
                 </span>
@@ -310,11 +275,7 @@
             </div>
             <div class="alert-actions">
               <button type="button" class="btn-cancel" (click)="cancelUnassign()">Cancel</button>
-              <button
-                type="button"
-                class="btn-danger"
-                [disabled]="deletingAssignment"
-                (click)="confirmUnassign()">
+              <button type="button" class="btn-danger" [disabled]="deletingAssignment" (click)="confirmUnassign()">
                 <mat-spinner diameter="14" *ngIf="deletingAssignment"></mat-spinner>
                 <span>{{ deletingAssignment ? 'Removing...' : 'Yes, Remove' }}</span>
               </button>
@@ -334,35 +295,21 @@
             </div>
             <h3>No Students Found</h3>
             <p>No students match your selected class, section, status, or search query.</p>
-            <button
-              type="button"
-              class="reset-filters-btn"
-              (click)="selectedGrade = ''; selectedSection = ''; studentSearch = ''; statusFilter = 'all'; applyStudentFilters()">
+            <button type="button" class="reset-filters-btn" (click)="resetFilters()">
               Reset Filters
             </button>
           </div>
 
           <!-- Student Roster List -->
           <div class="student-roster-list" *ngIf="!loadingStudents && displayedStudents.length > 0">
-            <div
-              *ngFor="let s of displayedStudents"
-              class="student-row-card"
-              [class.is-selected]="s.selected"
-              [class.is-assigned]="s.is_assigned"
-              (click)="toggleStudent(s)">
-              
+            <div *ngFor="let s of displayedStudents" class="student-row-card" [class.is-selected]="s.selected"
+              [class.is-assigned]="s.is_assigned" (click)="toggleStudent(s)">
+
               <!-- Checkbox column -->
               <div class="checkbox-col" (click)="$event.stopPropagation()">
-                <input
-                  *ngIf="!s.is_assigned"
-                  type="checkbox"
-                  class="row-checkbox"
-                  [(ngModel)]="s.selected"
+                <input *ngIf="!s.is_assigned" type="checkbox" class="row-checkbox" [(ngModel)]="s.selected"
                   (change)="toggleStudent(s)">
-                <span
-                  *ngIf="s.is_assigned"
-                  class="assigned-lock-icon"
-                  title="Already assigned to transport.">
+                <span *ngIf="s.is_assigned" class="assigned-lock-icon" title="Already assigned to transport.">
                   <mat-icon>check_circle</mat-icon>
                 </span>
               </div>
@@ -376,7 +323,8 @@
               <div class="student-details-col">
                 <div class="student-name-line">
                   <span class="student-name">{{ s.full_name }}</span>
-                  <span class="class-tag">{{ s.class_name || 'Class' }} <span *ngIf="s.section_name">- {{ s.section_name }}</span></span>
+                  <span class="class-tag">{{ s.class_name || 'Class' }} <span *ngIf="s.section_name">- {{ s.section_name
+                      }}</span></span>
                 </div>
                 <div class="student-meta-line">
                   <span class="meta-item" *ngIf="s.admission_number">
@@ -420,31 +368,19 @@
               <!-- In-Line Row Actions -->
               <div class="student-actions-col" (click)="$event.stopPropagation()">
                 <!-- Action for Unassigned: Quick Single Assign -->
-                <button
-                  *ngIf="!s.is_assigned"
-                  mat-stroked-button
-                  color="primary"
-                  class="quick-assign-btn"
-                  title="Assign only this student"
-                  (click)="quickAssignStudent(s)">
+                <button *ngIf="!s.is_assigned" mat-stroked-button color="primary" class="quick-assign-btn"
+                  title="Assign only this student" (click)="quickAssignStudent(s)">
                   <mat-icon>edit_note</mat-icon>
                   Assign
                 </button>
 
                 <!-- Actions for Already Assigned: Edit On-Screen or Unassign -->
                 <div class="assigned-actions-group" *ngIf="s.is_assigned">
-                  <button
-                    mat-icon-button
-                    color="primary"
-                    title="Edit assignment in right panel"
+                  <button mat-icon-button color="primary" title="Edit assignment in right panel"
                     (click)="openInScreenEdit(s)">
                     <mat-icon>edit</mat-icon>
                   </button>
-                  <button
-                    mat-icon-button
-                    color="warn"
-                    title="Unassign student"
-                    (click)="promptUnassign(s)">
+                  <button mat-icon-button color="warn" title="Unassign student" (click)="promptUnassign(s)">
                     <mat-icon>delete_outline</mat-icon>
                   </button>
                 </div>
@@ -456,30 +392,26 @@
 
       <!-- RIGHT PANE: IN-SCREEN INTERACTIVE ASSIGNMENT STATION -->
       <mat-card class="detail-card station-card" [class.edit-mode]="stationMode === 'edit'">
-        
+
         <!-- Header -->
         <mat-card-header>
           <mat-card-title>
             <mat-icon>{{ stationMode === 'edit' ? 'edit_calendar' : 'alt_route' }}</mat-icon>
             {{ stationMode === 'edit' ? 'Edit Transport Assignment' : 'Transport Assignment Station' }}
           </mat-card-title>
-          <button
-            *ngIf="stationMode === 'edit'"
-            mat-icon-button
-            class="close-edit-btn"
-            (click)="cancelInScreenEdit()"
+          <button *ngIf="stationMode === 'edit'" mat-icon-button class="close-edit-btn" (click)="cancelInScreenEdit()"
             title="Cancel Edit">
             <mat-icon>close</mat-icon>
           </button>
         </mat-card-header>
 
         <mat-card-content>
-          
+
           <!-- ============================================================== -->
           <!-- MODE 1: BULK / CHECKLIST ASSIGNMENT STATION                    -->
           <!-- ============================================================== -->
           <div *ngIf="stationMode === 'bulk'">
-            
+
             <!-- Idle prompt when 0 students selected -->
             <div class="station-idle-box" *ngIf="selectedCount === 0">
               <div class="idle-illustration">
@@ -508,7 +440,7 @@
 
             <!-- Form content when 1+ selected -->
             <div class="station-form-body" *ngIf="selectedCount > 0">
-              
+
               <!-- Selected Batch Summary -->
               <div class="selected-batch-summary">
                 <div class="batch-title-row">
@@ -533,10 +465,7 @@
               <div class="form-group">
                 <mat-form-field appearance="outline" class="w-full">
                   <mat-label>Target Route *</mat-label>
-                  <mat-select
-                    [(ngModel)]="targetRouteId"
-                    (selectionChange)="onRouteChange($event.value)"
-                    required>
+                  <mat-select [(ngModel)]="targetRouteId" (selectionChange)="onRouteChange($event.value)" required>
                     <mat-option *ngFor="let r of routes" [value]="r.id">
                       <strong>{{ r.route_name }}</strong> ({{ r.route_number }}) - Annual: ₹{{ r.fare }}
                     </mat-option>
@@ -548,9 +477,7 @@
               <div class="form-group">
                 <mat-form-field appearance="outline" class="w-full">
                   <mat-label>Pickup Stop</mat-label>
-                  <mat-select
-                    [(ngModel)]="targetPickupStopId"
-                    (selectionChange)="onPickupStopChange($event.value)"
+                  <mat-select [(ngModel)]="targetPickupStopId" (selectionChange)="onPickupStopChange($event.value)"
                     [disabled]="!targetRouteId || routeStops.length === 0">
                     <mat-option [value]="null">-- Default Route Origin --</mat-option>
                     <mat-option *ngFor="let stop of routeStops" [value]="stop.id">
@@ -565,9 +492,7 @@
               <div class="form-group">
                 <mat-form-field appearance="outline" class="w-full">
                   <mat-label>Drop Stop</mat-label>
-                  <mat-select
-                    [(ngModel)]="targetDropStopId"
-                    (selectionChange)="onDropStopChange($event.value)"
+                  <mat-select [(ngModel)]="targetDropStopId" (selectionChange)="onDropStopChange($event.value)"
                     [disabled]="!targetRouteId || routeStops.length === 0">
                     <mat-option [value]="null">-- Default Route Destination --</mat-option>
                     <mat-option *ngFor="let stop of routeStops" [value]="stop.id">
@@ -582,12 +507,7 @@
               <div class="form-group">
                 <mat-form-field appearance="outline" class="w-full">
                   <mat-label>Annual Transport Fee (₹ / Year) *</mat-label>
-                  <input
-                    matInput
-                    type="number"
-                    min="0"
-                    [(ngModel)]="targetAnnualFee"
-                    placeholder="e.g. 15000">
+                  <input matInput type="number" min="0" [(ngModel)]="targetAnnualFee" placeholder="e.g. 15000">
                   <span matSuffix class="field-suffix-tag">/ student / year</span>
                 </mat-form-field>
               </div>
@@ -631,12 +551,8 @@
               </div>
 
               <!-- Primary Submit Button -->
-              <button
-                mat-raised-button
-                color="primary"
-                class="w-full submit-main-btn"
-                [disabled]="selectedCount === 0 || !targetRouteId || submittingBulk"
-                (click)="submitBulkAssignment()">
+              <button mat-raised-button color="primary" class="w-full submit-main-btn"
+                [disabled]="selectedCount === 0 || !targetRouteId || submittingBulk" (click)="submitBulkAssignment()">
                 <mat-spinner diameter="18" *ngIf="submittingBulk"></mat-spinner>
                 <mat-icon *ngIf="!submittingBulk">verified</mat-icon>
                 <span>Assign {{ selectedCount }} Students (Annual ₹{{ (targetAnnualFee || 0).toLocaleString() }})</span>
@@ -648,7 +564,7 @@
           <!-- MODE 2: IN-SCREEN SINGLE STUDENT EDIT STATION (NO MODAL)       -->
           <!-- ============================================================== -->
           <div *ngIf="stationMode === 'edit'" class="edit-form-wrapper">
-            
+
             <!-- Student Banner -->
             <div class="edit-student-banner">
               <div class="banner-avatar">
@@ -667,10 +583,7 @@
             <div class="form-group">
               <mat-form-field appearance="outline" class="w-full">
                 <mat-label>Assigned Route *</mat-label>
-                <mat-select
-                  [(ngModel)]="editRouteId"
-                  (selectionChange)="onEditRouteChange($event.value)"
-                  required>
+                <mat-select [(ngModel)]="editRouteId" (selectionChange)="onEditRouteChange($event.value)" required>
                   <mat-option *ngFor="let r of routes" [value]="r.id">
                     {{ r.route_name }} ({{ r.route_number }}) - Fare: ₹{{ r.fare }}
                   </mat-option>
@@ -738,10 +651,7 @@
               <button mat-button (click)="cancelInScreenEdit()">
                 Cancel
               </button>
-              <button
-                mat-raised-button
-                color="primary"
-                [disabled]="!editRouteId || savingEdit"
+              <button mat-raised-button color="primary" [disabled]="!editRouteId || savingEdit"
                 (click)="saveInScreenEdit()">
                 <mat-spinner diameter="16" *ngIf="savingEdit"></mat-spinner>
                 <mat-icon *ngIf="!savingEdit">save</mat-icon>
@@ -771,10 +681,7 @@
             <mat-icon [class.spin]="loadingAssignments">refresh</mat-icon>
             Refresh Roster
           </button>
-          <button
-            mat-raised-button
-            color="primary"
-            (click)="activeView = 'workspace'">
+          <button mat-raised-button color="primary" (click)="activeView = 'workspace'">
             <mat-icon>add_circle_outline</mat-icon>
             Assign New Students
           </button>
@@ -785,16 +692,10 @@
         <!-- Top Search Bar -->
         <div class="directory-search-wrapper">
           <mat-icon class="search-icon">search</mat-icon>
-          <input
-            type="text"
-            class="directory-search-input"
+          <input type="text" class="directory-search-input"
             placeholder="Search passenger by student name, admission no, class, route, or stop..."
-            [(ngModel)]="assignmentSearch"
-            (input)="filterDirectoryAssignments()">
-          <button
-            *ngIf="assignmentSearch"
-            type="button"
-            class="clear-search-btn"
+            [(ngModel)]="assignmentSearch" (input)="filterDirectoryAssignments()">
+          <button *ngIf="assignmentSearch" type="button" class="clear-search-btn"
             (click)="assignmentSearch = ''; filterDirectoryAssignments()">
             <mat-icon>close</mat-icon>
           </button>
@@ -813,11 +714,7 @@
           </div>
           <div class="alert-actions">
             <button type="button" class="btn-cancel" (click)="cancelUnassign()">Cancel</button>
-            <button
-              type="button"
-              class="btn-danger"
-              [disabled]="deletingAssignment"
-              (click)="confirmUnassign()">
+            <button type="button" class="btn-danger" [disabled]="deletingAssignment" (click)="confirmUnassign()">
               <mat-spinner diameter="14" *ngIf="deletingAssignment"></mat-spinner>
               <span>{{ deletingAssignment ? 'Removing...' : 'Yes, Remove Assignment' }}</span>
             </button>
@@ -865,7 +762,8 @@
                 </td>
                 <td>
                   <div class="route-cell-title">{{ a.route_name }}</div>
-                  <div class="cell-sub">{{ a.route_number }} <span *ngIf="a.vehicle_number">({{ a.vehicle_number }})</span></div>
+                  <div class="cell-sub">{{ a.route_number }} <span *ngIf="a.vehicle_number">({{ a.vehicle_number
+                      }})</span></div>
                 </td>
                 <td>
                   <div class="stop-name">{{ a.pickup_stop_name || a.stop_name || 'Route Origin' }}</div>
@@ -895,18 +793,11 @@
                 </td>
                 <td class="text-right">
                   <div class="table-actions-cell">
-                    <button
-                      mat-icon-button
-                      color="primary"
-                      title="Edit assignment in workspace"
+                    <button mat-icon-button color="primary" title="Edit assignment in workspace"
                       (click)="activeView = 'workspace'; openInScreenEdit(a)">
                       <mat-icon>edit</mat-icon>
                     </button>
-                    <button
-                      mat-icon-button
-                      color="warn"
-                      title="Unassign student"
-                      (click)="promptUnassign(a)">
+                    <button mat-icon-button color="warn" title="Unassign student" (click)="promptUnassign(a)">
                       <mat-icon>delete_outline</mat-icon>
                     </button>
                   </div>

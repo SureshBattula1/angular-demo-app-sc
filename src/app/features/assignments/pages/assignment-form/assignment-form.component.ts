@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, Subscription, debounceTime } from 'rxjs';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
@@ -32,7 +32,7 @@ interface OptionItem {
 @Component({
   selector: 'app-assignment-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MaterialModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, MaterialModule],
   templateUrl: './assignment-form.component.html',
   styleUrls: ['./assignment-form.component.scss']
 })
@@ -86,6 +86,8 @@ export class AssignmentFormComponent implements OnInit, OnDestroy {
   sections: OptionItem[] = [];
   subjects: OptionItem[] = [];
   students: EligibleStudent[] = [];
+  filteredStudents: EligibleStudent[] = [];
+  studentSearchQuery = '';
   selectedStudentIds = new Set<string>();
   attachments: AssignmentAttachment[] = [];
   recipientPreview: { students: number; teachers: number; admins: number } | null = null;
@@ -138,7 +140,7 @@ export class AssignmentFormComponent implements OnInit, OnDestroy {
     );
     this.subscriptions.push(
       this.form.controls.audience_mode.valueChanges.subscribe(mode => {
-        if (!this.isEditMode && mode === 'custom' && this.form.controls.grade.value) {
+        if (mode === 'custom' && this.form.controls.grade.value && (!this.students.length || !this.isEditMode)) {
           this.loadEligibleStudents();
         }
         this.queuePreview();
@@ -212,6 +214,46 @@ export class AssignmentFormComponent implements OnInit, OnDestroy {
     if (checked) {
       this.students.forEach(student => this.selectedStudentIds.add(String(student.id)));
     }
+    this.queuePreview();
+  }
+
+  applyStudentFilter(): void {
+    const q = (this.studentSearchQuery || '').trim().toLowerCase();
+    if (!q) {
+      this.filteredStudents = [...this.students];
+      return;
+    }
+    this.filteredStudents = this.students.filter(s =>
+      (s.name && s.name.toLowerCase().includes(q)) ||
+      (s.admission_number && s.admission_number.toLowerCase().includes(q))
+    );
+  }
+
+  clearStudentSearch(): void {
+    this.studentSearchQuery = '';
+    this.applyStudentFilter();
+  }
+
+  isAllFilteredSelected(): boolean {
+    if (!this.filteredStudents.length) return false;
+    return this.filteredStudents.every(s => this.selectedStudentIds.has(String(s.id)));
+  }
+
+  isFilteredIndeterminate(): boolean {
+    if (!this.filteredStudents.length) return false;
+    const count = this.filteredStudents.filter(s => this.selectedStudentIds.has(String(s.id))).length;
+    return count > 0 && count < this.filteredStudents.length;
+  }
+
+  selectAllFilteredStudents(checked: boolean): void {
+    this.filteredStudents.forEach(student => {
+      const key = String(student.id);
+      if (checked) {
+        this.selectedStudentIds.add(key);
+      } else {
+        this.selectedStudentIds.delete(key);
+      }
+    });
     this.queuePreview();
   }
 
@@ -326,6 +368,12 @@ export class AssignmentFormComponent implements OnInit, OnDestroy {
 
     this.submitting = true;
     if (this.isEditMode && this.assignmentId) {
+      if (value.audience_mode === 'custom' && this.selectedStudentIds.size === 0) {
+        this.errorHandler.showError('Select at least one student for a custom audience.');
+        this.submitting = false;
+        return;
+      }
+
       this.assignmentService
         .updateAssignment(this.assignmentId, {
           title: (value.title || '').trim(),
@@ -336,7 +384,9 @@ export class AssignmentFormComponent implements OnInit, OnDestroy {
           assignment_type: value.assignment_type,
           attachments: this.attachments,
           is_published: value.is_published,
-          notify: true
+          notify: true,
+          audience_mode: value.audience_mode,
+          student_ids: value.audience_mode === 'custom' ? Array.from(this.selectedStudentIds) : []
         })
         .subscribe({
           next: response => {
@@ -490,11 +540,14 @@ export class AssignmentFormComponent implements OnInit, OnDestroy {
       .subscribe({
         next: response => {
           this.students = response.data || [];
+          this.applyStudentFilter();
           this.loadingStudents = false;
           this.queuePreview();
         },
         error: error => {
           this.errorHandler.showError(error);
+          this.students = [];
+          this.filteredStudents = [];
           this.loadingStudents = false;
         }
       });
@@ -543,6 +596,9 @@ export class AssignmentFormComponent implements OnInit, OnDestroy {
         });
         this.attachments = [...(assignment.attachments || [])];
         this.selectedStudentIds = new Set((assignment.student_ids || []).map(studentId => String(studentId)));
+        if (assignment.grade) {
+          this.loadEligibleStudents();
+        }
         if (branchId) {
           this.syncBranchSelection(branchId);
         }

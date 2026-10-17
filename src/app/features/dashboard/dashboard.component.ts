@@ -13,12 +13,14 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
 import { BarChartComponent, BarChartData } from '../../shared/components/charts/bar-chart/bar-chart.component';
 import { DoughnutChartComponent, DoughnutChartData } from '../../shared/components/charts/doughnut-chart/doughnut-chart.component';
+import { AppLoaderComponent } from '../../shared/components/app-loader/app-loader.component';
 import { DashboardService } from './dashboard.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchService } from '../branches/services/branch.service';
 import { BranchService as BranchAccessService } from '../../core/services/branch.service';
 import { canShowBranchSelector, resolveDefaultBranchId } from '../../core/utils/branch-selection.util';
 import { ThemeService } from '../../core/services/theme.service';
+import { GlobalLoadingService } from '../../core/services/global-loading.service';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
@@ -39,7 +41,8 @@ import { Subscription } from 'rxjs';
     MatNativeDateModule,
     MatSelectModule,
     BarChartComponent,
-    DoughnutChartComponent
+    DoughnutChartComponent,
+    AppLoaderComponent
   ],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss']
@@ -95,6 +98,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private subscriptions: Subscription[] = [];
   private autoRefreshInterval: any;
   private themeService = inject(ThemeService);
+  protected readonly globalLoader = inject(GlobalLoadingService);
 
   constructor(
     private dashboardService: DashboardService,
@@ -258,7 +262,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
     
     // SINGLE API CALL - gets everything!
-    const statsSub = this.dashboardService.getComprehensiveStats(params).subscribe({
+    const stats$ = this.dashboardService.getComprehensiveStats(params);
+    const statsSub = (showLoader ? stats$ : this.globalLoader.silent(stats$)).subscribe({
       next: (response) => {
         if (response.success && response.data) {
           this.dashboardData = response.data;

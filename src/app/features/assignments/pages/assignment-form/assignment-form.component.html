@@ -192,28 +192,49 @@
             <span *ngIf="recipientPreview.teachers"> · {{ recipientPreview.teachers }} teachers notified</span>
           </div>
 
-          <div class="student-picker" *ngIf="form.controls.audience_mode.value === 'custom' && !isEditMode">
+          <div class="student-picker" *ngIf="form.controls.audience_mode.value === 'custom'">
+            <div class="student-picker__search">
+              <mat-form-field appearance="outline" class="student-filter-field" subscriptSizing="dynamic">
+                <mat-label>Filter Students (Name, Admission No)</mat-label>
+                <input 
+                  matInput 
+                  [(ngModel)]="studentSearchQuery" 
+                  [ngModelOptions]="{standalone: true}"
+                  (ngModelChange)="applyStudentFilter()" 
+                  placeholder="Type name or admission number...">
+                <mat-icon matPrefix>search</mat-icon>
+                <button mat-icon-button matSuffix *ngIf="studentSearchQuery" (click)="clearStudentSearch()" type="button" aria-label="Clear">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </mat-form-field>
+            </div>
+
             <div class="student-picker__toolbar">
               <mat-checkbox
-                [checked]="students.length > 0 && selectedStudentIds.size === students.length"
-                [indeterminate]="selectedStudentIds.size > 0 && selectedStudentIds.size < students.length"
-                (change)="selectAllStudents($event.checked)">
-                Select all
+                [checked]="filteredStudents.length > 0 && isAllFilteredSelected()"
+                [indeterminate]="isFilteredIndeterminate()"
+                (change)="selectAllFilteredStudents($event.checked)">
+                Select all ({{ filteredStudents.length }} shown)
               </mat-checkbox>
+              <span class="selected-badge" *ngIf="selectedStudentIds.size > 0">
+                {{ selectedStudentIds.size }} selected
+              </span>
               <span class="muted" *ngIf="loadingStudents">Loading students…</span>
             </div>
-            <div class="student-list" *ngIf="students.length; else noStudents">
-              <label class="student-row" *ngFor="let student of students">
+            <div class="student-list" *ngIf="filteredStudents.length; else noStudents">
+              <label class="student-row" *ngFor="let student of filteredStudents">
                 <mat-checkbox
                   [checked]="isStudentSelected(student.id)"
                   (change)="toggleStudent(student.id, $event.checked)">
-                  {{ student.name }}
-                  <span class="muted" *ngIf="student.admission_number"> · {{ student.admission_number }}</span>
+                  <span class="student-name">{{ student.name }}</span>
+                  <span class="muted" *ngIf="student.admission_number"> &bull; Adm: {{ student.admission_number }}</span>
                 </mat-checkbox>
               </label>
             </div>
             <ng-template #noStudents>
-              <p class="muted" *ngIf="!loadingStudents">No students found for this class{{ form.controls.section.value ? ' and section' : '' }}.</p>
+              <p class="muted" *ngIf="!loadingStudents">
+                {{ studentSearchQuery ? 'No students matching "' + studentSearchQuery + '"' : 'No students found for this class' + (form.controls.section.value ? ' and section' : '') + '.' }}
+              </p>
             </ng-template>
           </div>
         </div>

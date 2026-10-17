@@ -260,6 +260,26 @@ mat-form-field {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   background: var(--white);
+  overflow: hidden;
+}
+
+.student-picker__search {
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-bottom: 1px solid var(--divider-color);
+  background: var(--gray-50, #f9fafb);
+
+  .student-filter-field {
+    width: 100%;
+
+    ::ng-deep .mat-mdc-text-field-wrapper {
+      background-color: white !important;
+      border-radius: var(--radius-sm);
+    }
+
+    ::ng-deep .mat-mdc-form-field-subscript-wrapper {
+      display: none;
+    }
+  }
 }
 
 .student-picker__toolbar {
@@ -268,6 +288,16 @@ mat-form-field {
   justify-content: space-between;
   padding: var(--spacing-sm) var(--spacing-md);
   border-bottom: 1px solid var(--divider-color);
+  background: var(--white);
+}
+
+.selected-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary-color);
+  background: rgba(25, 118, 210, 0.08);
+  padding: 3px 8px;
+  border-radius: 12px;
 }
 
 .student-list {

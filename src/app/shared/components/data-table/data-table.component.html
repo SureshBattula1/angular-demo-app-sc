@@ -266,8 +266,8 @@
   </mat-paginator>
   
   <!-- Loading Overlay -->
-  <div class="loading-overlay" *ngIf="loading">
-    <mat-spinner></mat-spinner>
+  <div class="loading-overlay" *ngIf="shouldShowLocalLoader">
+    <app-loader message="Loading"></app-loader>
   </div>
   
   <!-- Advanced Search Sidebar -->

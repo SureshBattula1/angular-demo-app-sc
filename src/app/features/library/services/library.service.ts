@@ -7,6 +7,7 @@ import {
   BorrowerType,
   LibraryDashboardSummary,
   CirculationTrend,
+  DeskCopySuggestion,
   LibraryCategory,
   LibraryAuthor,
   LibraryPublisher,
@@ -17,7 +18,8 @@ import {
   LibraryMember,
   LibraryReservation,
   LibraryFine,
-  LibraryProcurement
+  LibraryProcurement,
+  ReturnFineAction
 } from '../../../core/models/library.model';
 
 @Injectable({
@@ -221,11 +223,22 @@ export class LibraryService {
     return this.apiService.post<BookIssue>(`/book-issues/${issueId}/return`, { collect_fine: collectFine });
   }
 
+  lookupDeskCopies(params: {
+    q: string;
+    mode: 'issue' | 'return';
+    branch_id?: string | number;
+    limit?: number;
+  }): Observable<ApiResponse<DeskCopySuggestion[]>> {
+    return this.apiService.get<DeskCopySuggestion[]>(`${this.LIB_ENDPOINT}/circulation/copy-lookup`, params, { loader: false });
+  }
+
   returnViaDesk(payload: {
     issue_id?: string | number;
     barcode?: string;
     return_date?: string;
     collect_fine?: boolean;
+    fine_action?: ReturnFineAction;
+    waive_reason?: string;
     copy_condition?: string;
     payment_method?: string;
     remarks?: string;

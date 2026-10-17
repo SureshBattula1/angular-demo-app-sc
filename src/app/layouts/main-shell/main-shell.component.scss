@@ -37,40 +37,90 @@ $impersonation-banner-height: 48px;
   top: 40px;
 }
 
+.desktop-only {
+  display: flex !important;
+  @media (max-width: 960px) {
+    display: none !important;
+  }
+}
+
+.mobile-only {
+  display: none !important;
+  @media (max-width: 960px) {
+    display: inline-flex !important;
+  }
+}
+
 .app-header {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 100;
+  min-width: 0;
+  overflow: hidden;
   
   .app-container.with-impersonation-banner & {
     top: $impersonation-banner-height;
   }
   padding-left: 4px; /* Minimal left padding for alignment */
-  padding-right: 16px;
+  padding-right: 12px;
   display: flex;
   align-items: center;
+  gap: 4px;
   
   @include responsive.mobile-only {
     height: vars.$header-height-mobile;
     padding: 0 4px;
+    gap: 2px;
   }
 }
 
 .sidebar-toggle {
   margin-left: 0;
   margin-right: 0;
+  flex-shrink: 0;
 }
 
 .app-title {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: vars.$font-weight-medium;
   margin-left: 8px; /* Reduced from default */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex-shrink: 1;
   
-  @include responsive.mobile-only {
-    font-size: 18px;
-    margin-left: 4px; /* Even less on mobile */
+  @media (max-width: 960px) {
+    font-size: 16px;
+    max-width: 160px;
+    margin-left: 4px;
+  }
+
+  @media (max-width: 480px) {
+    font-size: 15px;
+    max-width: 120px;
+  }
+}
+
+.mobile-search-btn,
+.mobile-ay-btn {
+  color: white !important;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  mat-icon {
+    font-size: 22px;
+    width: 22px;
+    height: 22px;
+    color: white;
   }
 }
 
@@ -185,6 +235,87 @@ $impersonation-banner-height: 48px;
 
     ::ng-deep .mat-mdc-form-field-infix { min-height: 36px; padding: 6px 0; }
   }
+}
+
+/* Mobile Search Overlay */
+.mobile-search-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: vars.$header-height;
+  background: var(--primary-color, #00897b);
+  z-index: 102;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  animation: searchSlideDown 0.18s ease-out;
+
+  .app-container.with-impersonation-banner & {
+    top: $impersonation-banner-height;
+  }
+
+  @include responsive.mobile-only {
+    height: vars.$header-height-mobile;
+    padding: 0 8px;
+  }
+
+  .mobile-search-inner {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: var(--radius-full, 9999px);
+    padding: 0 6px 0 14px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+
+    .search-icon {
+      color: white;
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+      margin-right: 8px;
+    }
+
+    input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: white;
+      font-size: 14px;
+      padding: 8px 0;
+      outline: none;
+
+      &::placeholder {
+        color: rgba(255, 255, 255, 0.75);
+      }
+    }
+
+    button {
+      color: white;
+    }
+  }
+}
+
+@keyframes searchSlideDown {
+  from { transform: translateY(-100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.ay-menu-header {
+  font-weight: 600;
+  color: var(--text-primary);
+  opacity: 1 !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.selected-ay {
+  font-weight: 700;
+  color: var(--primary-color);
 }
 
 // Banner at very top of app (above app-container)

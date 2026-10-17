@@ -27,10 +27,10 @@
       <mat-icon>{{ isSidebarCollapsed ? 'menu' : 'menu_open' }}</mat-icon>
     </button>
 
-    <span class="app-title">School Management System</span>
+    <span class="app-title" title="School Management System">School Management System</span>
 
-    <!-- Global people search (students + teachers/accountants/staff) -->
-    <div class="global-search" *hasPermission="'search.global'">
+    <!-- Global people search (students + teachers/accountants/staff) - Desktop -->
+    <div class="global-search desktop-only" *hasPermission="'search.global'">
       <mat-form-field appearance="outline" class="global-search-field">
         <mat-icon matPrefix>search</mat-icon>
         <input matInput
@@ -45,18 +45,47 @@
 
     <span class="spacer"></span>
 
-    <!-- Academic Year Selector -->
-    <mat-form-field appearance="outline" class="academic-year-selector" *ngIf="!isStudentRole() && !isDriverRole()">
+    <!-- Mobile Search Toggle Button -->
+    <button mat-icon-button
+            *hasPermission="'search.global'"
+            (click)="toggleMobileSearch()"
+            class="mobile-search-btn mobile-only"
+            aria-label="Search">
+      <mat-icon>{{ mobileSearchOpen ? 'close' : 'search' }}</mat-icon>
+    </button>
+
+    <!-- Academic Year Selector - Desktop -->
+    <mat-form-field appearance="outline" class="academic-year-selector desktop-only" *ngIf="!isStudentRole() && !isDriverRole()">
       <mat-label>Academic Year</mat-label>
       <mat-select [value]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange($event.value)">
         <mat-option *ngFor="let ay of academicYears" [value]="ay.id">{{ ay.name }}</mat-option>
       </mat-select>
       <mat-icon matPrefix>calendar_today</mat-icon>
     </mat-form-field>
+
+    <!-- Academic Year Selector - Mobile Icon Button & Menu -->
+    <button mat-icon-button
+            [matMenuTriggerFor]="mobileAyMenu"
+            class="mobile-ay-btn mobile-only"
+            *ngIf="!isStudentRole() && !isDriverRole()"
+            aria-label="Select Academic Year"
+            [matTooltip]="'Academic Year: ' + selectedAcademicYearName">
+      <mat-icon>calendar_today</mat-icon>
+    </button>
+    <mat-menu #mobileAyMenu="matMenu" class="mobile-ay-menu">
+      <div mat-menu-item disabled class="ay-menu-header">
+        <mat-icon>calendar_month</mat-icon>
+        <span>Academic Year</span>
+      </div>
+      <mat-divider></mat-divider>
+      <button mat-menu-item *ngFor="let ay of academicYears" (click)="onAcademicYearChange(ay.id)">
+        <mat-icon *ngIf="ay.id === selectedAcademicYearId" color="primary">check</mat-icon>
+        <span>{{ ay.name }}</span>
+      </button>
+    </mat-menu>
     
-    <!-- Header Actions -->
-    <!-- Theme Selector -->
-    <mat-form-field appearance="outline" class="theme-selector">
+    <!-- Theme Selector - Desktop -->
+    <mat-form-field appearance="outline" class="theme-selector desktop-only">
       <mat-label>Theme</mat-label>
       <mat-select [(value)]="selectedTheme" (selectionChange)="onThemeChange($event.value)">
         <mat-option *ngFor="let theme of themeOptions" [value]="theme.value">
@@ -73,6 +102,23 @@
       </div>
     </button>
   </mat-toolbar>
+
+  <!-- Mobile Full-Width Search Overlay Bar -->
+  <div class="mobile-search-overlay" *ngIf="mobileSearchOpen">
+    <div class="mobile-search-inner">
+      <mat-icon class="search-icon">search</mat-icon>
+      <input #mobileSearchInput
+             id="mobileGlobalSearchInput"
+             type="search"
+             autocomplete="off"
+             placeholder="Search students, teachers, staff..."
+             aria-label="Search"
+             (keyup.enter)="onGlobalSearch(mobileSearchInput.value)">
+      <button mat-icon-button (click)="closeMobileSearch()" aria-label="Close search">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  </div>
 
   <!-- Sidenav Container -->
   <mat-sidenav-container class="app-sidenav-container" [class.sidebar-collapsed]="isSidebarCollapsed" [class.hide-sidebar]="hideSidebar">
@@ -141,12 +187,25 @@
     <mat-icon>settings</mat-icon>
     <span>Settings</span>
   </button>
+  <button mat-menu-item [matMenuTriggerFor]="themeSubMenu">
+    <mat-icon>palette</mat-icon>
+    <span>Theme</span>
+  </button>
   
   <mat-divider></mat-divider>
   
   <button mat-menu-item (click)="onLogout()" class="logout-menu-item">
     <mat-icon>logout</mat-icon>
     <span>Logout</span>
+  </button>
+</mat-menu>
+
+<!-- Mobile/Desktop Theme Submenu -->
+<mat-menu #themeSubMenu="matMenu">
+  <button mat-menu-item *ngFor="let theme of themeOptions" (click)="onThemeChange(theme.value)">
+    <mat-icon class="theme-color-icon" [style.--icon-color]="theme.color">palette</mat-icon>
+    <span>{{ theme.label }}</span>
+    <mat-icon *ngIf="theme.value === selectedTheme" color="primary">check</mat-icon>
   </button>
 </mat-menu>
 

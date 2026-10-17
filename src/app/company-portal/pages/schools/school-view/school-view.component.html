@@ -191,9 +191,8 @@
   </div>
 </div>
 
-<!-- Loading State -->
-<div class="view-loading-container" *ngIf="isLoading">
-  <mat-spinner diameter="50"></mat-spinner>
-  <p>Loading school details...</p>
+<!-- Loading State (Uses custom 3D orbital app-loader by default, suppressed when global loader is active) -->
+<div class="view-loading-container" *ngIf="isLoading && !globalLoading.visible()">
+  <app-loader message="Loading school details..."></app-loader>
 </div>
 

@@ -2,6 +2,8 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { Observable, Subscription, forkJoin, of } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
 import { TransportService } from '../../services/transport.service';
 import { StudentCrudService } from '../../../students/services/student-crud.service';
@@ -39,6 +41,14 @@ export interface ClassCardSummary {
   coverage_percent: number;
 }
 
+interface PagedResponse<T> {
+  data?: T[];
+  meta?: { last_page?: number };
+}
+
+/** Backend caps per_page at 100 (PaginatesAndSorts), so larger lists must be paged. */
+const PAGE_SIZE = 100;
+
 @Component({
   selector: 'app-transport-assignment',
   standalone: true,
@@ -68,10 +78,16 @@ export class TransportAssignmentComponent implements OnInit {
     coverage_percent: 0
   };
 
-  // Student Roster
+  // Student Roster (fetched from API for the selected grade / section)
   allLoadedStudents: StudentRosterItem[] = [];
   displayedStudents: StudentRosterItem[] = [];
   loadingStudents = false;
+  loadingSections = false;
+
+  // Every student, used only for the class summary cards
+  private summaryStudents: StudentRosterItem[] = [];
+  private rosterRequest?: Subscription;
+  private sectionsRequest?: Subscription;
 
   // Master Data
   routes: TransportRoute[] = [];
@@ -124,7 +140,6 @@ export class TransportAssignmentComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadGrades();
-    this.loadSections();
     this.loadRoutes();
     this.loadAssignments();
   }
@@ -132,14 +147,38 @@ export class TransportAssignmentComponent implements OnInit {
   // =========================================================================
   // 1. Data Loading & Initialization
   // =========================================================================
+  private fetchAllPages<T>(fetchPage: (page: number) => Observable<PagedResponse<T>>): Observable<T[]> {
+    return fetchPage(1).pipe(
+      switchMap((first) => {
+        const firstRows = first.data || [];
+        const lastPage = Number(first.meta?.last_page ?? 1);
+        if (lastPage <= 1) {
+          return of(firstRows);
+        }
+        const rest = Array.from({ length: lastPage - 1 }, (_, i) => fetchPage(i + 2));
+        return forkJoin(rest).pipe(
+          map((pages) => firstRows.concat(...pages.map((p) => p.data || [])))
+        );
+      })
+    );
+  }
+
   loadGrades(): void {
-    this.gradeService.getGrades().subscribe({
-      next: (res) => {
-        const raw = res.data || [];
-        this.grades = raw.map((g: any) => ({
-          value: g.value || g.name || '',
-          label: g.label || g.name || ''
-        }));
+    this.fetchAllPages((page) =>
+      this.gradeService.getGrades({ is_active: true, page, per_page: PAGE_SIZE })
+    ).subscribe({
+      next: (raw) => {
+        // Grades are branch-specific, so the same value repeats once per branch.
+        const byValue = new Map<string, { value: string; label: string; order: number }>();
+        raw.forEach((g: any) => {
+          const value = String(g.value || g.name || '');
+          if (value && !byValue.has(value)) {
+            byValue.set(value, { value, label: g.label || g.name || value, order: Number(g.order ?? 0) });
+          }
+        });
+        this.grades = [...byValue.values()]
+          .sort((a, b) => a.order - b.order)
+          .map(({ value, label }) => ({ value, label }));
         this.recomputeClassSummaries();
       },
       error: () => { }
@@ -147,12 +186,31 @@ export class TransportAssignmentComponent implements OnInit {
   }
 
   loadSections(): void {
-    this.sectionService.getSections({ is_active: true }).subscribe({
-      next: (res) => {
-        const raw = res.data || [];
-        this.sections = raw.map((s) => ({ value: s.name, label: s.name }));
+    this.sectionsRequest?.unsubscribe();
+    this.sections = [];
+    if (!this.selectedGrade) {
+      this.loadingSections = false;
+      return;
+    }
+
+    this.loadingSections = true;
+    this.sectionsRequest = this.fetchAllPages((page) =>
+      this.sectionService.getSections({
+        grade_level: this.selectedGrade,
+        is_active: true,
+        page,
+        per_page: PAGE_SIZE
+      })
+    ).subscribe({
+      next: (raw) => {
+        const names = [...new Set(raw.map((s) => String(s.name || '')).filter(Boolean))]
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        this.sections = names.map((name) => ({ value: name, label: name }));
+        this.loadingSections = false;
       },
-      error: () => { }
+      error: () => {
+        this.loadingSections = false;
+      }
     });
   }
 
@@ -167,12 +225,17 @@ export class TransportAssignmentComponent implements OnInit {
 
   loadAssignments(): void {
     this.loadingAssignments = true;
-    this.transport.getAssignments({ per_page: 500 }).subscribe({
-      next: (res) => {
-        this.assignments = res.data || [];
+    this.fetchAllPages((page) =>
+      this.transport.getAssignments({ page, per_page: PAGE_SIZE })
+    ).subscribe({
+      next: (rows) => {
+        this.assignments = rows;
         this.filterDirectoryAssignments();
         this.loadingAssignments = false;
-        // Reload student roster to update assignment badges and class summaries
+        // Reload rosters so assignment badges and class summaries stay in sync
+        if (this.hasClassFilter) {
+          this.loadSummaryStudents();
+        }
         this.loadStudents();
       },
       error: (e) => {
@@ -182,26 +245,23 @@ export class TransportAssignmentComponent implements OnInit {
     });
   }
 
-  loadStudents(): void {
-    this.loadingStudents = true;
-    const params: Record<string, unknown> = {
-      per_page: 500
-    };
-    if (this.selectedGrade) {
-      params['grade'] = this.selectedGrade;
-    }
-    if (this.selectedSection) {
-      params['section'] = this.selectedSection;
-    }
+  private get hasClassFilter(): boolean {
+    return !!(this.selectedGrade || this.selectedSection);
+  }
 
-    this.studentService.getStudents(params).subscribe({
-      next: (res) => {
-        const raw = res.data || [];
-        this.allLoadedStudents = raw.map((item: any) => {
-          const userId = item.user_id;
-          const assigned = this.assignments.find((a) => a.student_id == userId);
+  private fetchStudents(filters: Record<string, unknown>): Observable<StudentRosterItem[]> {
+    const assignmentByStudent = new Map<string, StudentTransport>();
+    this.assignments.forEach((a) => assignmentByStudent.set(String(a.student_id), a));
+
+    return this.fetchAllPages((page) =>
+      this.studentService.getStudents({ ...filters, page, per_page: PAGE_SIZE })
+    ).pipe(
+      map((raw) => raw
+        .filter((item: any) => item.user_id != null)
+        .map((item: any) => {
+          const assigned = assignmentByStudent.get(String(item.user_id));
           return {
-            user_id: userId,
+            user_id: item.user_id,
             student_record_id: item.id,
             full_name: `${item.first_name || ''} ${item.last_name || ''}`.trim() || 'Student',
             admission_number: item.admission_number,
@@ -218,10 +278,42 @@ export class TransportAssignmentComponent implements OnInit {
             annual_fee: assigned ? Number(assigned.annual_fee ?? assigned.monthly_fee ?? 0) : null,
             assignment_status: assigned?.status ?? null,
             selected: false
-          };
-        }).filter((s: StudentRosterItem) => s.user_id != null);
+          } as StudentRosterItem;
+        }))
+    );
+  }
 
+  /** Loads every student (unfiltered) for the class summary cards. */
+  loadSummaryStudents(): void {
+    this.fetchStudents({}).subscribe({
+      next: (students) => {
+        this.summaryStudents = students;
         this.recomputeClassSummaries();
+      },
+      error: () => { }
+    });
+  }
+
+  /** Loads the roster from the API for the selected grade / section. */
+  loadStudents(): void {
+    const filters: Record<string, unknown> = {};
+    if (this.selectedGrade) {
+      filters['grade'] = this.selectedGrade;
+    }
+    if (this.selectedSection) {
+      filters['section'] = this.selectedSection;
+    }
+    const unfiltered = !this.hasClassFilter;
+
+    this.rosterRequest?.unsubscribe();
+    this.loadingStudents = true;
+    this.rosterRequest = this.fetchStudents(filters).subscribe({
+      next: (students) => {
+        this.allLoadedStudents = students;
+        if (unfiltered) {
+          this.summaryStudents = students;
+          this.recomputeClassSummaries();
+        }
         this.applyStudentFilters();
         this.loadingStudents = false;
       },
@@ -235,9 +327,17 @@ export class TransportAssignmentComponent implements OnInit {
   // =========================================================================
   // 2. Class Summary Cards Computation
   // =========================================================================
+  get rosterAssignedCount(): number {
+    return this.allLoadedStudents.filter((s) => s.is_assigned).length;
+  }
+
+  get rosterUnassignedCount(): number {
+    return this.allLoadedStudents.length - this.rosterAssignedCount;
+  }
+
   recomputeClassSummaries(): void {
-    const totalStudents = this.allLoadedStudents.length;
-    const totalAssigned = this.allLoadedStudents.filter((s) => s.is_assigned).length;
+    const totalStudents = this.summaryStudents.length;
+    const totalAssigned = this.summaryStudents.filter((s) => s.is_assigned).length;
     const totalUnassigned = totalStudents - totalAssigned;
 
     this.allClassesSummary = {
@@ -251,7 +351,7 @@ export class TransportAssignmentComponent implements OnInit {
 
     // Calculate per grade/class
     this.classCards = this.grades.map((g) => {
-      const classStudents = this.allLoadedStudents.filter(
+      const classStudents = this.summaryStudents.filter(
         (s) => s.grade_value === g.value || s.class_name === g.label || s.class_name === g.value
       );
       const assigned = classStudents.filter((s) => s.is_assigned).length;
@@ -270,31 +370,34 @@ export class TransportAssignmentComponent implements OnInit {
   selectClassCard(gradeValue: string): void {
     this.selectedGrade = gradeValue;
     this.selectedSection = '';
-    this.applyStudentFilters();
+    this.loadSections();
+    this.loadStudents();
   }
 
   selectSection(secValue: string): void {
+    if (this.selectedSection === secValue) {
+      return;
+    }
     this.selectedSection = secValue;
-    this.applyStudentFilters();
+    this.loadStudents();
+  }
+
+  resetFilters(): void {
+    this.studentSearch = '';
+    this.statusFilter = 'all';
+    if (this.hasClassFilter) {
+      this.selectClassCard('');
+    } else {
+      this.applyStudentFilters();
+    }
   }
 
   // =========================================================================
   // 3. Filter & Search Logic
   // =========================================================================
   applyStudentFilters(): void {
+    // Grade / section are already applied server-side in loadStudents()
     let list = [...this.allLoadedStudents];
-
-    // Filter by Class / Grade
-    if (this.selectedGrade) {
-      list = list.filter(
-        (s) => s.grade_value === this.selectedGrade || s.class_name === this.selectedGrade
-      );
-    }
-
-    // Filter by Section
-    if (this.selectedSection) {
-      list = list.filter((s) => s.section_name === this.selectedSection);
-    }
 
     // Filter by Assignment Status
     if (this.statusFilter === 'unassigned') {

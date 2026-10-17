@@ -10,7 +10,11 @@ import { Router } from '@angular/router';
 import { User } from '../../../../core/models/user.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ApiService } from '../../../../core/services/api.service';
-import { debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+
+import { AppLoaderComponent } from '../../../../shared/components/app-loader/app-loader.component';
+import { GlobalLoadingService } from '../../../../core/services/global-loading.service';
+import { inject } from '@angular/core';
 
 export interface SchoolUserSelectionData {
   schoolId: string | number;
@@ -20,11 +24,12 @@ export interface SchoolUserSelectionData {
 @Component({
   selector: 'app-school-user-selection',
   standalone: true,
-  imports: [CommonModule, MaterialModule, MatDialogModule, ReactiveFormsModule],
+  imports: [CommonModule, MaterialModule, MatDialogModule, ReactiveFormsModule, AppLoaderComponent],
   templateUrl: './school-user-selection.component.html',
   styleUrl: './school-user-selection.component.scss'
 })
 export class SchoolUserSelectionComponent implements OnInit {
+  protected readonly globalLoading = inject(GlobalLoadingService);
   users: User[] = [];
   filteredUsers: User[] = [];
   allUsers: User[] = []; // Store all users for client-side filtering
@@ -45,7 +50,7 @@ export class SchoolUserSelectionComponent implements OnInit {
   ];
 
   // Available roles
-  availableRoles: Array<{ value: string; label: string }> = [
+  availableRoles: { value: string; label: string }[] = [
     { value: '', label: 'All Roles' },
     { value: 'Admin', label: 'Admin' },
     { value: 'SuperAdmin', label: 'Super Admin' },

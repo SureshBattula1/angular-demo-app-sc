@@ -54,6 +54,7 @@ export class MainShellComponent implements OnInit, OnDestroy {
   isPastAcademicYear = false;
   /** When the active route sets data.hideSidebar, render full-width (e.g. global search). */
   hideSidebar = false;
+  mobileSearchOpen = false;
 
   // Subscriptions for cleanup
   private routerSubscription?: Subscription;
@@ -197,6 +198,22 @@ export class MainShellComponent implements OnInit, OnDestroy {
     }
   }
 
+  toggleMobileSearch(): void {
+    this.mobileSearchOpen = !this.mobileSearchOpen;
+    if (this.mobileSearchOpen) {
+      setTimeout(() => {
+        const input = document.getElementById('mobileGlobalSearchInput') as HTMLInputElement;
+        if (input) {
+          input.focus();
+        }
+      }, 100);
+    }
+  }
+
+  closeMobileSearch(): void {
+    this.mobileSearchOpen = false;
+  }
+
   /**
    * Navigate to the full-width global search results page.
    * Triggered from the header search box (Enter or the search icon).
@@ -206,6 +223,7 @@ export class MainShellComponent implements OnInit, OnDestroy {
     if (q.length < 2) {
       return;
     }
+    this.closeMobileSearch();
     this.router.navigate(['/search'], { queryParams: { q } });
   }
 

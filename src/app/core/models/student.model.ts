@@ -111,12 +111,14 @@ export interface Student {
   pickup_time?: string | null;
   drop_time?: string | null;
   transport_fee?: number;
+  transport_due_date?: string | Date | null;
   
   // Hostel
   hostel_required?: boolean;
   hostel_name?: string | null;
   hostel_room_number?: string | null;
   hostel_fee?: number;
+  hostel_due_date?: string | Date | null;
   
   // Library
   library_card_number?: string | null;

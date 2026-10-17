@@ -13,6 +13,7 @@ import { SelectionModel } from '@angular/cdk/collections';
 import { Subscription, Subject } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { PermissionService } from '../../../core/services/permission.service';
+import { GlobalLoadingService } from '../../../core/services/global-loading.service';
 
 @Component({
   selector: 'app-data-table',
@@ -56,6 +57,11 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
   private sortSubscribed = false;
   private paginatorSubscribed = false;
   private permissionService = inject(PermissionService);
+  protected readonly globalLoading = inject(GlobalLoadingService);
+
+  get shouldShowLocalLoader(): boolean {
+    return this.loading && !this.globalLoading.visible();
+  }
   
   constructor(private cdr: ChangeDetectorRef) {
     // Initialize dataSource to prevent undefined errors

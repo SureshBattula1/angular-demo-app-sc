@@ -115,6 +115,8 @@ export interface UpdateAssignmentPayload {
   attachments?: AssignmentAttachment[];
   is_published?: boolean;
   notify?: boolean;
+  audience_mode?: AssignmentAudienceMode;
+  student_ids?: (string | number)[];
 }
 
 export interface EligibleStudent {

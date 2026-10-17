@@ -10,6 +10,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subscription } from 'rxjs';
 import { AppNotification, CommunicationService } from '../../services/communication.service';
 import { NotificationInboxUiService } from '../../services/notification-inbox-ui.service';
+import { GlobalLoadingService } from '../../../../core/services/global-loading.service';
 import {
   notificationDisplayDate,
   notificationIsUnread,
@@ -41,6 +42,7 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
   private readonly communicationService = inject(CommunicationService);
   private readonly inboxUi = inject(NotificationInboxUiService);
   private readonly router = inject(Router);
+  private readonly globalLoader = inject(GlobalLoadingService);
 
   unreadCount = 0;
   loadingPreview = false;
@@ -74,7 +76,7 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
 
   loadPreview(): void {
     this.loadingPreview = true;
-    this.communicationService.getNotifications({ status: 'all', per_page: 10 }).subscribe({
+    this.globalLoader.silent(this.communicationService.getNotifications({ status: 'all', per_page: 10 })).subscribe({
       next: response => {
         this.preview = response.data || [];
         this.loadingPreview = false;

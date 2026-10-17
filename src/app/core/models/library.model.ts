@@ -135,7 +135,40 @@ export interface LibraryMember {
   active_loans_count: number;
   overdue_loans_count: number;
   pending_fines: number;
+  admission_number?: string | null;
+  roll_number?: string | null;
+  grade?: string | null;
+  section?: string | null;
+  employee_id?: string | null;
+  designation?: string | null;
 }
+
+/** Circulation desk autosuggest row: a copy with its live status and current borrower. */
+export interface DeskCopySuggestion {
+  id: string | number;
+  book_id: string | number;
+  barcode: string;
+  accession_number: string;
+  copy_number: number;
+  status: CopyStatus;
+  condition: CopyCondition;
+  title?: string | null;
+  author?: string | null;
+  shelf_code?: string | null;
+  active_issue?: {
+    id: string | number;
+    borrower_type: BorrowerType;
+    borrower_name: string;
+    issue_date?: string | null;
+    due_date?: string | null;
+    days_overdue: number;
+    fine_per_day?: number;
+    estimated_fine: number;
+  } | null;
+}
+
+/** What the return desk does with a late fine. */
+export type ReturnFineAction = 'collect' | 'assign' | 'waive';
 
 export type ReservationStatus = 'Pending' | 'Ready for Pickup' | 'Fulfilled' | 'Cancelled' | 'Expired';
 

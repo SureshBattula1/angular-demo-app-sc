@@ -184,5 +184,13 @@ export class FeeService {
       responseType: 'blob',
     });
   }
+
+  updateDue(dueId: string | number, data: { amount: number; due_date?: string | null }): Observable<ApiResponse<any>> {
+    return this.http.put<ApiResponse<any>>(`${this.apiUrl}/fee-dues/${dueId}/inline-update`, data);
+  }
+
+  revertDue(dueId: string | number, reason?: string): Observable<ApiResponse<any>> {
+    return this.http.post<ApiResponse<any>>(`${this.apiUrl}/fee-dues/${dueId}/revert`, { reason: reason || 'Reverted from fee dues module' });
+  }
 }
 

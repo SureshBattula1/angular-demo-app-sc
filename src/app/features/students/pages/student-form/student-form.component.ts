@@ -18,6 +18,8 @@ import { Section } from '../../../../core/models/section.model';
 import { UniversalAttachmentsComponent } from '../../../../shared/components/universal-attachments/universal-attachments.component';
 import { MediaUrlService } from '../../../../core/services/media-url.service';
 import { ImagePreviewService } from '../../../../shared/services/image-preview.service';
+import { TransportService } from '../../../transport/services/transport.service';
+import { TransportRoute, RouteStop, Vehicle } from '../../../../core/models/transport.model';
 
 @Component({
   selector: 'app-student-form',
@@ -60,6 +62,16 @@ export class StudentFormComponent implements OnInit {
   showAdditionalInfo = false;
   showSiblingInfo = false;
   showScholarshipInfo = false;
+
+  // Transport master data & dynamic autocomplete lists
+  transportRoutes: TransportRoute[] = [];
+  routeStops: RouteStop[] = [];
+  vehicles: Vehicle[] = [];
+  filteredRoutes: TransportRoute[] = [];
+  filteredPickupStops: RouteStop[] = [];
+  filteredDropStops: RouteStop[] = [];
+  filteredVehicles: Vehicle[] = [];
+  loadingTransport = false;
 
   hidePassword = true;
   
@@ -115,13 +127,15 @@ export class StudentFormComponent implements OnInit {
     private errorHandler: ErrorHandlerService,
     private fileUploadService: FileUploadService,
     private mediaUrl: MediaUrlService,
-    private imagePreview: ImagePreviewService
+    private imagePreview: ImagePreviewService,
+    private transportService: TransportService
   ) {}
 
   ngOnInit(): void {
     this.initForm();
     this.loadBranches();
     this.loadAcademicYears();
+    this.setupTransportListeners();
 
     // Default academic year from global context (create mode only)
     this.academicYearContext.selectedYear$.pipe(take(1)).subscribe(y => {
@@ -343,12 +357,14 @@ export class StudentFormComponent implements OnInit {
       pickup_time: [''],
       drop_time: [''],
       transport_fee: [0, [Validators.min(0)]],
+      transport_due_date: [null],
       
       // Hostel Details
       hostel_required: [false],
       hostel_name: [''],
       hostel_room_number: [''],
       hostel_fee: [0, [Validators.min(0)]],
+      hostel_due_date: [null],
       
       // Library
       library_card_number: [''],
@@ -432,20 +448,38 @@ export class StudentFormComponent implements OnInit {
               admission_date: this.parseToDate((student as any).admission_date),
               date_of_birth: this.parseToDate((student as any).date_of_birth),
               passport_expiry: this.parseToDate((student as any).passport_expiry),
+              transport_due_date: this.parseToDate((student as any).transport_due_date),
+              hostel_due_date: this.parseToDate((student as any).hostel_due_date),
             },
             { emitEvent: false }
           );
+
+          // Auto-expand sections if enabled
+          if (student.transport_required) {
+            this.showTransportDetails = true;
+          }
+          if (student.hostel_required) {
+            this.showHostelDetails = true;
+          }
+          if (student.fee_concession_applicable) {
+            this.showScholarshipInfo = true;
+          }
           
           // Load profile picture preview if exists - convert path to full URL
           if (student.profile_picture) {
             this.setProfilePicturePreview(this.mediaUrl.resolve(student.profile_picture));
           }
 
-          // Hydrate branch-scoped grade/section dropdowns for edit mode
+          // Hydrate branch-scoped grade/section & transport dropdowns for edit mode
           const branchId = (student as any).branch_id as number | null | undefined;
           const grade = (student as any).grade as string | null | undefined;
           const section = (student as any).section as string | null | undefined;
           if (branchId) {
+            this.loadTransportMasterData(branchId, () => {
+              if (student.transport_route) {
+                this.loadStopsForRoute(student.transport_route);
+              }
+            });
             this.loadGradesForBranch(branchId, () => {
               this.studentForm.patchValue({ grade: grade || '' }, { emitEvent: false });
               if (grade) {
@@ -551,6 +585,8 @@ export class StudentFormComponent implements OnInit {
     formData.admission_date = this.formatDate(formData.admission_date);
     formData.date_of_birth = this.formatDate(formData.date_of_birth);
     formData.passport_expiry = this.formatDate(formData.passport_expiry);
+    formData.transport_due_date = this.formatDate(formData.transport_due_date);
+    formData.hostel_due_date = this.formatDate(formData.hostel_due_date);
     
     // Remove password if empty in edit mode
     if (this.isEditMode && !formData.password) {
@@ -1007,6 +1043,215 @@ export class StudentFormComponent implements OnInit {
     const currentSports = this.studentForm.get('sports_participation')?.value || [];
     const updated = currentSports.filter((s: string) => s !== sport);
     this.studentForm.get('sports_participation')?.setValue(updated);
+  }
+
+  // =========================================================================
+  // DYNAMIC TRANSPORT AUTOCOMPLETE & REVERT METHODS
+  // =========================================================================
+
+  private setupTransportListeners(): void {
+    // When branch changes, reload transport master data
+    this.studentForm.get('branch_id')?.valueChanges.subscribe((branchId: number | null) => {
+      if (branchId) {
+        this.loadTransportMasterData(branchId);
+      }
+    });
+
+    // Route filter listener
+    this.studentForm.get('transport_route')?.valueChanges.subscribe((val: string | null) => {
+      const query = (val || '').toLowerCase().trim();
+      this.filteredRoutes = query
+        ? this.transportRoutes.filter(r => 
+            (r.route_name && r.route_name.toLowerCase().includes(query)) ||
+            (r.route_number && r.route_number.toLowerCase().includes(query))
+          )
+        : [...this.transportRoutes];
+    });
+
+    // Pickup point filter listener
+    this.studentForm.get('pickup_point')?.valueChanges.subscribe((val: string | null) => {
+      const query = (val || '').toLowerCase().trim();
+      this.filteredPickupStops = query
+        ? this.routeStops.filter(s => s.stop_name && s.stop_name.toLowerCase().includes(query))
+        : [...this.routeStops];
+    });
+
+    // Drop point filter listener
+    this.studentForm.get('drop_point')?.valueChanges.subscribe((val: string | null) => {
+      const query = (val || '').toLowerCase().trim();
+      this.filteredDropStops = query
+        ? this.routeStops.filter(s => s.stop_name && s.stop_name.toLowerCase().includes(query))
+        : [...this.routeStops];
+    });
+
+    // Vehicle number filter listener
+    this.studentForm.get('vehicle_number')?.valueChanges.subscribe((val: string | null) => {
+      const query = (val || '').toLowerCase().trim();
+      this.filteredVehicles = query
+        ? this.vehicles.filter(v => v.vehicle_number && v.vehicle_number.toLowerCase().includes(query))
+        : [...this.vehicles];
+    });
+  }
+
+  loadTransportMasterData(branchId?: number | string | null, done?: () => void): void {
+    const bId = branchId || this.studentForm.get('branch_id')?.value;
+    const params: Record<string, unknown> = { per_page: 500 };
+    if (bId) {
+      params['branch_id'] = bId;
+    }
+
+    this.loadingTransport = true;
+    this.transportService.getRoutes(params).subscribe({
+      next: (res) => {
+        if (res.success && res.data) {
+          this.transportRoutes = res.data;
+          this.filteredRoutes = [...this.transportRoutes];
+        }
+        this.loadingTransport = false;
+        done?.();
+      },
+      error: () => {
+        this.loadingTransport = false;
+        done?.();
+      }
+    });
+
+    this.transportService.getVehicles(params).subscribe({
+      next: (res) => {
+        if (res.success && res.data) {
+          this.vehicles = res.data;
+          this.filteredVehicles = [...this.vehicles];
+        }
+      }
+    });
+  }
+
+  onRouteSelected(routeInput: TransportRoute | string): void {
+    const routeName = typeof routeInput === 'string' ? routeInput : (routeInput.route_name || routeInput.route_number);
+    this.studentForm.get('transport_route')?.setValue(routeName);
+
+    const matchedRoute = typeof routeInput === 'object' 
+      ? routeInput 
+      : this.transportRoutes.find(r => r.route_name === routeName || r.route_number === routeName);
+
+    if (matchedRoute) {
+      // Auto-set route fare if current fee is 0 or empty
+      const currentFee = this.studentForm.get('transport_fee')?.value;
+      if (!currentFee && matchedRoute.fare) {
+        this.studentForm.get('transport_fee')?.setValue(matchedRoute.fare);
+      }
+
+      // Filter vehicles for this route if assigned
+      const routeVehicles = this.vehicles.filter(v => v.route_id === matchedRoute.id);
+      if (routeVehicles.length > 0) {
+        this.filteredVehicles = routeVehicles;
+        if (!this.studentForm.get('vehicle_number')?.value) {
+          this.studentForm.get('vehicle_number')?.setValue(routeVehicles[0].vehicle_number);
+        }
+      } else {
+        this.filteredVehicles = [...this.vehicles];
+      }
+
+      // Load stops for this route
+      this.loadStopsForRoute(matchedRoute);
+    }
+  }
+
+  private loadStopsForRoute(route: TransportRoute | string): void {
+    const matchedRoute = typeof route === 'object'
+      ? route
+      : this.transportRoutes.find(r => r.route_name === route || r.route_number === route);
+
+    if (matchedRoute && matchedRoute.id) {
+      this.transportService.getRouteStops(matchedRoute.id).subscribe({
+        next: (res) => {
+          if (res.success && res.data) {
+            this.routeStops = res.data;
+            this.filteredPickupStops = [...this.routeStops];
+            this.filteredDropStops = [...this.routeStops];
+          }
+        }
+      });
+    }
+  }
+
+  onPickupStopSelected(stopInput: RouteStop | string): void {
+    const stopName = typeof stopInput === 'string' ? stopInput : stopInput.stop_name;
+    this.studentForm.get('pickup_point')?.setValue(stopName);
+
+    const matchedStop = typeof stopInput === 'object'
+      ? stopInput
+      : this.routeStops.find(s => s.stop_name === stopName);
+
+    if (matchedStop) {
+      if (matchedStop.pickup_time) {
+        this.studentForm.get('pickup_time')?.setValue(matchedStop.pickup_time);
+      }
+      if (matchedStop.fare && Number(matchedStop.fare) > 0) {
+        this.studentForm.get('transport_fee')?.setValue(matchedStop.fare);
+      }
+    }
+  }
+
+  onDropStopSelected(stopInput: RouteStop | string): void {
+    const stopName = typeof stopInput === 'string' ? stopInput : stopInput.stop_name;
+    this.studentForm.get('drop_point')?.setValue(stopName);
+
+    const matchedStop = typeof stopInput === 'object'
+      ? stopInput
+      : this.routeStops.find(s => s.stop_name === stopName);
+
+    if (matchedStop && matchedStop.drop_time) {
+      this.studentForm.get('drop_time')?.setValue(matchedStop.drop_time);
+    }
+  }
+
+  onVehicleSelected(vehicleInput: Vehicle | string): void {
+    const vehicleNo = typeof vehicleInput === 'string' ? vehicleInput : vehicleInput.vehicle_number;
+    this.studentForm.get('vehicle_number')?.setValue(vehicleNo);
+  }
+
+  onRevertTransport(): void {
+    if (confirm('Are you sure you want to revert and unassign transport details? All transport fees and stops will be cleared upon saving.')) {
+      this.studentForm.patchValue({
+        transport_required: false,
+        transport_route: '',
+        pickup_point: '',
+        drop_point: '',
+        vehicle_number: '',
+        pickup_time: '',
+        drop_time: '',
+        transport_fee: 0,
+        transport_due_date: null
+      });
+      this.errorHandler.showInfo('Transport details reverted. Click Save Student to apply changes to ledger.');
+    }
+  }
+
+  onRevertHostel(): void {
+    if (confirm('Are you sure you want to revert and unassign hostel details? All hostel fees and room details will be cleared upon saving.')) {
+      this.studentForm.patchValue({
+        hostel_required: false,
+        hostel_name: '',
+        hostel_room_number: '',
+        hostel_fee: 0,
+        hostel_due_date: null
+      });
+      this.errorHandler.showInfo('Hostel details reverted. Click Save Student to apply changes to ledger.');
+    }
+  }
+
+  onRevertConcession(): void {
+    if (confirm('Are you sure you want to revert fee concession & scholarship? Normal full tuition fee will be restored upon saving.')) {
+      this.studentForm.patchValue({
+        fee_concession_applicable: false,
+        concession_type: '',
+        concession_percentage: 0,
+        scholarship_name: '',
+        scholarship_details: ''
+      });
+      this.errorHandler.showInfo('Fee concession reverted. Click Save Student to restore standard fee dues.');
+    }
   }
 }
 

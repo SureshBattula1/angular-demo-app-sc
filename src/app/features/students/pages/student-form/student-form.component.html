@@ -629,13 +629,24 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="form-field-half">
                   <mat-label>Transport Route</mat-label>
-                  <input matInput formControlName="transport_route">
+                  <input matInput formControlName="transport_route" [matAutocomplete]="autoRoute" placeholder="Type or select route">
+                  <mat-autocomplete #autoRoute="matAutocomplete" (optionSelected)="onRouteSelected($event.option.value)">
+                    <mat-option *ngFor="let route of filteredRoutes" [value]="route.route_name || route.route_number">
+                      {{ route.route_name || route.route_number }} <span *ngIf="route.route_number && route.route_name">({{ route.route_number }})</span>
+                    </mat-option>
+                  </mat-autocomplete>
                   <mat-icon matPrefix>route</mat-icon>
+                  <mat-hint *ngIf="transportRoutes.length > 0">{{ transportRoutes.length }} routes available</mat-hint>
                 </mat-form-field>
 
                 <mat-form-field appearance="outline" class="form-field-half">
                   <mat-label>Vehicle Number</mat-label>
-                  <input matInput formControlName="vehicle_number">
+                  <input matInput formControlName="vehicle_number" [matAutocomplete]="autoVehicle" placeholder="Type or select vehicle">
+                  <mat-autocomplete #autoVehicle="matAutocomplete" (optionSelected)="onVehicleSelected($event.option.value)">
+                    <mat-option *ngFor="let vehicle of filteredVehicles" [value]="vehicle.vehicle_number">
+                      {{ vehicle.vehicle_number }} <span *ngIf="vehicle.model">({{ vehicle.model }})</span>
+                    </mat-option>
+                  </mat-autocomplete>
                   <mat-icon matPrefix>local_shipping</mat-icon>
                 </mat-form-field>
               </div>
@@ -643,35 +654,60 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="form-field-half">
                   <mat-label>Pickup Point</mat-label>
-                  <input matInput formControlName="pickup_point">
+                  <input matInput formControlName="pickup_point" [matAutocomplete]="autoPickup" placeholder="Type or select pickup stop">
+                  <mat-autocomplete #autoPickup="matAutocomplete" (optionSelected)="onPickupStopSelected($event.option.value)">
+                    <mat-option *ngFor="let stop of filteredPickupStops" [value]="stop.stop_name">
+                      {{ stop.stop_name }} <span *ngIf="stop.pickup_time">({{ stop.pickup_time }})</span>
+                    </mat-option>
+                  </mat-autocomplete>
                   <mat-icon matPrefix>place</mat-icon>
+                  <mat-hint *ngIf="routeStops.length > 0">{{ routeStops.length }} stops on route</mat-hint>
                 </mat-form-field>
 
                 <mat-form-field appearance="outline" class="form-field-half">
                   <mat-label>Drop Point</mat-label>
-                  <input matInput formControlName="drop_point">
+                  <input matInput formControlName="drop_point" [matAutocomplete]="autoDrop" placeholder="Type or select drop stop">
+                  <mat-autocomplete #autoDrop="matAutocomplete" (optionSelected)="onDropStopSelected($event.option.value)">
+                    <mat-option *ngFor="let stop of filteredDropStops" [value]="stop.stop_name">
+                      {{ stop.stop_name }} <span *ngIf="stop.drop_time">({{ stop.drop_time }})</span>
+                    </mat-option>
+                  </mat-autocomplete>
                   <mat-icon matPrefix>location_on</mat-icon>
                 </mat-form-field>
               </div>
 
               <div class="form-row">
-                <mat-form-field appearance="outline" class="form-field-third">
+                <mat-form-field appearance="outline" class="form-field-fourth">
                   <mat-label>Pickup Time</mat-label>
                   <input matInput type="time" formControlName="pickup_time">
                   <mat-icon matPrefix>schedule</mat-icon>
                 </mat-form-field>
 
-                <mat-form-field appearance="outline" class="form-field-third">
+                <mat-form-field appearance="outline" class="form-field-fourth">
                   <mat-label>Drop Time</mat-label>
                   <input matInput type="time" formControlName="drop_time">
                   <mat-icon matPrefix>schedule</mat-icon>
                 </mat-form-field>
 
-                <mat-form-field appearance="outline" class="form-field-third">
+                <mat-form-field appearance="outline" class="form-field-fourth">
                   <mat-label>Transport Fee</mat-label>
                   <input matInput type="number" formControlName="transport_fee" min="0">
                   <mat-icon matPrefix>currency_rupee</mat-icon>
                 </mat-form-field>
+
+                <mat-form-field appearance="outline" class="form-field-fourth">
+                  <mat-label>Transport Due Date</mat-label>
+                  <input matInput [matDatepicker]="transportDuePicker" formControlName="transport_due_date">
+                  <mat-datepicker-toggle matSuffix [for]="transportDuePicker"></mat-datepicker-toggle>
+                  <mat-datepicker #transportDuePicker></mat-datepicker>
+                  <mat-icon matPrefix>event</mat-icon>
+                </mat-form-field>
+              </div>
+
+              <div class="form-row" *ngIf="isEditMode" style="display: flex; justify-content: flex-end; margin-top: 8px;">
+                <button type="button" mat-stroked-button color="warn" (click)="onRevertTransport()">
+                  <mat-icon>undo</mat-icon> Revert / Unassign Transport
+                </button>
               </div>
             </div>
           </div>
@@ -696,23 +732,37 @@
 
             <div *ngIf="studentForm.get('hostel_required')?.value">
               <div class="form-row">
-                <mat-form-field appearance="outline" class="form-field-third">
+                <mat-form-field appearance="outline" class="form-field-fourth">
                   <mat-label>Hostel Name</mat-label>
                   <input matInput formControlName="hostel_name">
                   <mat-icon matPrefix>domain</mat-icon>
                 </mat-form-field>
 
-                <mat-form-field appearance="outline" class="form-field-third">
+                <mat-form-field appearance="outline" class="form-field-fourth">
                   <mat-label>Room Number</mat-label>
                   <input matInput formControlName="hostel_room_number">
                   <mat-icon matPrefix>meeting_room</mat-icon>
                 </mat-form-field>
 
-                <mat-form-field appearance="outline" class="form-field-third">
+                <mat-form-field appearance="outline" class="form-field-fourth">
                   <mat-label>Hostel Fee</mat-label>
                   <input matInput type="number" formControlName="hostel_fee" min="0">
                   <mat-icon matPrefix>currency_rupee</mat-icon>
                 </mat-form-field>
+
+                <mat-form-field appearance="outline" class="form-field-fourth">
+                  <mat-label>Hostel Due Date</mat-label>
+                  <input matInput [matDatepicker]="hostelDuePicker" formControlName="hostel_due_date">
+                  <mat-datepicker-toggle matSuffix [for]="hostelDuePicker"></mat-datepicker-toggle>
+                  <mat-datepicker #hostelDuePicker></mat-datepicker>
+                  <mat-icon matPrefix>event</mat-icon>
+                </mat-form-field>
+              </div>
+
+              <div class="form-row" *ngIf="isEditMode" style="display: flex; justify-content: flex-end; margin-top: 8px;">
+                <button type="button" mat-stroked-button color="warn" (click)="onRevertHostel()">
+                  <mat-icon>undo</mat-icon> Revert / Unassign Hostel
+                </button>
               </div>
             </div>
           </div>
@@ -885,6 +935,12 @@
                 <textarea matInput formControlName="scholarship_details" rows="2"></textarea>
                 <mat-icon matPrefix>description</mat-icon>
               </mat-form-field>
+
+              <div class="form-row" *ngIf="isEditMode" style="display: flex; justify-content: flex-end; margin-top: 8px;">
+                <button type="button" mat-stroked-button color="warn" (click)="onRevertConcession()">
+                  <mat-icon>undo</mat-icon> Revert Concession & Scholarship
+                </button>
+              </div>
             </div>
 
             <mat-form-field appearance="outline" class="w-100">

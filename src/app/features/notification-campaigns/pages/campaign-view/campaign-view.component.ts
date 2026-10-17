@@ -7,6 +7,7 @@ import { MatTableDataSource } from '@angular/material/table';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
 import { NotificationCampaignService } from '../../services/notification-campaign.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
+import { GlobalLoadingService } from '../../../../core/services/global-loading.service';
 import { formatApiDateTimeLocal } from '../../../../shared/utils/api-datetime.util';
 import { Subscription, interval, switchMap, takeWhile } from 'rxjs';
 import { AdvancedSearchSidebarComponent } from '../../../../shared/components/advanced-search-sidebar/advanced-search-sidebar.component';
@@ -49,7 +50,8 @@ export class CampaignViewComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     private campaigns: NotificationCampaignService,
-    private errorHandler: ErrorHandlerService
+    private errorHandler: ErrorHandlerService,
+    private globalLoader: GlobalLoadingService
   ) {}
 
   ngOnInit(): void {
@@ -429,7 +431,7 @@ export class CampaignViewComponent implements OnInit, OnDestroy {
     this.pollSub?.unsubscribe();
     this.pollSub = interval(4000)
       .pipe(
-        switchMap(() => this.campaigns.progress(this.campaignId)),
+        switchMap(() => this.globalLoader.silent(this.campaigns.progress(this.campaignId))),
         takeWhile(response => {
           const status = (response.data?.status || '').toLowerCase();
           this.progress = response.data;

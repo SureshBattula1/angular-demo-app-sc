@@ -109,6 +109,7 @@ export interface RouteStop {
   latitude?: number | null;
   longitude?: number | null;
   geofence_radius?: number | null;
+  fare?: number | null;
 }
 
 export interface TransportStopMaster {

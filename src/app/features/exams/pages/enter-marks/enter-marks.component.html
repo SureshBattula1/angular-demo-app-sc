@@ -122,6 +122,28 @@
         Enter Marks
       </mat-card-title>
       <div class="quick-actions">
+        <!-- Search Dropdown Filter -->
+        <mat-form-field appearance="outline" class="student-search-field" subscriptSizing="dynamic">
+          <mat-label>Find Student (Roll, Adm, Name)</mat-label>
+          <input 
+            matInput 
+            [(ngModel)]="searchQuery" 
+            (ngModelChange)="applyStudentFilter()" 
+            [matAutocomplete]="autoStudent"
+            placeholder="Type Roll No, Adm No, or Name...">
+          <mat-icon matPrefix>search</mat-icon>
+          <button mat-icon-button matSuffix *ngIf="searchQuery" (click)="clearStudentSearch()" type="button" aria-label="Clear">
+            <mat-icon>close</mat-icon>
+          </button>
+          <mat-autocomplete #autoStudent="matAutocomplete" (optionSelected)="onStudentSearchSelect($event.option.value)">
+            <mat-option *ngFor="let s of filteredStudents" [value]="s">
+              <span class="search-opt-roll" *ngIf="s.roll_number">[{{ s.roll_number }}] </span>
+              <strong>{{ s.name }}</strong>
+              <span class="search-opt-adm" *ngIf="s.admission_number"> &bull; Adm: {{ s.admission_number }}</span>
+            </mat-option>
+          </mat-autocomplete>
+        </mat-form-field>
+
         <button mat-stroked-button (click)="markAllAbsent()">
           <mat-icon>event_busy</mat-icon>
           Mark All Absent
@@ -146,7 +168,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let student of students; let i = index" 
+            <tr *ngFor="let student of filteredStudents; let i = index" 
                 [class.invalid]="marksForm.get('student_' + student.student_id)?.invalid && marksForm.get('student_' + student.student_id)?.touched">
               <td class="col-roll">{{ student.roll_number }}</td>
               <td class="col-adm">{{ student.admission_number }}</td>
@@ -189,13 +211,19 @@
                   placeholder="Remarks">
               </td>
             </tr>
+            <tr *ngIf="filteredStudents.length === 0 && students.length > 0">
+              <td colspan="8" style="text-align: center; padding: 24px; color: var(--text-secondary);">
+                No students found matching "{{ searchQuery }}". 
+                <button mat-button color="primary" (click)="clearStudentSearch()">Clear filter</button>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
 
       <!-- Mobile Card View -->
       <div class="mobile-cards" *ngIf="marksForm">
-        <div class="student-card" *ngFor="let student of students; let i = index">
+        <div class="student-card" *ngFor="let student of filteredStudents; let i = index">
           <div class="card-header">
             <div>
               <h3>{{ student.name }}</h3>

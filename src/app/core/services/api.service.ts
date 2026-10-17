@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { GLOBAL_LOADER, LoaderRequestOptions } from '../loader/loader-context';
 
 export interface ApiResponse<T = unknown> {
   success: boolean;
@@ -25,6 +26,13 @@ export interface ApiResponse<T = unknown> {
   count?: number;
 }
 
+/** Optional per-call settings shared by every ApiService method. */
+export interface ApiRequestOptions {
+  headers?: Record<string, string>;
+  /** Global loader control: `false` skips it, or pass a custom caption. */
+  loader?: false | LoaderRequestOptions;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -45,65 +53,80 @@ export class ApiService {
   /**
    * GET request
    */
-  get<T>(endpoint: string, params?: Record<string, unknown>): Observable<ApiResponse<T>> {
+  get<T>(endpoint: string, params?: Record<string, unknown>, options?: ApiRequestOptions): Observable<ApiResponse<T>> {
     const httpParams = this.buildParams(params);
     return this.http.get<ApiResponse<T>>(this.buildUrl(endpoint), { 
       params: httpParams,
-      withCredentials: true 
+      withCredentials: true,
+      ...this.requestExtras(options)
     });
   }
 
   /**
    * POST request
    */
-  post<T>(endpoint: string, body: unknown, options?: { headers?: Record<string, string> }): Observable<ApiResponse<T>> {
+  post<T>(endpoint: string, body: unknown, options?: ApiRequestOptions): Observable<ApiResponse<T>> {
     return this.http.post<ApiResponse<T>>(this.buildUrl(endpoint), body, {
-      ...options,
-      withCredentials: true
+      withCredentials: true,
+      ...this.requestExtras(options)
     });
   }
 
   /**
    * PUT request
    */
-  put<T>(endpoint: string, body: unknown, params?: Record<string, unknown>): Observable<ApiResponse<T>> {
+  put<T>(endpoint: string, body: unknown, params?: Record<string, unknown>, options?: ApiRequestOptions): Observable<ApiResponse<T>> {
     const httpParams = this.buildParams(params);
     return this.http.put<ApiResponse<T>>(this.buildUrl(endpoint), body, {
       params: httpParams,
-      withCredentials: true
+      withCredentials: true,
+      ...this.requestExtras(options)
     });
   }
 
   /**
    * DELETE request
    */
-  delete<T>(endpoint: string, params?: Record<string, unknown>): Observable<ApiResponse<T>> {
+  delete<T>(endpoint: string, params?: Record<string, unknown>, options?: ApiRequestOptions): Observable<ApiResponse<T>> {
     const httpParams = this.buildParams(params);
     return this.http.delete<ApiResponse<T>>(this.buildUrl(endpoint), {
       params: httpParams,
-      withCredentials: true
+      withCredentials: true,
+      ...this.requestExtras(options)
     });
   }
 
   /**
    * PATCH request
    */
-  patch<T>(endpoint: string, body: unknown): Observable<ApiResponse<T>> {
+  patch<T>(endpoint: string, body: unknown, options?: ApiRequestOptions): Observable<ApiResponse<T>> {
     return this.http.patch<ApiResponse<T>>(this.buildUrl(endpoint), body, {
-      withCredentials: true
+      withCredentials: true,
+      ...this.requestExtras(options)
     });
   }
 
   /**
    * Upload file
    */
-  upload<T>(endpoint: string, formData: FormData): Observable<ApiResponse<T>> {
+  upload<T>(endpoint: string, formData: FormData, options?: ApiRequestOptions): Observable<ApiResponse<T>> {
+    // Content-Type is left to the browser for FormData (includes boundary).
     return this.http.post<ApiResponse<T>>(this.buildUrl(endpoint), formData, {
       withCredentials: true,
-      headers: {
-        // Let browser set Content-Type for FormData (includes boundary)
-      }
+      ...this.requestExtras(options)
     });
+  }
+
+  private requestExtras(options?: ApiRequestOptions): { headers?: Record<string, string>; context?: HttpContext } {
+    const extras: { headers?: Record<string, string>; context?: HttpContext } = {};
+    if (options?.headers) {
+      extras.headers = options.headers;
+    }
+    if (options?.loader !== undefined) {
+      const loader: LoaderRequestOptions = options.loader === false ? { silent: true } : options.loader;
+      extras.context = new HttpContext().set(GLOBAL_LOADER, loader);
+    }
+    return extras;
   }
 
   /**
@@ -122,4 +145,3 @@ export class ApiService {
     return httpParams;
   }
 }
-

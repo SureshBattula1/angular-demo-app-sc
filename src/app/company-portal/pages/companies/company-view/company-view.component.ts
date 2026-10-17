@@ -1,15 +1,17 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
 import { CompanyService } from '../../../services/company.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { Company } from '../../../../core/models/school.model';
+import { AppLoaderComponent } from '../../../../shared/components/app-loader/app-loader.component';
+import { GlobalLoadingService } from '../../../../core/services/global-loading.service';
 
 @Component({
   selector: 'app-company-view',
   standalone: true,
-  imports: [CommonModule, MaterialModule],
+  imports: [CommonModule, MaterialModule, AppLoaderComponent],
   template: `
 <div class="view-container" *ngIf="!isLoading && company">
   <div class="view-action-bar">
@@ -119,15 +121,15 @@ import { Company } from '../../../../core/models/school.model';
     </mat-card>
   </div>
 </div>
-<div class="view-loading-container" *ngIf="isLoading">
-  <mat-spinner diameter="50"></mat-spinner>
-  <p>Loading company details...</p>
+<div class="view-loading-container" *ngIf="isLoading && !globalLoading.visible()">
+  <app-loader message="Loading company details..."></app-loader>
 </div>
   `,
   styleUrl: './company-view.component.scss'
 })
 export class CompanyViewComponent implements OnInit {
-  company?: Company & { schools?: Array<{ id: number; name: string; code: string; status?: string }> };
+  protected readonly globalLoading = inject(GlobalLoadingService);
+  company?: Company & { schools?: { id: number; name: string; code: string; status?: string }[] };
   isLoading = true;
   companyId!: string;
 
@@ -153,7 +155,7 @@ export class CompanyViewComponent implements OnInit {
     this.companyService.getCompany(this.companyId).subscribe({
       next: (response) => {
         if (response.success && response.data) {
-          this.company = response.data as Company & { schools?: Array<{ id: number; name: string; code: string; status?: string }> };
+          this.company = response.data as Company & { schools?: { id: number; name: string; code: string; status?: string }[] };
           this.isLoading = false;
         }
       },
@@ -211,12 +213,12 @@ export class CompanyViewComponent implements OnInit {
   get activeSchoolsCount(): number {
     if (!this.company) return 0;
     if (Array.isArray((this.company as any).schools)) {
-      return ((this.company as any).schools as Array<{ status?: string }>).filter(s => s.status === 'Active').length;
+      return ((this.company as any).schools as { status?: string }[]).filter(s => s.status === 'Active').length;
     }
     return this.company.active_schools_count ?? 0;
   }
 
-  get schoolsList(): Array<{ id: number; name: string; code: string; status?: string }> {
+  get schoolsList(): { id: number; name: string; code: string; status?: string }[] {
     if (!this.company || !Array.isArray((this.company as any).schools)) return [];
     return (this.company as any).schools;
   }

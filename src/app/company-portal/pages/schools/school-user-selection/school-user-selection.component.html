@@ -46,9 +46,8 @@
       </div>
     </div>
 
-    <div *ngIf="loading" class="loading-container">
-      <mat-spinner diameter="40"></mat-spinner>
-      <p>Loading users...</p>
+    <div *ngIf="loading && !globalLoading.visible()" class="loading-container">
+      <app-loader [size]="52" message="Loading users..."></app-loader>
     </div>
 
     <div *ngIf="!loading && allUsers.length === 0" class="empty-state">

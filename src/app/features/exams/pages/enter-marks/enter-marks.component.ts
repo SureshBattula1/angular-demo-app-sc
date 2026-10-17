@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
 import { ExamScheduleService } from '../../services/exam-schedule.service';
@@ -22,7 +22,7 @@ interface StudentMark {
 @Component({
   selector: 'app-enter-marks',
   standalone: true,
-  imports: [CommonModule, MaterialModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, MaterialModule, ReactiveFormsModule],
   templateUrl: './enter-marks.component.html',
   styleUrls: ['./enter-marks.component.scss']
 })
@@ -32,6 +32,8 @@ export class EnterMarksComponent implements OnInit {
   scheduleId?: string;
   schedule: any = null;
   students: StudentMark[] = [];
+  filteredStudents: StudentMark[] = [];
+  searchQuery = '';
   marksForm!: FormGroup;
   returnTab?: string;
   
@@ -116,10 +118,12 @@ export class EnterMarksComponent implements OnInit {
 
           this.initMarksForm();
           this.totalStudents = this.students.length;
+          this.applyStudentFilter();
           this.updateStatistics();
         } else {
           console.warn('No students found');
           this.students = [];
+          this.filteredStudents = [];
           this.totalStudents = 0;
           this.errorHandler.showWarning('No students found for this exam schedule. Please check if students exist for Grade: ' + this.schedule?.grade + ', Section: ' + this.schedule?.section);
         }
@@ -129,14 +133,40 @@ export class EnterMarksComponent implements OnInit {
         console.error('Error loading students:', error);
         this.errorHandler.showError(error);
         this.students = [];
+        this.filteredStudents = [];
         this.totalStudents = 0;
         this.loading = false;
       }
     });
   }
 
+  applyStudentFilter(): void {
+    const q = (this.searchQuery || '').trim().toLowerCase();
+    if (!q) {
+      this.filteredStudents = [...this.students];
+      return;
+    }
+    this.filteredStudents = this.students.filter(s =>
+      (s.roll_number && s.roll_number.toLowerCase().includes(q)) ||
+      (s.admission_number && s.admission_number.toLowerCase().includes(q)) ||
+      (s.name && s.name.toLowerCase().includes(q))
+    );
+  }
+
+  onStudentSearchSelect(student: StudentMark): void {
+    if (student) {
+      this.searchQuery = student.name;
+      this.applyStudentFilter();
+    }
+  }
+
+  clearStudentSearch(): void {
+    this.searchQuery = '';
+    this.applyStudentFilter();
+  }
+
   initMarksForm(): void {
-    const formControls: { [key: string]: FormGroup } = {};
+    const formControls: Record<string, FormGroup> = {};
     const maxMarks = this.schedule?.total_marks || 100;
     
     this.students.forEach(student => {
@@ -158,7 +188,7 @@ export class EnterMarksComponent implements OnInit {
     this.loadExistingMarks();
   }
 
-  onMarkChange(studentId: number): void {
+  onMarkChange(_studentId: number): void {
     this.updateStatistics();
   }
 
