@@ -1,7 +1,7 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatStepper, MatStepperModule } from '@angular/material/stepper';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -65,14 +65,23 @@ export class TeacherImportComponent implements OnInit {
   previewData: ImportRecord[] = [];
   previewSummary: any = null;
   currentPage = 1;
-  pageSize = 1000; // show all rows of the batch in one scrollable view
+  pageSize = 25;
+  pageSizeOptions = [25, 50, 100];
   totalRecords = 0;
   selectedTab = 0;
+
+  // Inline row editing
+  editingRecord: any = null;
+  editForm!: FormGroup;
+  isUpdatingRecord = false;
 
   // All review columns with required flag (required mirrors the API/Excel validation).
   // Rendered dynamically so the review shows every field; required headers get a red *.
   previewColumns: { key: string; label: string; required?: boolean }[] = [
     { key: 'row_number', label: '#' },
+    { key: 'actions', label: 'Actions' },
+    { key: 'status', label: 'Status' },
+    { key: 'errors', label: 'Errors' },
     { key: 'first_name', label: 'First Name', required: true },
     { key: 'last_name', label: 'Last Name', required: true },
     { key: 'email', label: 'Email', required: true },
@@ -88,14 +97,15 @@ export class TeacherImportComponent implements OnInit {
     { key: 'gender', label: 'Gender', required: true },
     { key: 'current_address', label: 'Address', required: true },
     { key: 'basic_salary', label: 'Basic Salary', required: true },
-    { key: 'status', label: 'Status' },
-    { key: 'errors', label: 'Errors' },
   ];
 
   displayedColumns: string[] = this.previewColumns.map(c => c.key);
 
+  isResumedBatch = false;
+
   constructor(
     private fb: FormBuilder,
+    private route: ActivatedRoute,
     private router: Router,
     private importService: ImportService,
     private apiService: ApiService,
@@ -106,6 +116,21 @@ export class TeacherImportComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadBranches();
+
+    // Listen to query params for resuming an import batch (e.g. from history or revert)
+    this.route.queryParams.subscribe(params => {
+      const batchId = params['batch_id'];
+      if (batchId) {
+        this.currentBatchId = batchId;
+        this.isResumedBatch = true;
+        setTimeout(() => {
+          if (this.stepper) {
+            this.stepper.selectedIndex = 2; // Jump to Preview/Validation step
+          }
+          this.loadPreview();
+        }, 300);
+      }
+    });
   }
 
   initializeForms(): void {
@@ -115,6 +140,23 @@ export class TeacherImportComponent implements OnInit {
 
     this.uploadForm = this.fb.group({
       file: [null, Validators.required]
+    });
+
+    this.editForm = this.fb.group({
+      first_name: ['', Validators.required],
+      last_name: ['', Validators.required],
+      email: ['', [Validators.required, Validators.email]],
+      phone: [''],
+      employee_id: ['', Validators.required],
+      joining_date: ['', Validators.required],
+      designation: ['', Validators.required],
+      employee_type: ['', Validators.required],
+      qualification: [''],
+      specialization: [''],
+      date_of_birth: ['', Validators.required],
+      gender: ['', Validators.required],
+      current_address: ['', Validators.required],
+      basic_salary: ['', [Validators.required, Validators.min(0)]],
     });
   }
 
@@ -128,7 +170,7 @@ export class TeacherImportComponent implements OnInit {
           this.contextForm.patchValue({ branch_id: response.user_branch_id });
         }
       },
-      error: (err) => {
+      error: () => {
         this.showError('Failed to load branches');
       }
     });
@@ -148,7 +190,7 @@ export class TeacherImportComponent implements OnInit {
         this.importService.downloadBlob(blob, `teacher_import_template_${new Date().toISOString().split('T')[0]}.xlsx`);
         this.showSuccess('Template downloaded successfully');
       },
-      error: (err) => {
+      error: () => {
         this.showError('Failed to download template');
       }
     });
@@ -180,7 +222,7 @@ export class TeacherImportComponent implements OnInit {
         
         this.validateImport();
       },
-      error: (err) => {
+      error: () => {
         this.isUploading = false;
         this.showError('File upload failed');
       }
@@ -200,14 +242,14 @@ export class TeacherImportComponent implements OnInit {
         
         this.loadPreview();
       },
-      error: (err) => {
+      error: () => {
         this.isValidating = false;
         this.showError('Validation failed');
       }
     });
   }
 
-  loadPreview(page: number = 1, status?: 'valid' | 'invalid' | 'all'): void {
+  loadPreview(page = 1, status?: 'valid' | 'invalid' | 'all'): void {
     if (!this.currentBatchId) return;
 
     this.importService.getPreview('teacher', this.currentBatchId, page, this.pageSize, status).subscribe({
@@ -217,7 +259,7 @@ export class TeacherImportComponent implements OnInit {
         this.totalRecords = preview.meta.total;
         this.currentPage = preview.meta.current_page;
       },
-      error: (err) => {
+      error: () => {
         this.showError('Failed to load preview');
       }
     });
@@ -255,10 +297,10 @@ export class TeacherImportComponent implements OnInit {
         this.isImporting = false;
         this.showSuccess(`Successfully imported ${result.imported_count} teachers`);
         setTimeout(() => {
-          this.router.navigate(['/dashboard']);
-        }, 2000);
+          this.router.navigate(['/imports/history']);
+        }, 1500);
       },
-      error: (err) => {
+      error: () => {
         this.isImporting = false;
         this.showError('Import failed');
       }
@@ -277,11 +319,77 @@ export class TeacherImportComponent implements OnInit {
           this.showSuccess('Import cancelled');
           this.router.navigate(['/imports']);
         },
-        error: (err) => {
+        error: () => {
           this.showError('Failed to cancel import');
         }
       });
     }
+  }
+
+  downloadFailedRows(): void {
+    if (!this.currentBatchId) return;
+    this.importService.downloadFailedRows('teacher', this.currentBatchId).subscribe({
+      next: (blob) => {
+        this.importService.downloadBlob(blob, `teacher_import_failed_rows_${this.currentBatchId}.xlsx`);
+        this.showSuccess('Failed records downloaded successfully');
+      },
+      error: () => {
+        this.showError('Failed to download invalid records report');
+      }
+    });
+  }
+
+  openEditModal(record: any): void {
+    this.editingRecord = record;
+    this.editForm.patchValue({
+      first_name: record.first_name || '',
+      last_name: record.last_name || '',
+      email: record.email || '',
+      phone: record.phone || '',
+      employee_id: record.employee_id || '',
+      joining_date: record.joining_date ? record.joining_date.substring(0, 10) : '',
+      designation: record.designation || '',
+      employee_type: record.employee_type || 'Permanent',
+      qualification: record.qualification || '',
+      specialization: record.specialization || '',
+      date_of_birth: record.date_of_birth ? record.date_of_birth.substring(0, 10) : '',
+      gender: record.gender || 'Male',
+      current_address: record.current_address || '',
+      basic_salary: record.basic_salary || '',
+    });
+  }
+
+  closeEditModal(): void {
+    this.editingRecord = null;
+  }
+
+  saveRecordEdit(): void {
+    if (!this.editingRecord || !this.editForm.valid) {
+      this.showError('Please fill all required fields correctly');
+      return;
+    }
+
+    this.isUpdatingRecord = true;
+    this.importService.updateRecord('teacher', this.editingRecord.id, this.editForm.value).subscribe({
+      next: (response) => {
+        this.isUpdatingRecord = false;
+        this.showSuccess('Record updated and re-validated successfully!');
+        this.previewSummary = response.summary;
+        
+        // Update the record in previewData list
+        const idx = this.previewData.findIndex(r => r.id === this.editingRecord.id);
+        if (idx !== -1) {
+          this.previewData[idx] = { ...this.previewData[idx], ...response.data };
+          this.previewData = [...this.previewData];
+        }
+        
+        this.closeEditModal();
+      },
+      error: (err) => {
+        this.isUpdatingRecord = false;
+        this.showError(err.error?.message || 'Failed to update record');
+      }
+    });
   }
 
   private showSuccess(message: string): void {

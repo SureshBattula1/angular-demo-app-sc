@@ -7,7 +7,7 @@
     </button>
   </div>
 
-  <mat-stepper #stepper [linear]="true">
+  <mat-stepper #stepper [linear]="!isResumedBatch">
     <!-- Step 1: Select Context -->
     <mat-step [stepControl]="contextForm">
       <ng-template matStepLabel>Select Branch</ng-template>
@@ -127,11 +127,20 @@
       <div class="step-content">
         <h2>Review Import Data</h2>
 
-        <mat-tab-group [(selectedIndex)]="selectedTab" (selectedIndexChange)="onTabChange($event)">
-          <mat-tab label="All ({{ previewSummary?.total || 0 }})"></mat-tab>
-          <mat-tab label="Valid Only ({{ previewSummary?.valid || 0 }})"></mat-tab>
-          <mat-tab label="Invalid Only ({{ previewSummary?.invalid || 0 }})"></mat-tab>
-        </mat-tab-group>
+        <div class="review-toolbar">
+          <mat-tab-group [(selectedIndex)]="selectedTab" (selectedIndexChange)="onTabChange($event)">
+            <mat-tab label="All ({{ previewSummary?.total || 0 }})"></mat-tab>
+            <mat-tab label="Valid Only ({{ previewSummary?.valid || 0 }})"></mat-tab>
+            <mat-tab label="Invalid Only ({{ previewSummary?.invalid || 0 }})"></mat-tab>
+          </mat-tab-group>
+
+          <div class="toolbar-actions" *ngIf="(previewSummary?.invalid || 0) > 0">
+            <button mat-stroked-button color="warn" (click)="downloadFailedRows()">
+              <mat-icon>download</mat-icon>
+              Download Invalid Rows (.xlsx)
+            </button>
+          </div>
+        </div>
 
         <!-- Shared table for all tabs -->
         <div class="table-container" *ngIf="previewData && previewData.length > 0">
@@ -141,6 +150,11 @@
                 {{ col.label }}<span *ngIf="col.required" class="req-asterisk" title="Required">*</span>
               </th>
               <td mat-cell *matCellDef="let record" [ngSwitch]="col.key">
+                <div *ngSwitchCase="'actions'" class="action-buttons">
+                  <button mat-icon-button color="primary" (click)="openEditModal(record)" title="Edit and fix this record">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                </div>
                 <mat-chip *ngSwitchCase="'status'" [class]="record.validation_status">
                   {{ record.validation_status }}
                 </mat-chip>
@@ -154,17 +168,131 @@
             </ng-container>
 
             <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;" [class.row-invalid]="row.validation_status === 'invalid'"></tr>
           </table>
         </div>
 
         <mat-paginator
-          *ngIf="totalRecords > pageSize"
           [length]="totalRecords"
           [pageSize]="pageSize"
-          [pageSizeOptions]="[pageSize]"
+          [pageSizeOptions]="pageSizeOptions"
           (page)="onPageChange($event)"
         ></mat-paginator>
+
+        <!-- Edit Teacher Modal Dialog Overlay -->
+        <div class="modal-backdrop" *ngIf="editingRecord">
+          <mat-card class="edit-dialog-card">
+            <div class="modal-header">
+              <div class="modal-title-group">
+                <mat-icon color="primary">edit_note</mat-icon>
+                <h3>Edit Teacher Record #{{ editingRecord.row_number }}</h3>
+              </div>
+              <button mat-icon-button (click)="closeEditModal()"><mat-icon>close</mat-icon></button>
+            </div>
+
+            <div class="modal-errors-banner" *ngIf="editingRecord.validation_errors && editingRecord.validation_errors.length > 0">
+              <mat-icon>warning</mat-icon>
+              <div>
+                <strong>Issues to fix:</strong>
+                <ul>
+                  <li *ngFor="let err of editingRecord.validation_errors">{{ err }}</li>
+                </ul>
+              </div>
+            </div>
+
+            <form [formGroup]="editForm" class="edit-record-form">
+              <div class="form-grid">
+                <mat-form-field appearance="outline">
+                  <mat-label>First Name *</mat-label>
+                  <input matInput formControlName="first_name" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Last Name *</mat-label>
+                  <input matInput formControlName="last_name" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Email *</mat-label>
+                  <input matInput type="email" formControlName="email" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Phone</mat-label>
+                  <input matInput formControlName="phone" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Employee ID *</mat-label>
+                  <input matInput formControlName="employee_id" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Joining Date * (YYYY-MM-DD)</mat-label>
+                  <input matInput formControlName="joining_date" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Designation *</mat-label>
+                  <input matInput formControlName="designation" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Employee Type *</mat-label>
+                  <mat-select formControlName="employee_type">
+                    <mat-option value="Permanent">Permanent</mat-option>
+                    <mat-option value="Contract">Contract</mat-option>
+                    <mat-option value="Visiting">Visiting</mat-option>
+                    <mat-option value="Temporary">Temporary</mat-option>
+                  </mat-select>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Qualification</mat-label>
+                  <input matInput formControlName="qualification" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Specialization</mat-label>
+                  <input matInput formControlName="specialization" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Date of Birth * (YYYY-MM-DD)</mat-label>
+                  <input matInput formControlName="date_of_birth" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Gender *</mat-label>
+                  <mat-select formControlName="gender">
+                    <mat-option value="Male">Male</mat-option>
+                    <mat-option value="Female">Female</mat-option>
+                    <mat-option value="Other">Other</mat-option>
+                  </mat-select>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Address *</mat-label>
+                  <input matInput formControlName="current_address" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Basic Salary *</mat-label>
+                  <input matInput type="number" formControlName="basic_salary" />
+                </mat-form-field>
+              </div>
+
+              <div class="modal-actions">
+                <button mat-button type="button" (click)="closeEditModal()">Cancel</button>
+                <button mat-raised-button color="primary" type="button" (click)="saveRecordEdit()" [disabled]="isUpdatingRecord">
+                  <mat-spinner *ngIf="isUpdatingRecord" diameter="18"></mat-spinner>
+                  <mat-icon *ngIf="!isUpdatingRecord">check</mat-icon>
+                  Save & Re-validate
+                </button>
+              </div>
+            </form>
+          </mat-card>
+        </div>
 
         <!-- Empty state -->
         <div class="empty-state" *ngIf="!previewData || previewData.length === 0">

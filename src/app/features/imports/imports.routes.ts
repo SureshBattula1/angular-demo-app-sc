@@ -21,6 +21,11 @@ export const IMPORTS_ROUTES: Routes = [
     path: 'history',
     loadComponent: () => import('./pages/import-history/import-history.component').then(m => m.ImportHistoryComponent),
     canActivate: [authGuard]
+  },
+  {
+    path: 'view/:batchId',
+    loadComponent: () => import('./pages/import-view/import-view.component').then(m => m.ImportViewComponent),
+    canActivate: [authGuard]
   }
 ];
 

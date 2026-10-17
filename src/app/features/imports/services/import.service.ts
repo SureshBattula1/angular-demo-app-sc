@@ -9,6 +9,7 @@ import {
   ValidationResult,
   ImportPreview,
   ImportHistory,
+  ImportHistoryFilters,
   ImportCommitOptions,
   ImportResult
 } from '../../../core/models/import.model';
@@ -81,7 +82,7 @@ export class ImportService {
   /**
    * Get preview of validation results
    */
-  getPreview(entity: string, batchId: string, page: number = 1, perPage: number = 25, status?: 'valid' | 'invalid' | 'all'): Observable<ImportPreview> {
+  getPreview(entity: string, batchId: string, page = 1, perPage = 25, status?: 'valid' | 'invalid' | 'all'): Observable<ImportPreview> {
     let params = new HttpParams()
       .set('page', page.toString())
       .set('per_page', perPage.toString());
@@ -111,6 +112,16 @@ export class ImportService {
   }
 
   /**
+   * Revert a committed import batch back to staging
+   */
+  revertImport(entity: string, batchId: string): Observable<{success: boolean; message: string; data: any}> {
+    return this.http.post<{success: boolean; message: string; data: any}>(
+      `${this.baseUrl}/${entity}/revert/${batchId}`,
+      {}
+    );
+  }
+
+  /**
    * Cancel import
    */
   cancelImport(entity: string, batchId: string): Observable<void> {
@@ -118,18 +129,35 @@ export class ImportService {
   }
 
   /**
-   * Get import history
+   * Get import history with advanced filters
    */
-  getHistory(page: number = 1, perPage: number = 25, entityType?: string, status?: string): Observable<{data: ImportHistory[]; meta: any}> {
+  getHistory(page = 1, perPage = 25, filters?: ImportHistoryFilters): Observable<{data: ImportHistory[]; meta: any}> {
     let params = new HttpParams()
       .set('page', page.toString())
       .set('per_page', perPage.toString());
 
-    if (entityType) {
-      params = params.set('entity_type', entityType);
-    }
-    if (status) {
-      params = params.set('status', status);
+    if (filters) {
+      if (filters.search) {
+        params = params.set('search', filters.search);
+      }
+      if (filters.branch_id !== undefined && filters.branch_id !== null && filters.branch_id !== '') {
+        params = params.set('branch_id', filters.branch_id.toString());
+      }
+      if (filters.entity_type && filters.entity_type !== 'all') {
+        params = params.set('entity_type', filters.entity_type);
+      }
+      if (filters.status && filters.status !== 'all') {
+        params = params.set('status', filters.status);
+      }
+      if (filters.date_from) {
+        params = params.set('date_from', filters.date_from);
+      }
+      if (filters.date_to) {
+        params = params.set('date_to', filters.date_to);
+      }
+      if (filters.days) {
+        params = params.set('days', filters.days.toString());
+      }
     }
 
     return this.http.get<{success: boolean; data: ImportHistory[]; meta: any}>(`${this.baseUrl}/history`, { params })
@@ -140,10 +168,35 @@ export class ImportService {
   }
 
   /**
+   * Get single import batch details
+   */
+  getBatchDetails(batchId: string): Observable<ImportHistory> {
+    return this.http.get<{success: boolean; data: ImportHistory}>(`${this.baseUrl}/batch/${batchId}`)
+      .pipe(map(response => response.data));
+  }
+
+  /**
    * Download template
    */
   downloadTemplate(entity: string): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/template/${entity}`, { responseType: 'blob' });
+  }
+
+  /**
+   * Download failed rows as Excel
+   */
+  downloadFailedRows(entity: string, batchId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${entity}/failed-export/${batchId}`, { responseType: 'blob' });
+  }
+
+  /**
+   * Update an individual staging record
+   */
+  updateRecord(entity: string, recordId: number, data: any): Observable<{success: boolean; data: any; summary: any; message: string}> {
+    return this.http.patch<{success: boolean; data: any; summary: any; message: string}>(
+      `${this.baseUrl}/${entity}/record/${recordId}`,
+      data
+    );
   }
 
   /**

@@ -28,7 +28,7 @@ export interface ImportBatch {
   imported_rows: number;
 }
 
-export type ImportStatus = 'uploaded' | 'validating' | 'validated' | 'importing' | 'completed' | 'failed' | 'cancelled';
+export type ImportStatus = 'uploaded' | 'validating' | 'validated' | 'importing' | 'completed' | 'failed' | 'cancelled' | 'reverted';
 
 export interface ValidationResult {
   batch_id: string;
@@ -65,6 +65,16 @@ export interface ImportPreview {
   };
 }
 
+export interface ImportHistoryFilters {
+  search?: string;
+  branch_id?: number | string;
+  entity_type?: string;
+  status?: string;
+  date_from?: string;
+  date_to?: string;
+  days?: number;
+}
+
 export interface ImportHistory {
   id: string;
   batch_id: string;
@@ -79,15 +89,23 @@ export interface ImportHistory {
   invalid_rows: number;
   imported_rows: number;
   status: ImportStatus;
+  reverted_by?: number | string | null;
   uploaded_at: string | null;
   validation_started_at: string | null;
   validation_completed_at: string | null;
   import_started_at: string | null;
   import_completed_at: string | null;
+  reverted_at?: string | null;
   error_message: string | null;
   created_at: string;
   updated_at: string;
   uploader?: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+  };
+  reverter?: {
     id: string;
     first_name: string;
     last_name: string;
