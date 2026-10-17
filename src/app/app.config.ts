@@ -6,14 +6,19 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
+import { academicYearInterceptor } from './core/interceptors/academic-year.interceptor';
+import { loaderInterceptor } from './core/interceptors/loader.interceptor';
+import { provideGlobalLoader } from './core/loader/loader.config';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }), 
     provideRouter(routes),
     provideAnimationsAsync(),
+    provideGlobalLoader(),
     provideHttpClient(
-      withInterceptors([authInterceptor, errorInterceptor])
+      // loaderInterceptor must stay first so silent() scopes are seen at subscribe time.
+      withInterceptors([loaderInterceptor, authInterceptor, academicYearInterceptor, errorInterceptor])
     )
   ]
 };

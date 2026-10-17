@@ -1,0 +1,426 @@
+.teacher-import-container {
+  padding: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 500;
+    }
+
+    button mat-icon {
+      margin-right: 8px;
+    }
+  }
+
+  .step-content {
+    padding: 24px 0;
+    min-height: 400px;
+
+    h2 {
+      margin: 0 0 8px 0;
+      font-size: 24px;
+      font-weight: 500;
+    }
+
+    .step-description {
+      margin: 0 0 24px 0;
+      color: rgba(0, 0, 0, 0.6);
+    }
+
+    .context-form {
+      max-width: 400px;
+      margin-bottom: 24px;
+    }
+
+    .file-upload-area {
+      margin: 24px 0;
+
+      .upload-box {
+        border: 2px dashed #ccc;
+        border-radius: 8px;
+        padding: 48px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s ease;
+
+        &:hover {
+          border-color: #3f51b5;
+          background-color: rgba(63, 81, 181, 0.05);
+        }
+
+        mat-icon {
+          font-size: 64px;
+          width: 64px;
+          height: 64px;
+          color: #3f51b5;
+          margin-bottom: 16px;
+        }
+
+        p {
+          margin: 0;
+          color: rgba(0, 0, 0, 0.6);
+        }
+
+        .file-selected {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          color: #3f51b5;
+          font-weight: 500;
+
+          mat-icon {
+            font-size: 24px;
+            width: 24px;
+            height: 24px;
+            margin: 0;
+          }
+        }
+      }
+    }
+
+    .validation-progress,
+    .import-progress {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px;
+      text-align: center;
+
+      mat-spinner {
+        margin-bottom: 24px;
+      }
+
+      p {
+        margin: 8px 0;
+        font-size: 16px;
+      }
+
+      .note {
+        color: rgba(0, 0, 0, 0.6);
+        font-size: 14px;
+      }
+    }
+
+    .validation-summary {
+      margin: 24px 0;
+
+      .summary-card {
+        .summary-stats {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+          gap: 24px;
+
+          .stat {
+            text-align: center;
+            padding: 16px;
+            border-radius: 8px;
+            background-color: rgba(0, 0, 0, 0.02);
+
+            &.valid {
+              background-color: rgba(76, 175, 80, 0.1);
+              .stat-value {
+                color: #4caf50;
+              }
+            }
+
+            &.invalid {
+              background-color: rgba(244, 67, 54, 0.1);
+              .stat-value {
+                color: #f44336;
+              }
+            }
+
+            .stat-value {
+              display: block;
+              font-size: 32px;
+              font-weight: 600;
+              margin-bottom: 8px;
+            }
+
+            .stat-label {
+              display: block;
+              font-size: 14px;
+              color: rgba(0, 0, 0, 0.6);
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+            }
+          }
+        }
+      }
+    }
+
+    .table-container {
+      margin: 24px 0;
+      overflow-x: auto;        // horizontal scroll when columns overflow the width
+      overflow-y: auto;        // vertical scroll so all rows are reachable
+      max-height: 60vh;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: 8px;
+
+      .preview-table {
+        width: 100%;
+        white-space: nowrap;   // keep cells single-line so the table overflows & scrolls
+
+        .req-asterisk {
+          color: #d32f2f;      // required field marker (red *)
+          font-weight: 700;
+          margin-left: 2px;
+        }
+
+        th {
+          font-weight: 600;
+          background-color: rgba(0, 0, 0, 0.02);
+          position: sticky;    // keep headers visible while scrolling vertically
+          top: 0;
+          z-index: 2;
+        }
+
+        mat-chip {
+          &.valid {
+            background-color: #4caf50;
+            color: white;
+          }
+
+          &.invalid {
+            background-color: #f44336;
+            color: white;
+          }
+
+          &.pending {
+            background-color: #ff9800;
+            color: white;
+          }
+        }
+
+        .errors-list {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+
+          .error-item {
+            font-size: 12px;
+            color: #f44336;
+            display: block;
+          }
+        }
+      }
+    }
+
+    // Empty state
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 24px;
+      text-align: center;
+      margin-top: 24px;
+      border: 2px dashed #ddd;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.02);
+
+      .empty-icon {
+        font-size: 72px;
+        width: 72px;
+        height: 72px;
+        color: rgba(0, 0, 0, 0.3);
+        margin-bottom: 16px;
+      }
+
+      h3 {
+        font-size: 18px;
+        font-weight: 600;
+        margin: 0 0 8px 0;
+      }
+
+      p {
+        font-size: 14px;
+        color: rgba(0, 0, 0, 0.6);
+        margin: 0;
+      }
+    }
+
+    .import-complete {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px;
+      text-align: center;
+
+      mat-icon {
+        font-size: 80px;
+        width: 80px;
+        height: 80px;
+        margin-bottom: 24px;
+      }
+
+      h3 {
+        margin: 0 0 16px 0;
+        font-size: 24px;
+      }
+
+      p {
+        margin: 0 0 24px 0;
+        color: rgba(0, 0, 0, 0.6);
+      }
+
+      button {
+        mat-icon {
+          margin-right: 8px;
+        }
+      }
+    }
+
+    .step-actions {
+      display: flex;
+      gap: 16px;
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid rgba(0, 0, 0, 0.1);
+
+      button mat-icon {
+        margin-right: 8px;
+      }
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .teacher-import-container {
+    .step-content {
+      .validation-summary {
+        .summary-stats {
+          grid-template-columns: 1fr;
+        }
+      }
+    }
+  }
+}
+
+
+/* Make required-field markers (asterisk) red on the import context form */
+:host ::ng-deep .mat-mdc-form-field-required-marker {
+  color: #d32f2f;
+}
+
+/* Review Toolbar */
+.review-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+
+  .toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+/* Row Invalid State */
+.row-invalid {
+  background-color: rgba(244, 67, 54, 0.05);
+
+  &:hover {
+    background-color: rgba(244, 67, 54, 0.1) !important;
+  }
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Edit Modal Overlay */
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(3px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+
+  .edit-dialog-card {
+    max-width: 850px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    border-radius: 12px;
+    padding: 24px;
+    background: #fff;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  }
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+
+    .modal-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      h3 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+      }
+    }
+  }
+
+  .modal-errors-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #ffebee;
+    border-left: 4px solid #f44336;
+    border-radius: 4px;
+    margin-bottom: 20px;
+    color: #c62828;
+
+    ul {
+      margin: 4px 0 0 16px;
+      padding: 0;
+      font-size: 13px;
+    }
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(0, 0, 0, 0.1);
+  }
+}

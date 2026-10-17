@@ -8,6 +8,8 @@
 @import './styles/tables.css';
 @import './styles/modals.css';
 @import './styles/forms.css';
+@import './styles/view-pages.css';
+@import './styles/tabs.css';
 
 /* ========================================
    CSS VARIABLES - COLOR PALETTE
@@ -18,12 +20,14 @@
   --primary-light: #4db6ac;
   --primary-dark: #00695c;
   --primary-contrast: #ffffff;
+  --primary-rgb: 0, 137, 123;
 
   /* Accent Colors */
   --accent-color: #4caf50;
   --accent-light: #81c784;
   --accent-dark: #388e3c;
   --accent-contrast: #ffffff;
+  --accent-rgb: 76, 175, 80;
 
   /* Neutral Colors */
   --white: #ffffff;
@@ -43,18 +47,40 @@
   --success-color: #4caf50;
   --success-light: #81c784;
   --success-dark: #388e3c;
+  --success-rgb: 76, 175, 80;
 
   --warning-color: #ff9800;
   --warning-light: #ffb74d;
   --warning-dark: #f57c00;
+  --warning-rgb: 255, 152, 0;
 
   --error-color: #f44336;
   --error-light: #e57373;
   --error-dark: #d32f2f;
+  --error-rgb: 244, 67, 54;
+
+  /* Global loader (same palette as the mobile Orbital3DLoader) */
+  --loader-primary: #56b1ff;
+  --loader-accent: #ff4e4e;
+  --loader-highlight: #4edea3;
+  --loader-text-color: #475569;
+  --loader-overlay-bg: transparent;
+  --loader-overlay-blur: 0px;
+  --loader-panel-bg: transparent;
+  --loader-panel-radius: 20px;
+  --loader-panel-shadow: none;
+  --loader-z-index: 10000;
+  
+  /* Alternative names for error */
+  --danger-color: #f44336;
+  --danger-light: #e57373;
+  --danger-dark: #d32f2f;
+  --danger-rgb: 244, 67, 54;
 
   --info-color: #2196f3;
   --info-light: #64b5f6;
   --info-dark: #1976d2;
+  --info-rgb: 33, 150, 243;
 
   /* Background Colors */
   --background-color: #fafafa;
@@ -64,6 +90,7 @@
   /* Text Colors */
   --text-primary: rgba(0, 0, 0, 0.87);
   --text-secondary: rgba(0, 0, 0, 0.60);
+  --text-tertiary: rgba(0, 0, 0, 0.50);
   --text-disabled: rgba(0, 0, 0, 0.38);
   --text-hint: rgba(0, 0, 0, 0.38);
 
@@ -104,7 +131,7 @@
   --line-height-relaxed: 1.75;
 
   /* Touch Targets */
-  --min-touch-target: 44px;
+  --min-touch-target: 32px;
   --optimal-touch-target: 48px;
 }
 
@@ -439,32 +466,10 @@ html {
    ======================================== */
 .container {
   width: 100%;
-  margin: 0 auto;
+  max-width: 100%;
+  margin: 0;
   padding: 0 var(--spacing-md);
-}
-
-@media (min-width: 600px) {
-  .container {
-    max-width: 600px;
-  }
-}
-
-@media (min-width: 960px) {
-  .container {
-    max-width: 960px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .container {
-    max-width: 1280px;
-  }
-}
-
-@media (min-width: 1920px) {
-  .container {
-    max-width: 1920px;
-  }
+  box-sizing: border-box;
 }
 
 /* ========================================
@@ -634,4 +639,53 @@ html {
   .mat-mdc-button.mat-mdc-snack-bar-action {
     color: var(--white) !important;
   }
+}
+
+/* ==========================================================================
+   UNIFIED LOADER DEDUPLICATION & BACKGROUND NON-BLOCKING RULES
+   Guarantees only ONE loader appears on any screen during concurrent API calls.
+   ========================================================================== */
+
+/* While the global full-screen 3D orbital loader is visible, suppress duplicate in-page loaders and normal spinners */
+body.global-loader-active .data-table-container > .loading-overlay,
+body.global-loader-active .loading-overlay,
+body.global-loader-active .loading-container,
+body.global-loader-active .view-loading-container,
+body.global-loader-active .loading-shade,
+body.global-loader-active mat-spinner:not(.spinner-inline),
+body.global-loader-active app-loader:not(app-global-loader-overlay app-loader) {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Ensure all loading overlays are transparent and never block background clicks or actions */
+.loading-overlay,
+.loading-container,
+.view-loading-container,
+.map-loading-overlay {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: none !important;
+}
+
+/* ==========================================================================
+   FULL-WIDTH RESPONSIVE PAGE CONTAINERS
+   Ensures containers expand fluidly to full width (not restricted to fixed max-widths)
+   across all pages and when the sidebar is collapsed or hidden.
+   ========================================================================== */
+.view-container,
+.page-container,
+.dashboard-container,
+.data-table-container,
+.settings-container,
+.hub-page.view-container,
+.form-container {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box !important;
 }
