@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { ApiService, ApiResponse } from '../../../core/services/api.service';
 import {
   Vehicle,
@@ -28,7 +29,47 @@ export class TransportService {
   // 1. Dashboard
   // =========================================================================
   getDashboard(params?: Record<string, unknown>): Observable<ApiResponse<TransportDashboardSummary>> {
-    return this.api.get<TransportDashboardSummary>('/transport/dashboard', params);
+    return this.api.get<Record<string, unknown>>('/transport/dashboard', params).pipe(
+      map(
+        (res): ApiResponse<TransportDashboardSummary> => ({
+          success: res.success,
+          message: res.message,
+          data: this.normalizeDashboardSummary(res.data),
+          meta: res.meta,
+          errors: res.errors,
+          error: res.error
+        })
+      )
+    );
+  }
+
+  private normalizeDashboardSummary(
+    raw: Record<string, unknown> | null | undefined
+  ): TransportDashboardSummary | undefined {
+    if (!raw) {
+      return undefined;
+    }
+    const kpis = (raw['kpis'] as Record<string, number> | undefined) ?? {};
+    const trips = (raw['today_trips'] as Record<string, unknown>[] | undefined) ?? [];
+
+    return {
+      students_count: Number(raw['students_count'] ?? kpis['students'] ?? 0),
+      routes_count: Number(raw['routes_count'] ?? kpis['routes'] ?? 0),
+      vehicles_count: Number(raw['vehicles_count'] ?? kpis['vehicles'] ?? 0),
+      drivers_count: Number(raw['drivers_count'] ?? kpis['drivers'] ?? 0),
+      today_trips_count: Number(raw['today_trips_count'] ?? kpis['today_trips'] ?? 0),
+      active_trips_count: Number(raw['active_trips_count'] ?? 0),
+      today_trips: trips.map(t => this.normalizeDashboardTrip(t))
+    };
+  }
+
+  private normalizeDashboardTrip(trip: Record<string, unknown>): TransportTrip {
+    const base = trip as unknown as TransportTrip;
+    return {
+      ...base,
+      boarded_students: Number(base.boarded_students ?? trip['boarded_count'] ?? 0),
+      total_students: Number(base.total_students ?? trip['total_riders'] ?? 0)
+    };
   }
 
   // =========================================================================

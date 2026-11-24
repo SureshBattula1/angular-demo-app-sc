@@ -1,0 +1,50 @@
+/**
+ * Shared shell sidebar chrome (main-shell, settings-shell, company-portal).
+ * Colors follow ThemeService CSS variables — no static theme blues.
+ */
+
+:root {
+  --shell-sidenav-radius: 10px;
+  --shell-sidenav-border-width: 1.5px;
+}
+
+/* Desktop side drawer: rich panel under the header */
+mat-sidenav.app-sidenav.mat-drawer-side,
+.app-sidenav.mat-drawer-side {
+  border-radius: 0 var(--shell-sidenav-radius) 0 0;
+  border-right: var(--shell-sidenav-border-width) solid
+    color-mix(in srgb, var(--primary-color) 22%, var(--border-color, #94a3b8) 35%);
+  background: linear-gradient(
+    180deg,
+    var(--surface-color, #ffffff) 0%,
+    color-mix(in srgb, var(--soft-surface-color, #f5f5f5) 38%, var(--surface-color, #ffffff)) 100%
+  );
+  box-shadow:
+    inset -1px 0 0 color-mix(in srgb, var(--surface-color, #ffffff) 88%, white),
+    inset -10px 0 18px -12px rgba(var(--primary-rgb, 0, 137, 123), 0.22),
+    6px 0 24px -6px rgba(var(--primary-dark-rgb, 0, 105, 92), 0.2),
+    2px 0 4px rgba(var(--primary-dark-rgb, 0, 105, 92), 0.08);
+}
+
+mat-sidenav.app-sidenav.mat-drawer-side .mat-drawer-inner-container,
+.app-sidenav.mat-drawer-side .mat-drawer-inner-container {
+  border-radius: inherit;
+  background: transparent;
+}
+
+/* Mobile overlay drawer: full height, no top-right radius */
+@media (max-width: 960px) {
+  mat-sidenav.app-sidenav,
+  .app-sidenav {
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  mat-sidenav.app-sidenav,
+  .app-sidenav {
+    box-shadow:
+      inset -1px 0 0 color-mix(in srgb, var(--surface-color, #ffffff) 88%, white),
+      2px 0 8px -2px rgba(var(--primary-dark-rgb, 0, 105, 92), 0.12);
+  }
+}

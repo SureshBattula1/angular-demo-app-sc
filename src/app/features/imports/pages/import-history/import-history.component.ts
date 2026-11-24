@@ -1,6 +1,7 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { DataTableComponent } from '../../../../shared/components/data-table/data-table.component';
 import {
   TableConfig,
@@ -14,11 +15,13 @@ import { ImportHistory, ImportHistoryFilters } from '../../../../core/models/imp
 import { BranchService } from '../../../branches/services/branch.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { ExportService } from '../../../../shared/services/export.service';
+import { AuthService } from '../../../../core/services/auth.service';
+import { RevertConfirmDialogComponent } from '../../components/revert-confirm-dialog/revert-confirm-dialog.component';
 
 @Component({
   selector: 'app-import-history',
   standalone: true,
-  imports: [CommonModule, DataTableComponent],
+  imports: [CommonModule, MatDialogModule, DataTableComponent],
   template: `
     <app-data-table
       #dataTable
@@ -49,6 +52,7 @@ export class ImportHistoryComponent implements OnInit {
   currentFilters: ImportHistoryFilters & Record<string, unknown> = {};
   currentPage = 1;
   pageSize = 25;
+  isSuperAdmin = false;
 
   tableConfig: TableConfig = {
     columns: [
@@ -63,9 +67,9 @@ export class ImportHistoryComponent implements OnInit {
         header: 'Status',
         type: 'badge',
         sortable: true,
-        width: '120px',
+        width: '140px',
         align: 'center',
-        cellClass: (row: any) => this.getStatusBadgeClass(row.status)
+        cellClass: (row: any) => this.getStatusBadgeClass(row.revert_approval_status === 'pending' ? 'revert_pending' : row.status)
       },
       { key: 'uploader_name', header: 'Uploaded By', sortable: true, width: '150px' },
       { key: 'created_at_display', header: 'Upload Date', sortable: true, width: '160px' }
@@ -88,7 +92,21 @@ export class ImportHistoryComponent implements OnInit {
         label: 'Revert Batch',
         color: 'warn',
         action: (row) => this.revertBatch(row),
-        show: (row) => row.status === 'completed'
+        show: (row) => row.status === 'completed' && row.revert_approval_status !== 'pending'
+      },
+      {
+        icon: 'check_circle',
+        label: 'Approve Revert',
+        color: 'primary',
+        action: (row) => this.approveRevert(row),
+        show: (row) => row.revert_approval_status === 'pending' && this.isSuperAdmin
+      },
+      {
+        icon: 'cancel',
+        label: 'Reject Revert',
+        color: 'warn',
+        action: (row) => this.rejectRevert(row),
+        show: (row) => row.revert_approval_status === 'pending' && this.isSuperAdmin
       },
       {
         icon: 'file_download',
@@ -173,12 +191,16 @@ export class ImportHistoryComponent implements OnInit {
   constructor(
     private importService: ImportService,
     private branchService: BranchService,
+    private authService: AuthService,
+    private dialog: MatDialog,
     private router: Router,
     private errorHandler: ErrorHandlerService,
     private exportService: ExportService
   ) {}
 
   ngOnInit(): void {
+    const user = this.authService.currentUser();
+    this.isSuperAdmin = user?.role === 'SuperAdmin';
     this.loadBranchesForFilters();
     this.loadHistory();
   }
@@ -225,11 +247,16 @@ export class ImportHistoryComponent implements OnInit {
   }
 
   transformRecord(record: ImportHistory): any {
+    let statusDisplay = record.status ? record.status.charAt(0).toUpperCase() + record.status.slice(1) : '-';
+    if (record.revert_approval_status === 'pending') {
+      statusDisplay = 'Revert Pending Approval';
+    }
+
     return {
       ...record,
       branch_name: record.branch ? record.branch.name : (record.branch_id ? `Branch #${record.branch_id}` : '-'),
       entity_type_display: record.entity_type ? (record.entity_type === 'teacher' ? 'Teachers' : 'Students') : '-',
-      status_badge: record.status ? record.status.charAt(0).toUpperCase() + record.status.slice(1) : '-',
+      status_badge: statusDisplay,
       progress_display: `${record.imported_rows} / ${record.total_rows}`,
       uploader_name: record.uploader ? `${record.uploader.first_name} ${record.uploader.last_name}` : 'System',
       created_at_display: this.formatDate(record.created_at)
@@ -238,10 +265,13 @@ export class ImportHistoryComponent implements OnInit {
 
   getStatusBadgeClass(status?: string): string {
     switch (status?.toLowerCase()) {
+      case 'revert_pending':
+      case 'pending':
+        return 'badge-warning';
       case 'completed':
         return 'badge-success';
       case 'reverted':
-        return 'badge-warning';
+        return 'badge-secondary';
       case 'failed':
         return 'badge-danger';
       case 'validated':
@@ -360,17 +390,94 @@ export class ImportHistoryComponent implements OnInit {
   }
 
   revertBatch(record: any): void {
-    const entityName = record.entity_type === 'teacher' ? 'teachers' : 'students';
-    const message = `Are you sure you want to revert batch "${record.batch_id}"? \n\nThis will safely rollback all imported ${entityName}, student enrollments, user accounts, and fee structures created during this import.`;
+    const completedDate = record.import_completed_at ? new Date(record.import_completed_at) : new Date(record.created_at);
+    const daysSinceCompleted = Math.max(0, Math.floor((new Date().getTime() - completedDate.getTime()) / (1000 * 60 * 60 * 24)));
+    const isOver30Days = daysSinceCompleted > 30;
 
-    if (!confirm(message)) {
+    const dialogRef = this.dialog.open(RevertConfirmDialogComponent, {
+      width: '540px',
+      disableClose: true,
+      data: {
+        batchId: record.batch_id,
+        entityType: record.entity_type || 'student',
+        totalRows: record.total_rows || 0,
+        importedRows: record.imported_rows || 0,
+        completedAt: record.import_completed_at || record.created_at,
+        daysSinceCompleted,
+        isOver30Days,
+        isSuperAdmin: this.isSuperAdmin
+      }
+    });
+
+    dialogRef.afterClosed().subscribe((result) => {
+      if (!result || result.action === 'cancel') {
+        return;
+      }
+
+      if (result.action === 'request_approval') {
+        this.loading = true;
+        this.importService.requestRevertApproval(record.batch_id, result.reason || '').subscribe({
+          next: (res) => {
+            this.errorHandler.showSuccess(res.message || 'Revert approval request submitted to Super Admin.');
+            this.loadHistory(this.currentPage);
+          },
+          error: (err) => {
+            this.loading = false;
+            this.errorHandler.showError(err);
+          }
+        });
+      } else if (result.action === 'revert') {
+        this.loading = true;
+        this.importService.revertImport(record.entity_type, record.batch_id).subscribe({
+          next: (res) => {
+            this.errorHandler.showSuccess(res.message || 'Batch successfully reverted back to staging');
+            this.loadHistory(this.currentPage);
+          },
+          error: (err) => {
+            this.loading = false;
+            if (err?.error?.requires_approval) {
+              this.errorHandler.showError(err.error.message);
+            } else {
+              this.errorHandler.showError(err);
+            }
+          }
+        });
+      }
+    });
+  }
+
+  approveRevert(record: any): void {
+    const remarks = prompt(`Approve revert for batch "${record.batch_id}"?\n\nEnter optional remarks (or leave empty):`);
+    if (remarks === null) {
+      return; // cancelled
+    }
+
+    this.loading = true;
+    this.importService.approveRevertRequest(record.batch_id, remarks).subscribe({
+      next: (res) => {
+        this.errorHandler.showSuccess(res.message || 'Revert approved and executed successfully.');
+        this.loadHistory(this.currentPage);
+      },
+      error: (err) => {
+        this.loading = false;
+        this.errorHandler.showError(err);
+      }
+    });
+  }
+
+  rejectRevert(record: any): void {
+    const reason = prompt(`Reject revert request for batch "${record.batch_id}":\n\nPlease provide a rejection reason:`);
+    if (!reason || reason.trim().length === 0) {
+      if (reason !== null) {
+        this.errorHandler.showError('Rejection reason is required.');
+      }
       return;
     }
 
     this.loading = true;
-    this.importService.revertImport(record.entity_type, record.batch_id).subscribe({
+    this.importService.rejectRevertRequest(record.batch_id, reason.trim()).subscribe({
       next: (res) => {
-        this.errorHandler.showSuccess(res.message || 'Batch successfully reverted back to staging');
+        this.errorHandler.showSuccess(res.message || 'Revert request rejected.');
         this.loadHistory(this.currentPage);
       },
       error: (err) => {

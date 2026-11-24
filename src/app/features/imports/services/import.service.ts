@@ -63,6 +63,9 @@ export class ImportService {
     if (context.academic_year) {
       formData.append('academic_year', context.academic_year);
     }
+    if (context.academic_year_id) {
+      formData.append('academic_year_id', context.academic_year_id.toString());
+    }
     if (context.section && context.section.trim() !== '') {
       formData.append('section', context.section);
     }
@@ -104,6 +107,16 @@ export class ImportService {
   }
 
   /**
+   * Assign role to entire import batch
+   */
+  setBatchRole(entity: string, batchId: string, roleId: number | string, roleName?: string): Observable<any> {
+    return this.http.post<{success: boolean; message: string; data: any}>(
+      `${this.baseUrl}/${entity}/batch/${batchId}/set-role`,
+      { role_id: roleId, role_name: roleName }
+    );
+  }
+
+  /**
    * Commit import to production
    */
   commitImport(entity: string, batchId: string, options: ImportCommitOptions): Observable<ImportResult> {
@@ -114,10 +127,49 @@ export class ImportService {
   /**
    * Revert a committed import batch back to staging
    */
-  revertImport(entity: string, batchId: string): Observable<{success: boolean; message: string; data: any}> {
-    return this.http.post<{success: boolean; message: string; data: any}>(
+  revertImport(entity: string, batchId: string): Observable<{success: boolean; message: string; data: any; requires_approval?: boolean}> {
+    return this.http.post<{success: boolean; message: string; data: any; requires_approval?: boolean}>(
       `${this.baseUrl}/${entity}/revert/${batchId}`,
       {}
+    );
+  }
+
+  /**
+   * Submit revert approval request (for batches older than 30 days)
+   */
+  requestRevertApproval(batchId: string, reason: string): Observable<{success: boolean; message: string; data: any}> {
+    return this.http.post<{success: boolean; message: string; data: any}>(
+      `${this.baseUrl}/revert-requests/${batchId}/request`,
+      { reason }
+    );
+  }
+
+  /**
+   * Get pending revert approval requests (Super Admin)
+   */
+  getPendingRevertRequests(): Observable<{success: boolean; data: ImportHistory[]}> {
+    return this.http.get<{success: boolean; data: ImportHistory[]}>(
+      `${this.baseUrl}/revert-requests/pending`
+    );
+  }
+
+  /**
+   * Approve revert request (Super Admin)
+   */
+  approveRevertRequest(batchId: string, remarks?: string): Observable<{success: boolean; message: string; data: any}> {
+    return this.http.post<{success: boolean; message: string; data: any}>(
+      `${this.baseUrl}/revert-requests/${batchId}/approve`,
+      { remarks }
+    );
+  }
+
+  /**
+   * Reject revert request (Super Admin)
+   */
+  rejectRevertRequest(batchId: string, reason: string): Observable<{success: boolean; message: string; data: any}> {
+    return this.http.post<{success: boolean; message: string; data: any}>(
+      `${this.baseUrl}/revert-requests/${batchId}/reject`,
+      { reason }
     );
   }
 

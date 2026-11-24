@@ -294,6 +294,9 @@ export class SchoolUserSelectionComponent implements OnInit {
     localStorage.removeItem('user_modules');
     localStorage.removeItem('accessible_branches');
     localStorage.removeItem('current_user');
+    localStorage.removeItem('selected_academic_year_id');
+    localStorage.removeItem('selected_academic_year_snapshot');
+    localStorage.removeItem('academic_years_list_cache');
   }
 
   private storeImpersonatedUser(user: User): void {

@@ -10,6 +10,7 @@
 @import './styles/forms.css';
 @import './styles/view-pages.css';
 @import './styles/tabs.css';
+@import './styles/shell-sidenav.css';
 
 /* ========================================
    CSS VARIABLES - COLOR PALETTE
@@ -21,6 +22,7 @@
   --primary-dark: #00695c;
   --primary-contrast: #ffffff;
   --primary-rgb: 0, 137, 123;
+  --primary-dark-rgb: 0, 105, 92;
 
   /* Accent Colors */
   --accent-color: #4caf50;
@@ -179,8 +181,12 @@ input[type="button"] {
   min-width: var(--min-touch-target);
 }
 
-/* Better focus indicators */
+/* Keyboard focus only — avoids box outline after mouse click */
 *:focus {
+  outline: none;
+}
+
+*:focus-visible {
   outline: 2px solid var(--primary-color);
   outline-offset: 2px;
 }

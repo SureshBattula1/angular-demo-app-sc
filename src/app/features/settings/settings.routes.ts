@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from '../../core/guards/auth.guard';
 import { permissionGuard } from '../../core/guards/permission.guard';
+import { settingsIndexGuard } from '../../core/guards/settings-index.guard';
 import { AcademicYearListComponent } from './pages/academic-years/academic-year-list/academic-year-list.component';
 import { AcademicYearFormComponent } from './pages/academic-years/academic-year-form/academic-year-form.component';
 import { AcademicYearViewComponent } from './pages/academic-years/academic-year-view/academic-year-view.component';
@@ -13,15 +14,16 @@ export const SETTINGS_ROUTES: Routes = [
     children: [
       {
         path: '',
-        redirectTo: 'roles',
-        pathMatch: 'full'
+        pathMatch: 'full',
+        canActivate: [settingsIndexGuard],
+        children: []
       },
       // Roles routes
       {
         path: 'roles',
         loadComponent: () => import('./pages/roles/role-list/role-list.component').then(m => m.RoleListComponent),
         canActivate: [permissionGuard],
-        data: { permissions: ['roles.view', 'roles.create'], permissionMode: 'any' }
+        data: { permissions: ['roles.view', 'roles.create', 'roles.edit', 'roles.update'], permissionMode: 'any' }
       },
       {
         path: 'roles/create',
@@ -33,7 +35,7 @@ export const SETTINGS_ROUTES: Routes = [
         path: 'roles/edit/:id',
         loadComponent: () => import('./pages/roles/role-form/role-form.component').then(m => m.RoleFormComponent),
         canActivate: [permissionGuard],
-        data: { permissions: 'roles.update' }
+        data: { permissions: ['roles.edit', 'roles.update'], permissionMode: 'any' }
       },
       {
         path: 'roles/view/:id',
@@ -98,6 +100,27 @@ export const SETTINGS_ROUTES: Routes = [
       {
         path: 'academic-years/view/:id',
         component: AcademicYearViewComponent,
+        canActivate: [authGuard]
+      },
+      {
+        path: 'promotions',
+        loadChildren: () => import('../promotions/promotions.routes').then(m => m.PROMOTIONS_ROUTES),
+        canActivate: [permissionGuard],
+        data: { permissions: ['promotions.view', 'promotions.promote', 'students.promote'], permissionMode: 'any' }
+      },
+      {
+        path: 'imports',
+        loadChildren: () => import('../imports/imports.routes').then(m => m.IMPORTS_ROUTES),
+        canActivate: [permissionGuard],
+        data: { permissions: 'import.view' }
+      },
+      // Enterprise Audit Logs route
+      {
+        path: 'audit-logs',
+        loadComponent: () =>
+          import('./pages/audit-logs/audit-log-list/audit-log-list.component').then(
+            m => m.AuditLogListComponent
+          ),
         canActivate: [authGuard]
       }
     ]

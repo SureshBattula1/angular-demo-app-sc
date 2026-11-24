@@ -21,6 +21,8 @@ import { ApiService } from '../../../../core/services/api.service';
 import { ImportContext, ImportRecord, ValidationResult } from '../../../../core/models/import.model';
 import { GradeService } from '../../../grades/services/grade.service';
 import { AcademicYearService, AcademicYear } from '../../../settings/services/academic-year.service';
+import { RoleService } from '../../../settings/services/role.service';
+import { Role } from '../../../../core/models/role.model';
 
 @Component({
   selector: 'app-student-import',
@@ -57,6 +59,8 @@ export class StudentImportComponent implements OnInit {
   grades: any[] = [];
   sections: any[] = [];
   academicYears: AcademicYear[] = [];
+  studentRole: Role | null = null;
+  loadingRole = false;
 
   loadingGrades = false;
   loadingSections = false;
@@ -133,6 +137,7 @@ export class StudentImportComponent implements OnInit {
     private apiService: ApiService,
     private gradeService: GradeService,
     private academicYearService: AcademicYearService,
+    private roleService: RoleService,
     private snackBar: MatSnackBar
   ) {
     this.initializeForms();
@@ -141,6 +146,7 @@ export class StudentImportComponent implements OnInit {
   ngOnInit(): void {
     this.loadBranches();
     this.loadAcademicYears();
+    this.loadStudentRole();
     this.setupDynamicSectionLoading();
 
     // Listen to query params for resuming an import batch (e.g. from history or revert)
@@ -164,7 +170,18 @@ export class StudentImportComponent implements OnInit {
       branch_id: ['', Validators.required],
       grade: ['', Validators.required],
       section: [''],
+      academic_year_id: ['', Validators.required],
       academic_year: ['', Validators.required]
+    });
+
+    // Synchronize academic_year string name whenever academic_year_id is selected
+    this.contextForm.get('academic_year_id')?.valueChanges.subscribe(ayId => {
+      if (ayId) {
+        const found = this.academicYears.find(y => y.id === ayId || String(y.id) === String(ayId));
+        if (found) {
+          this.contextForm.patchValue({ academic_year: found.name }, { emitEvent: false });
+        }
+      }
     });
 
     this.uploadForm = this.fb.group({
@@ -234,8 +251,11 @@ export class StudentImportComponent implements OnInit {
         if (response.success && response.data) {
           this.academicYears = response.data;
           const current = this.academicYears.find(y => y.is_current) ?? this.academicYears.find(y => y.is_active);
-          if (current && !this.contextForm.get('academic_year')?.value) {
-            this.contextForm.patchValue({ academic_year: current.name }, { emitEvent: false });
+          if (current && !this.contextForm.get('academic_year_id')?.value) {
+            this.contextForm.patchValue({ 
+              academic_year_id: current.id,
+              academic_year: current.name 
+            }, { emitEvent: false });
           }
         }
       },
@@ -446,10 +466,15 @@ export class StudentImportComponent implements OnInit {
 
     this.isImporting = true;
 
-    this.importService.commitImport('student', this.currentBatchId, { skip_invalid: true }).subscribe({
+    const commitOptions = {
+      skip_invalid: true,
+      role_id: this.studentRole?.id
+    };
+
+    this.importService.commitImport('student', this.currentBatchId, commitOptions).subscribe({
       next: (result) => {
         this.isImporting = false;
-        this.showSuccess(`Successfully imported ${result.imported_count} students`);
+        this.showSuccess(`Successfully imported ${result.imported_count} students with ${this.studentRole?.name || 'Student'} role`);
         setTimeout(() => {
           this.router.navigate(['/imports/history']);
         }, 1500);
@@ -457,6 +482,23 @@ export class StudentImportComponent implements OnInit {
       error: () => {
         this.isImporting = false;
         this.showError('Import failed');
+      }
+    });
+  }
+
+  loadStudentRole(): void {
+    this.loadingRole = true;
+    this.roleService.getAllRoles().subscribe({
+      next: (response) => {
+        this.loadingRole = false;
+        const roles = response.data || [];
+        this.studentRole = roles.find(r =>
+          r.name?.toLowerCase() === 'student' ||
+          r.slug?.toLowerCase().includes('student')
+        ) || null;
+      },
+      error: () => {
+        this.loadingRole = false;
       }
     });
   }

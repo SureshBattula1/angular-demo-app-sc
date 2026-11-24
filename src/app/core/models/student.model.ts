@@ -187,7 +187,8 @@ export interface Student {
   };
   
   // Status
-  student_status: 'Active' | 'Graduated' | 'Left' | 'Suspended' | 'Expelled';
+  student_status: 'Active' | 'Graduated' | 'Left' | 'Suspended' | 'Expelled' | 'Promoted';
+  enrollment_status?: string | null;
   admission_type?: string | null;
   admission_status?: string;
   leaving_date?: string | null;

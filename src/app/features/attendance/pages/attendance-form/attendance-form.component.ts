@@ -10,6 +10,7 @@ import { BranchService } from '../../../branches/services/branch.service';
 import { GradeService } from '../../../grades/services/grade.service';
 import { SectionService } from '../../../sections/services/section.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
+import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 import { AttendanceStudent, BulkAttendanceRequest } from '../../../../core/models/attendance.model';
 import { Grade } from '../../../../core/models/grade.model';
 import { Section } from '../../../../core/models/section.model';
@@ -79,12 +80,23 @@ export class AttendanceFormComponent implements OnInit {
     private branchService: BranchService,
     private gradeService: GradeService,
     private sectionService: SectionService,
+    private academicYearContext: AcademicYearContextService,
     private errorHandler: ErrorHandlerService,
     private router: Router,
     private route: ActivatedRoute
   ) {}
   
   ngOnInit(): void {
+    const selectedYear = this.academicYearContext.selectedYear;
+    if (selectedYear?.name) {
+      this.academicYear = selectedYear.name;
+    }
+    this.academicYearContext.selectedYear$.subscribe(y => {
+      if (y?.name) {
+        this.academicYear = y.name;
+      }
+    });
+
     // Get attendance type from query parameters
     this.route.queryParams.subscribe(params => {
       const typeFromQuery = params['type'];
@@ -103,8 +115,11 @@ export class AttendanceFormComponent implements OnInit {
     this.branchService.getBranches({ is_active: true }).subscribe({
       next: (response: any) => {
         if (response.success) {
-          this.branches = response.data;
-
+          this.branches = response.data || [];
+          if (this.branches.length === 1 && !this.selectedBranch) {
+            this.selectedBranch = this.branches[0].id;
+            this.onBranchChange();
+          }
         }
         this.loadingBranches = false;
       },
@@ -202,7 +217,9 @@ export class AttendanceFormComponent implements OnInit {
     this.studentService.getStudents({
       branch_id: this.selectedBranch,
       grade: this.selectedGrade,
-      section: this.selectedSection
+      section: this.selectedSection,
+      status: 'Active',
+      per_page: 500
     }).subscribe({
       next: (response: any) => {
         if (response.success && response.data) {
@@ -689,6 +706,10 @@ export class AttendanceFormComponent implements OnInit {
   }
   
   private getCurrentAcademicYear(): string {
+    const contextName = this.academicYearContext?.selectedYear?.name;
+    if (contextName) {
+      return contextName;
+    }
     const now = new Date();
     const year = now.getFullYear();
     const month = now.getMonth();

@@ -36,6 +36,15 @@ export class TransportDashboardComponent implements OnInit {
       },
       error: (err) => {
         this.errorHandler.showError(err);
+        this.summary = {
+          students_count: 0,
+          routes_count: 0,
+          vehicles_count: 0,
+          drivers_count: 0,
+          today_trips_count: 0,
+          active_trips_count: 0,
+          today_trips: []
+        };
         this.loading = false;
       }
     });

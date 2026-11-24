@@ -6,10 +6,9 @@ import { MaterialModule } from '../../../../shared/modules/material/material.mod
 import { GroupService } from '../../services/group.service';
 import { BranchService } from '../../../branches/services/branch.service';
 import { AcademicYearService, AcademicYear } from '../../../settings/services/academic-year.service';
+import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { StudentGroup } from '../../../../core/models/class-section.model';
-import { Branch } from '../../../../core/models/branch.model';
-
 @Component({
   selector: 'app-group-form',
   standalone: true,
@@ -39,6 +38,7 @@ export class GroupFormComponent implements OnInit {
     private groupService: GroupService,
     private branchService: BranchService,
     private academicYearService: AcademicYearService,
+    private academicYearContext: AcademicYearContextService,
     private router: Router,
     private route: ActivatedRoute,
     private errorHandler: ErrorHandlerService
@@ -75,7 +75,11 @@ export class GroupFormComponent implements OnInit {
       next: (response: any) => {
         if (response.success && response.data) {
           this.academicYears = response.data;
-          const current = this.academicYears.find(ay => ay.is_current) ?? this.academicYears[0];
+          const contextId = this.academicYearContext.effectiveYearId();
+          const fromContext = contextId != null
+            ? this.academicYears.find(ay => String(ay.id) === String(contextId))
+            : null;
+          const current = fromContext ?? this.academicYears.find(ay => ay.is_current) ?? this.academicYears[0];
           if (current && !this.groupForm?.get('academic_year_id')?.value) {
             this.groupForm?.patchValue({ academic_year_id: current.id }, { emitEvent: false });
           }
@@ -112,10 +116,13 @@ export class GroupFormComponent implements OnInit {
     this.branchService.getBranches({ is_active: true }).subscribe({
       next: (response) => {
         if (response.success) {
-          this.branches = response.data;
+          this.branches = response.data || [];
+          if (!this.isEditMode && this.branches.length === 1 && !this.groupForm.get('branch_id')?.value) {
+            this.groupForm.patchValue({ branch_id: this.branches[0].id }, { emitEvent: false });
+          }
         }
       },
-      error: (error) => {
+      error: () => {
       }
     });
   }

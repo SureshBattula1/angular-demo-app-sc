@@ -1,14 +1,15 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { map, take } from 'rxjs/operators';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { PermissionService } from '../../../../core/services/permission.service';
 import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
+import { THEMES, DEFAULT_THEME } from '../../../../shared/config/theme.config';
 
 @Component({
   selector: 'app-settings-shell',
@@ -17,22 +18,18 @@ import { HasPermissionDirective } from '../../../../core/directives/has-permissi
   templateUrl: './settings-shell.component.html',
   styleUrls: ['./settings-shell.component.scss']
 })
-export class SettingsShellComponent implements OnInit {
+export class SettingsShellComponent implements OnInit, OnDestroy {
   isHandset$: Observable<boolean>;
   isSidebarCollapsed = true;
   selectedTheme = 'ocean-blue';
   isTablet = false;
   isMobile = false;
+  hoverChipLabel: string | null = null;
+  hoverChipTop = 0;
+  hoverChipLeft = 0;
   
-  // Theme definitions - using same as main shell
-  themes = {
-    "ocean-blue": {
-      primary:"#1E88E5", primaryLight:"#90CAF9", primaryDark:"#1565C0",
-      accent:"#00B8D9",  accentLight:"#80E1EF",  accentDark:"#008DA7",
-      neutral:"#6B7280", surface:"#FFFFFF", softSurface:"#F7F7F8",
-      success:"#16A34A", warning:"#F59E0B", danger:"#DC2626", info:"#2563EB"
-    }
-  } as const;
+  // Theme definitions - using global THEMES from app.constants
+  themes = THEMES;
 
   constructor(
     private breakpointObserver: BreakpointObserver,
@@ -67,12 +64,35 @@ export class SettingsShellComponent implements OnInit {
     }
   }
   
+  ngOnDestroy(): void {
+    this.onLeafLeave();
+  }
+
   toggleSidebar() {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
+    this.onLeafLeave();
+  }
+
+  get isRailCollapsed(): boolean {
+    return this.isSidebarCollapsed && !this.isMobileOrTablet();
+  }
+
+  onLeafEnter(label: string, event: Event): void {
+    if (!this.isRailCollapsed) {
+      return;
+    }
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    this.hoverChipLabel = label;
+    this.hoverChipTop = rect.top + rect.height / 2;
+    this.hoverChipLeft = rect.right + 10;
+  }
+
+  onLeafLeave(): void {
+    this.hoverChipLabel = null;
   }
   
   onSidenavClosed(): void {
-    this.isHandset$.subscribe(isHandset => {
+    this.isHandset$.pipe(take(1)).subscribe(isHandset => {
       if (isHandset) {
         this.isSidebarCollapsed = true;
       }
@@ -80,6 +100,7 @@ export class SettingsShellComponent implements OnInit {
   }
   
   onMenuItemClick(): void {
+    this.onLeafLeave();
     if (this.isMobileOrTablet()) {
       this.isSidebarCollapsed = true;
     }
@@ -95,15 +116,26 @@ export class SettingsShellComponent implements OnInit {
   }
   
   applyTheme(themeName: string) {
+    if (!this.themes[themeName as keyof typeof this.themes]) {
+      themeName = DEFAULT_THEME;
+    }
     const theme = this.themes[themeName as keyof typeof this.themes];
     if (theme) {
       const root = document.documentElement;
       root.style.setProperty('--primary-color', theme.primary);
       root.style.setProperty('--primary-light', theme.primaryLight);
       root.style.setProperty('--primary-dark', theme.primaryDark);
+      root.style.setProperty('--primary-rgb', this.hexToRgbComponents(theme.primary));
+      root.style.setProperty('--primary-dark-rgb', this.hexToRgbComponents(theme.primaryDark));
       root.style.setProperty('--accent-color', theme.accent);
       root.style.setProperty('--accent-light', theme.accentLight);
       root.style.setProperty('--accent-dark', theme.accentDark);
+      root.style.setProperty('--surface-color', theme.surface);
+      root.style.setProperty('--soft-surface-color', theme.softSurface);
+      root.style.setProperty('--success-color', theme.success);
+      root.style.setProperty('--warning-color', theme.warning);
+      root.style.setProperty('--error-color', theme.danger);
+      root.style.setProperty('--info-color', theme.info);
     }
   }
   
@@ -150,6 +182,44 @@ export class SettingsShellComponent implements OnInit {
   getUserRole(): string {
     const user = this.authService.currentUser();
     return user?.role || '';
+  }
+
+  isSuperAdmin(): boolean {
+    return this.authService.currentUser()?.role === 'SuperAdmin';
+  }
+
+  canViewAuditLogs(): boolean {
+    const role = this.authService.currentUser()?.role;
+    if (role === 'SuperAdmin' || role === 'BranchAdmin') {
+      return true;
+    }
+    return this.permissionService.hasAnyPermission(['audit_logs.view', 'audit_logs.export']);
+  }
+
+  canViewPromotions(): boolean {
+    const role = this.authService.currentUser()?.role;
+    if (role === 'SuperAdmin' || role === 'BranchAdmin') {
+      return true;
+    }
+    return this.permissionService.hasAnyPermission(['promotions.view', 'promotions.promote', 'students.promote']);
+  }
+
+  private hexToRgbComponents(hex: string): string {
+    const normalized = hex.replace('#', '').trim();
+    if (normalized.length !== 3 && normalized.length !== 6) {
+      return '0, 137, 123';
+    }
+    const full =
+      normalized.length === 3
+        ? normalized.split('').map(ch => ch + ch).join('')
+        : normalized;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    if ([r, g, b].some(n => Number.isNaN(n))) {
+      return '0, 137, 123';
+    }
+    return `${r}, ${g}, ${b}`;
   }
 }
 

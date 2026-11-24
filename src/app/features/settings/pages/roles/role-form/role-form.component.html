@@ -68,11 +68,59 @@
 
           <div class="permissions-info">
             <mat-icon>info</mat-icon>
-            <span>Select the permissions this role should have. You can select all permissions for a module or choose specific ones.</span>
+            <span>Select the permissions this role should have. You can search permissions by name, slug, action, or module.</span>
+          </div>
+
+          <!-- Permissions Search Bar & Toolbar -->
+          <div class="permissions-toolbar">
+            <mat-form-field appearance="outline" class="permissions-search-field">
+              <mat-label>Search permissions</mat-label>
+              <input 
+                matInput 
+                [(ngModel)]="permissionSearchQuery" 
+                [ngModelOptions]="{standalone: true}"
+                placeholder="Search by name, slug, action, or module...">
+              <mat-icon matPrefix>search</mat-icon>
+              <button 
+                mat-icon-button 
+                matSuffix 
+                *ngIf="permissionSearchQuery" 
+                type="button"
+                (click)="clearPermissionSearch()"
+                matTooltip="Clear search">
+                <mat-icon>clear</mat-icon>
+              </button>
+            </mat-form-field>
+
+            <div class="toolbar-actions" *ngIf="permissionSearchQuery">
+              <mat-chip class="search-count-chip">
+                {{ getFilteredTotalCount() }} permissions found
+              </mat-chip>
+              <button 
+                type="button" 
+                mat-stroked-button 
+                color="primary" 
+                class="quick-filter-btn"
+                (click)="selectAllFiltered()"
+                [disabled]="getFilteredTotalCount() === 0">
+                <mat-icon>done_all</mat-icon>
+                Select Filtered
+              </button>
+              <button 
+                type="button" 
+                mat-stroked-button 
+                color="warn" 
+                class="quick-filter-btn"
+                (click)="deselectAllFiltered()"
+                [disabled]="getFilteredTotalCount() === 0">
+                <mat-icon>remove_done</mat-icon>
+                Deselect Filtered
+              </button>
+            </div>
           </div>
 
           <div class="permissions-container">
-            <div *ngFor="let moduleKey of getModules()" class="permission-module">
+            <div *ngFor="let moduleKey of getFilteredModules()" class="permission-module">
               <div class="module-header">
                 <div class="module-title-wrapper">
                   <mat-icon class="module-icon">{{ getModuleIcon(moduleKey) }}</mat-icon>
@@ -96,13 +144,14 @@
 
               <div class="permission-grid">
                 <mat-checkbox
-                  *ngFor="let permission of permissionsByModule[moduleKey]"
+                  *ngFor="let permission of getFilteredPermissions(moduleKey)"
                   [checked]="isPermissionSelected(permission.id)"
                   (change)="togglePermission(permission.id)"
                   color="primary"
                   class="permission-checkbox">
                   <div class="permission-item">
                     <span class="permission-name">{{ permission.display_name || permission.name }}</span>
+                    <span class="permission-slug" *ngIf="permission.slug">{{ permission.slug }}</span>
                     <span class="permission-description" *ngIf="permission.description">
                       {{ permission.description }}
                     </span>
@@ -111,9 +160,13 @@
               </div>
             </div>
 
-            <div *ngIf="getModules().length === 0" class="no-permissions">
-              <mat-icon>info</mat-icon>
-              <p>No permissions available</p>
+            <div *ngIf="getFilteredModules().length === 0" class="no-permissions">
+              <mat-icon>{{ permissionSearchQuery ? 'search_off' : 'info' }}</mat-icon>
+              <p *ngIf="permissionSearchQuery">No permissions found matching "{{ permissionSearchQuery }}"</p>
+              <p *ngIf="!permissionSearchQuery">No permissions available</p>
+              <button *ngIf="permissionSearchQuery" type="button" mat-stroked-button (click)="clearPermissionSearch()">
+                Clear Search
+              </button>
             </div>
           </div>
         </div>

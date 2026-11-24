@@ -4,7 +4,7 @@
     <!-- Toggle Button -->
     <button mat-icon-button 
             (click)="toggleSidebar()" 
-            class="sidebar-toggle"
+            class="sidebar-toggle mobile-only"
             aria-label="Toggle sidebar">
       <mat-icon>{{ isSidebarCollapsed ? 'menu' : 'menu_open' }}</mat-icon>
     </button>
@@ -37,67 +37,105 @@
       #drawer
       [mode]="isMobileOrTablet() ? 'over' : 'side'"
       [opened]="isMobileOrTablet() ? !isSidebarCollapsed : true"
-      [class.collapsed]="isSidebarCollapsed && !isMobileOrTablet()"
+      [class.collapsed]="isRailCollapsed"
       (closedStart)="onSidenavClosed()"
       class="app-sidenav">
-      
-      <mat-nav-list>
-        <!-- Settings Header -->
-        <div class="sidebar-header" *ngIf="!isSidebarCollapsed || isMobileOrTablet()">
-          <h3>Settings Management</h3>
+
+      <button type="button"
+              class="sidenav-pin"
+              (click)="toggleSidebar()"
+              [attr.aria-label]="isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'">
+        <mat-icon>{{ isSidebarCollapsed ? 'chevron_right' : 'chevron_left' }}</mat-icon>
+      </button>
+
+      <div class="sidenav-inner">
+        <div class="sidenav-brand">
+          <span class="brand-name" *ngIf="!isRailCollapsed">Settings</span>
         </div>
 
-        <!-- Roles -->
-        <a mat-list-item 
-           *hasPermission="['roles.view', 'roles.create']"
-           routerLink="/settings/roles" 
-           routerLinkActive="active"
-           (click)="onMenuItemClick()"
-           [matTooltip]="isSidebarCollapsed && !isMobileOrTablet() ? 'Roles' : null"
-           [matTooltipPosition]="'right'"
-           [matTooltipDisabled]="isMobileOrTablet()">
-          <mat-icon matListItemIcon>admin_panel_settings</mat-icon>
-          <span matListItemTitle [class.hidden]="isSidebarCollapsed">Roles</span>
-        </a>
+        <nav class="sidenav-nav">
+          <span class="nav-section-label" *ngIf="!isRailCollapsed">Workspace</span>
 
-        <!-- Permissions -->
-        <a mat-list-item 
-           *hasPermission="['permissions.view', 'permissions.create']"
-           routerLink="/settings/permissions" 
-           routerLinkActive="active"
-           (click)="onMenuItemClick()"
-           [matTooltip]="isSidebarCollapsed && !isMobileOrTablet() ? 'Permissions' : null"
-           [matTooltipPosition]="'right'"
-           [matTooltipDisabled]="isMobileOrTablet()">
-          <mat-icon matListItemIcon>shield</mat-icon>
-          <span matListItemTitle [class.hidden]="isSidebarCollapsed">Permissions</span>
-        </a>
+          <a class="nav-leaf"
+             *hasPermission="['roles.view', 'roles.create', 'roles.edit', 'roles.update']"
+             routerLink="/settings/roles"
+             routerLinkActive="active"
+             (click)="onMenuItemClick()"
+             (mouseenter)="onLeafEnter('Roles', $event)"
+             (mouseleave)="onLeafLeave()">
+            <mat-icon class="nav-leaf-icon">admin_panel_settings</mat-icon>
+            <span class="nav-leaf-label" *ngIf="!isRailCollapsed">Roles</span>
+          </a>
 
-        <!-- Users -->
-        <a mat-list-item 
-           *hasPermission="['users.view', 'users.create']"
-           routerLink="/settings/users" 
-           routerLinkActive="active"
-           (click)="onMenuItemClick()"
-           [matTooltip]="isSidebarCollapsed && !isMobileOrTablet() ? 'Users' : null"
-           [matTooltipPosition]="'right'"
-           [matTooltipDisabled]="isMobileOrTablet()">
-          <mat-icon matListItemIcon>people</mat-icon>
-          <span matListItemTitle [class.hidden]="isSidebarCollapsed">Users</span>
-        </a>
+          <a class="nav-leaf"
+             *hasPermission="['permissions.view', 'permissions.create']"
+             routerLink="/settings/permissions"
+             routerLinkActive="active"
+             (click)="onMenuItemClick()"
+             (mouseenter)="onLeafEnter('Permissions', $event)"
+             (mouseleave)="onLeafLeave()">
+            <mat-icon class="nav-leaf-icon">shield</mat-icon>
+            <span class="nav-leaf-label" *ngIf="!isRailCollapsed">Permissions</span>
+          </a>
 
-        <!-- Academic Year -->
-        <a mat-list-item 
-           routerLink="/settings/academic-years" 
-           routerLinkActive="active"
-           (click)="onMenuItemClick()"
-           [matTooltip]="isSidebarCollapsed && !isMobileOrTablet() ? 'Academic Year' : null"
-           [matTooltipPosition]="'right'"
-           [matTooltipDisabled]="isMobileOrTablet()">
-          <mat-icon matListItemIcon>calendar_today</mat-icon>
-          <span matListItemTitle [class.hidden]="isSidebarCollapsed">Academic Year</span>
-        </a>
-      </mat-nav-list>
+          <a class="nav-leaf"
+             *hasPermission="['users.view', 'users.create']"
+             routerLink="/settings/users"
+             routerLinkActive="active"
+             (click)="onMenuItemClick()"
+             (mouseenter)="onLeafEnter('Users', $event)"
+             (mouseleave)="onLeafLeave()">
+            <mat-icon class="nav-leaf-icon">people</mat-icon>
+            <span class="nav-leaf-label" *ngIf="!isRailCollapsed">Users</span>
+          </a>
+
+          <a class="nav-leaf"
+             routerLink="/settings/academic-years"
+             routerLinkActive="active"
+             (click)="onMenuItemClick()"
+             (mouseenter)="onLeafEnter('Academic Year', $event)"
+             (mouseleave)="onLeafLeave()">
+            <mat-icon class="nav-leaf-icon">calendar_today</mat-icon>
+            <span class="nav-leaf-label" *ngIf="!isRailCollapsed">Academic Year</span>
+          </a>
+
+          <span class="nav-section-label" *ngIf="!isRailCollapsed">Operations</span>
+          <div class="nav-rail-divider" *ngIf="isRailCollapsed"></div>
+
+          <a class="nav-leaf"
+             *ngIf="canViewPromotions()"
+             routerLink="/settings/promotions"
+             routerLinkActive="active"
+             (click)="onMenuItemClick()"
+             (mouseenter)="onLeafEnter('Promotions', $event)"
+             (mouseleave)="onLeafLeave()">
+            <mat-icon class="nav-leaf-icon">trending_up</mat-icon>
+            <span class="nav-leaf-label" *ngIf="!isRailCollapsed">Promotions</span>
+          </a>
+
+          <a class="nav-leaf"
+             *hasPermission="'import.view'"
+             routerLink="/settings/imports"
+             routerLinkActive="active"
+             (click)="onMenuItemClick()"
+             (mouseenter)="onLeafEnter('Data Imports', $event)"
+             (mouseleave)="onLeafLeave()">
+            <mat-icon class="nav-leaf-icon">upload_file</mat-icon>
+            <span class="nav-leaf-label" *ngIf="!isRailCollapsed">Data Imports</span>
+          </a>
+
+          <a class="nav-leaf"
+             *ngIf="canViewAuditLogs()"
+             routerLink="/settings/audit-logs"
+             routerLinkActive="active"
+             (click)="onMenuItemClick()"
+             (mouseenter)="onLeafEnter('Audit Logs', $event)"
+             (mouseleave)="onLeafLeave()">
+            <mat-icon class="nav-leaf-icon">policy</mat-icon>
+            <span class="nav-leaf-label" *ngIf="!isRailCollapsed">Audit Logs</span>
+          </a>
+        </nav>
+      </div>
     </mat-sidenav>
 
     <!-- Main Content -->
@@ -105,6 +143,13 @@
       <router-outlet></router-outlet>
     </mat-sidenav-content>
   </mat-sidenav-container>
+</div>
+
+<div class="nav-hover-chip"
+     *ngIf="isRailCollapsed && hoverChipLabel"
+     [style.top.px]="hoverChipTop"
+     [style.left.px]="hoverChipLeft">
+  {{ hoverChipLabel }}
 </div>
 
 <!-- User Menu -->

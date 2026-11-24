@@ -15,8 +15,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { ImportService } from '../../services/import.service';
 import { ImportHistory, ImportRecord } from '../../../../core/models/import.model';
+import { AuthService } from '../../../../core/services/auth.service';
+import { RevertConfirmDialogComponent } from '../../components/revert-confirm-dialog/revert-confirm-dialog.component';
 
 @Component({
   selector: 'app-import-view',
@@ -38,7 +41,8 @@ import { ImportHistory, ImportRecord } from '../../../../core/models/import.mode
     MatInputModule,
     MatSelectModule,
     MatTooltipModule,
-    MatSnackBarModule
+    MatSnackBarModule,
+    MatDialogModule
   ],
   templateUrl: './import-view.component.html',
   styleUrls: ['./import-view.component.scss']
@@ -47,6 +51,7 @@ export class ImportViewComponent implements OnInit {
   batchId = '';
   batch?: ImportHistory;
   loading = true;
+  isSuperAdmin = false;
 
   // Actions state
   isReverting = false;
@@ -69,6 +74,8 @@ export class ImportViewComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private importService: ImportService,
+    private authService: AuthService,
+    private dialog: MatDialog,
     private fb: FormBuilder,
     private snackBar: MatSnackBar
   ) {
@@ -76,6 +83,8 @@ export class ImportViewComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    const user = this.authService.currentUser();
+    this.isSuperAdmin = user?.role === 'SuperAdmin';
     this.batchId = this.route.snapshot.paramMap.get('batchId') || '';
     if (this.batchId) {
       this.loadBatchDetails();
@@ -161,23 +170,104 @@ export class ImportViewComponent implements OnInit {
 
   revertBatch(): void {
     if (!this.batch) return;
-    const entityName = this.batch.entity_type === 'teacher' ? 'teachers' : 'students';
-    const message = `Are you sure you want to revert batch "${this.batch.batch_id}"? \n\nThis will safely rollback all imported ${entityName}, student enrollments, user accounts, and fee structures created during this import.`;
+    const completedDate = this.batch.import_completed_at ? new Date(this.batch.import_completed_at) : new Date(this.batch.created_at);
+    const daysSinceCompleted = Math.max(0, Math.floor((new Date().getTime() - completedDate.getTime()) / (1000 * 60 * 60 * 24)));
+    const isOver30Days = daysSinceCompleted > 30;
 
-    if (!confirm(message)) {
+    const dialogRef = this.dialog.open(RevertConfirmDialogComponent, {
+      width: '540px',
+      disableClose: true,
+      data: {
+        batchId: this.batch.batch_id,
+        entityType: this.batch.entity_type || 'student',
+        totalRows: this.batch.total_rows || 0,
+        importedRows: this.batch.imported_rows || 0,
+        completedAt: this.batch.import_completed_at || this.batch.created_at,
+        daysSinceCompleted,
+        isOver30Days,
+        isSuperAdmin: this.isSuperAdmin
+      }
+    });
+
+    dialogRef.afterClosed().subscribe((result) => {
+      if (!result || result.action === 'cancel' || !this.batch) {
+        return;
+      }
+
+      if (result.action === 'request_approval') {
+        this.isReverting = true;
+        this.importService.requestRevertApproval(this.batch.batch_id, result.reason || '').subscribe({
+          next: (res) => {
+            this.isReverting = false;
+            this.snackBar.open(res.message || 'Revert approval request submitted to Super Admin.', 'Close', { duration: 5000 });
+            this.loadBatchDetails();
+          },
+          error: (err) => {
+            this.isReverting = false;
+            const msg = err?.error?.message || 'Failed to request revert approval';
+            this.snackBar.open(msg, 'Close', { duration: 5000 });
+          }
+        });
+      } else if (result.action === 'revert') {
+        this.isReverting = true;
+        this.importService.revertImport(this.batch.entity_type, this.batch.batch_id).subscribe({
+          next: (res) => {
+            this.isReverting = false;
+            this.snackBar.open(res.message || 'Batch successfully reverted back to staging', 'Close', { duration: 4000 });
+            this.loadBatchDetails();
+          },
+          error: (err) => {
+            this.isReverting = false;
+            const errMsg = err?.error?.message || 'Failed to revert import batch';
+            this.snackBar.open(errMsg, 'Close', { duration: 6000 });
+          }
+        });
+      }
+    });
+  }
+
+  approveRevert(): void {
+    if (!this.batch) return;
+    const remarks = prompt(`Approve revert for batch "${this.batch.batch_id}"?\n\nEnter optional remarks (or leave empty):`);
+    if (remarks === null) {
       return;
     }
 
     this.isReverting = true;
-    this.importService.revertImport(this.batch.entity_type, this.batch.batch_id).subscribe({
+    this.importService.approveRevertRequest(this.batch.batch_id, remarks).subscribe({
       next: (res) => {
         this.isReverting = false;
-        this.snackBar.open(res.message || 'Batch successfully reverted back to staging', 'Close', { duration: 4000 });
+        this.snackBar.open(res.message || 'Revert approved and executed successfully.', 'Close', { duration: 5000 });
         this.loadBatchDetails();
       },
       error: (err) => {
         this.isReverting = false;
-        const errMsg = err?.error?.message || 'Failed to revert import batch';
+        const errMsg = err?.error?.message || 'Failed to approve revert request';
+        this.snackBar.open(errMsg, 'Close', { duration: 6000 });
+      }
+    });
+  }
+
+  rejectRevert(): void {
+    if (!this.batch) return;
+    const reason = prompt(`Reject revert request for batch "${this.batch.batch_id}":\n\nPlease provide a rejection reason:`);
+    if (!reason || reason.trim().length === 0) {
+      if (reason !== null) {
+        this.snackBar.open('Rejection reason is required.', 'Close', { duration: 4000 });
+      }
+      return;
+    }
+
+    this.isReverting = true;
+    this.importService.rejectRevertRequest(this.batch.batch_id, reason.trim()).subscribe({
+      next: (res) => {
+        this.isReverting = false;
+        this.snackBar.open(res.message || 'Revert request rejected.', 'Close', { duration: 5000 });
+        this.loadBatchDetails();
+      },
+      error: (err) => {
+        this.isReverting = false;
+        const errMsg = err?.error?.message || 'Failed to reject revert request';
         this.snackBar.open(errMsg, 'Close', { duration: 6000 });
       }
     });

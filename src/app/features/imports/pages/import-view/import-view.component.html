@@ -6,9 +6,9 @@
       Back to List
     </button>
     <div class="action-buttons">
-      <!-- Revert Action (if completed) -->
+      <!-- Revert Action (if completed and not pending approval) -->
       <button
-        *ngIf="batch.status === 'completed'"
+        *ngIf="batch.status === 'completed' && batch.revert_approval_status !== 'pending'"
         mat-raised-button
         color="warn"
         [disabled]="isReverting"
@@ -18,6 +18,37 @@
         <mat-spinner *ngIf="isReverting" diameter="18"></mat-spinner>
         Revert Batch
       </button>
+
+      <!-- Super Admin Approval / Reject Actions (when pending) -->
+      <button
+        *ngIf="batch.revert_approval_status === 'pending' && isSuperAdmin"
+        mat-raised-button
+        color="primary"
+        [disabled]="isReverting"
+        (click)="approveRevert()"
+      >
+        <mat-icon *ngIf="!isReverting">check_circle</mat-icon>
+        <mat-spinner *ngIf="isReverting" diameter="18"></mat-spinner>
+        Approve Revert
+      </button>
+
+      <button
+        *ngIf="batch.revert_approval_status === 'pending' && isSuperAdmin"
+        mat-raised-button
+        color="warn"
+        [disabled]="isReverting"
+        (click)="rejectRevert()"
+      >
+        <mat-icon *ngIf="!isReverting">cancel</mat-icon>
+        <mat-spinner *ngIf="isReverting" diameter="18"></mat-spinner>
+        Reject Revert
+      </button>
+
+      <!-- Pending indicator for non-SuperAdmins -->
+      <span *ngIf="batch.revert_approval_status === 'pending' && !isSuperAdmin" class="status-badge badge-warning">
+        <mat-icon>hourglass_empty</mat-icon>
+        Revert Approval Pending
+      </span>
 
       <!-- Edit / Re-commit Action (if draft or reverted) -->
       <button
@@ -42,6 +73,45 @@
       </button>
     </div>
   </div>
+
+  <!-- Revert Approval Status Banner -->
+  <mat-card *ngIf="batch.revert_approval_status === 'pending'" class="mat-elevation-z1" style="margin-bottom: 16px; border-left: 4px solid #f59e0b; background: #fffbeb;">
+    <mat-card-content style="padding: 16px; display: flex; align-items: flex-start; gap: 12px;">
+      <mat-icon style="color: #d97706;">hourglass_empty</mat-icon>
+      <div style="flex: 1;">
+        <h4 style="margin: 0 0 4px 0; color: #92400e; font-weight: 600;">Revert Approval Requested</h4>
+        <p style="margin: 0 0 8px 0; color: #78350f;">
+          This import batch was completed over 30 days ago. A revert request was submitted by <strong>{{ batch.revertRequester?.first_name }} {{ batch.revertRequester?.last_name || 'User' }}</strong> on {{ formatDate(batch.revert_requested_at) }}.
+        </p>
+        <p *ngIf="batch.revert_reason" style="margin: 0; color: #451a03; background: #fef3c7; padding: 8px 12px; border-radius: 4px; font-style: italic;">
+          "{{ batch.revert_reason }}"
+        </p>
+      </div>
+      <div *ngIf="isSuperAdmin" style="display: flex; gap: 8px;">
+        <button mat-raised-button color="primary" [disabled]="isReverting" (click)="approveRevert()">
+          Approve & Revert
+        </button>
+        <button mat-stroked-button color="warn" [disabled]="isReverting" (click)="rejectRevert()">
+          Reject
+        </button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card *ngIf="batch.revert_approval_status === 'rejected'" class="mat-elevation-z1" style="margin-bottom: 16px; border-left: 4px solid #ef4444; background: #fef2f2;">
+    <mat-card-content style="padding: 16px; display: flex; align-items: flex-start; gap: 12px;">
+      <mat-icon style="color: #dc2626;">cancel</mat-icon>
+      <div style="flex: 1;">
+        <h4 style="margin: 0 0 4px 0; color: #991b1b; font-weight: 600;">Revert Request Rejected</h4>
+        <p style="margin: 0 0 4px 0; color: #7f1d1d;">
+          The revert approval request was reviewed and rejected.
+        </p>
+        <p *ngIf="batch.revert_rejection_reason" style="margin: 0; color: #7f1d1d; background: #fee2e2; padding: 8px 12px; border-radius: 4px;">
+          <strong>Reason:</strong> {{ batch.revert_rejection_reason }}
+        </p>
+      </div>
+    </mat-card-content>
+  </mat-card>
 
   <!-- Header Card (Global view-pages.css) -->
   <mat-card class="view-header-card">
@@ -76,6 +146,14 @@
             <span *ngIf="batch.reverted_at">
               <mat-icon>replay</mat-icon>
               Reverted: {{ formatDate(batch.reverted_at) }}
+            </span>
+            <span *ngIf="batch.revert_approval_status === 'pending'" class="status-badge badge-warning">
+              <mat-icon>hourglass_empty</mat-icon>
+              Revert Approval Requested: {{ formatDate(batch.revert_requested_at) }}
+            </span>
+            <span *ngIf="batch.revert_approval_status === 'rejected'" class="status-badge badge-danger">
+              <mat-icon>cancel</mat-icon>
+              Revert Rejected
             </span>
           </div>
         </div>

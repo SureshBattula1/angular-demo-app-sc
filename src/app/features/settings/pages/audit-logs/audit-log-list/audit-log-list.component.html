@@ -1,0 +1,524 @@
+<div class="view-container audit-log-page">
+
+  <mat-card class="view-header-card">
+    <mat-card-content>
+      <div class="view-header">
+        <div class="view-avatar">
+          <mat-icon class="avatar-icon">policy</mat-icon>
+        </div>
+        <div class="view-info">
+          <h1 class="view-name">Audit Logs</h1>
+          <div class="view-meta">
+            <span>
+              <mat-icon>shield</mat-icon>
+              School-wide activity &amp; compliance trail
+            </span>
+          </div>
+        </div>
+
+        <div class="header-action-buttons">
+          <button mat-button type="button" (click)="refreshAll()" [disabled]="loading" class="header-btn-light">
+            <mat-icon [class.spin]="loading">refresh</mat-icon>
+            Refresh
+          </button>
+          <button
+            mat-raised-button
+            color="accent"
+            type="button"
+            class="header-btn-accent"
+            (click)="exportCsv()"
+            [disabled]="exporting || totalRecords === 0">
+            <mat-icon>{{ exporting ? 'hourglass_empty' : 'file_download' }}</mat-icon>
+            Export CSV
+          </button>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card class="detail-card audit-filters-card">
+    <mat-card-content>
+      <div class="filters-single-row">
+        <div class="filters-row-title">
+          <mat-icon>filter_list</mat-icon>
+          <span>Filters &amp; Search</span>
+        </div>
+        <div class="segmented-tabs">
+          <button type="button" [class.active]="quickPreset === 'all'" (click)="applyQuickPreset('all')">All</button>
+          <button type="button" [class.active]="quickPreset === 'created'" (click)="applyQuickPreset('created')">Created</button>
+          <button type="button" [class.active]="quickPreset === 'updated'" (click)="applyQuickPreset('updated')">Updated</button>
+          <button type="button" [class.active]="quickPreset === 'deleted'" (click)="applyQuickPreset('deleted')">Deleted</button>
+          <button type="button" [class.active]="quickPreset === 'auth'" (click)="applyQuickPreset('auth')">Auth</button>
+          <button type="button" class="tab-critical" [class.active]="quickPreset === 'critical'" (click)="applyQuickPreset('critical')">Critical</button>
+        </div>
+
+        <div class="filters-toolbar">
+        <div class="compact-search">
+          <mat-icon>search</mat-icon>
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            (keyup.enter)="onFilterChange()"
+            placeholder="Search actor, student, ID, field..." />
+          <button *ngIf="searchQuery" type="button" class="clear-btn" (click)="searchQuery = ''; onFilterChange()">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <select class="compact-select" [(ngModel)]="selectedModule" (change)="onFilterChange()" aria-label="Filter by module">
+          <option value="">All Modules</option>
+          <option *ngFor="let mod of filterOptions.modules" [value]="mod">{{ formatModuleLabel(mod) }}</option>
+        </select>
+
+        <button
+          type="button"
+          class="icon-btn"
+          [class.active]="showMoreFilters || activeFilterCount() > 0"
+          (click)="showMoreFilters = !showMoreFilters; showMoreFilters && ensureSecondaryFilterData()"
+          matTooltip="More filters (Branch, Year, User, Dates)">
+          <mat-icon>tune</mat-icon>
+          <span class="filter-count" *ngIf="activeFilterCount() > 0">{{ activeFilterCount() }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="icon-btn"
+          *ngIf="hasActiveFilters()"
+          (click)="resetFilters()"
+          matTooltip="Reset all filters">
+          <mat-icon>restart_alt</mat-icon>
+        </button>
+        </div>
+      </div>
+
+      <div class="secondary-filter-bar" *ngIf="showMoreFilters">
+        <div class="filter-item">
+          <label for="audit-filter-branch">Branch</label>
+          <select id="audit-filter-branch" [(ngModel)]="selectedBranchId" (change)="onFilterChange()">
+            <option value="">All Branches</option>
+            <option *ngFor="let b of branches" [value]="b.id">{{ b.name }}</option>
+          </select>
+        </div>
+
+        <div class="filter-item">
+          <label for="audit-filter-year">Academic Year</label>
+          <select id="audit-filter-year" [(ngModel)]="selectedAcademicYearId" (change)="onFilterChange()">
+            <option value="">All Years</option>
+            <option *ngFor="let ay of academicYears" [value]="ay.id">{{ ay.name }}</option>
+          </select>
+        </div>
+
+        <div class="filter-item filter-item--executed-by">
+          <label for="audit-filter-executed-by">Executed By</label>
+          <mat-form-field appearance="outline" class="filter-autocomplete" subscriptSizing="dynamic">
+        <mat-icon matPrefix>person_search</mat-icon>
+        <input
+          id="audit-filter-executed-by"
+          matInput
+          type="text"
+          [(ngModel)]="executedBySearch"
+          (ngModelChange)="onExecutedBySearchChange()"
+          [matAutocomplete]="executedByAuto"
+          placeholder="Search user by name or role…"
+          autocomplete="off"
+          aria-label="Filter by user who executed the action" />
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          class="filter-clear-suffix"
+          *ngIf="executedBySearch || selectedUserId !== ''"
+          (click)="clearExecutedByFilter()"
+          aria-label="Clear executed by filter">
+          <mat-icon>close</mat-icon>
+        </button>
+        <mat-autocomplete
+          #executedByAuto="matAutocomplete"
+          panelClass="audit-actor-autocomplete-panel"
+          (optionSelected)="onExecutedBySelected($event)">
+          <mat-option [value]="null">All users</mat-option>
+          <mat-option
+            disabled
+            class="autocomplete-hint"
+            *ngIf="!executedBySearch.trim() && filterOptions.actors.length > filteredExecutedByActors.length">
+            Showing {{ filteredExecutedByActors.length }} of {{ filterOptions.actors.length }} — type to search
+          </mat-option>
+          <mat-option *ngFor="let actor of filteredExecutedByActors" [value]="actor.user_id">
+            <span class="actor-opt">
+              <span class="actor-opt-name">{{ actor.user_name || ('User #' + actor.user_id) }}</span>
+              <span class="actor-opt-role">{{ actor.user_role }}</span>
+            </span>
+          </mat-option>
+          <mat-option
+            disabled
+            class="autocomplete-hint"
+            *ngIf="executedBySearch.trim() && filteredExecutedByActors.length === 0">
+            No users match your search
+          </mat-option>
+        </mat-autocomplete>
+          </mat-form-field>
+        </div>
+
+        <div class="filter-item">
+          <label for="audit-filter-action">Action</label>
+          <select id="audit-filter-action" [(ngModel)]="selectedAction" (change)="onFilterChange()">
+            <option value="">All Actions</option>
+            <option *ngFor="let act of filterOptions.actions" [value]="act">{{ formatActionLabel(act) }}</option>
+          </select>
+        </div>
+
+        <div class="filter-item">
+          <label for="audit-filter-severity">Severity</label>
+          <select id="audit-filter-severity" [(ngModel)]="selectedSeverity" (change)="onFilterChange()">
+            <option value="">All Severities</option>
+            <option value="info">Info</option>
+            <option value="warning">Warning</option>
+            <option value="critical">Critical</option>
+          </select>
+        </div>
+
+        <div class="filter-item filter-item--date">
+          <label for="audit-filter-from">From</label>
+          <mat-form-field appearance="outline" class="filter-date" subscriptSizing="dynamic">
+            <input
+              id="audit-filter-from"
+              matInput
+              [matDatepicker]="fromDatePicker"
+              [(ngModel)]="fromDate"
+              (dateChange)="onFilterChange()"
+              placeholder="Start date"
+              aria-label="Filter from date" />
+            <mat-datepicker-toggle matSuffix [for]="fromDatePicker"></mat-datepicker-toggle>
+            <mat-datepicker #fromDatePicker></mat-datepicker>
+          </mat-form-field>
+        </div>
+
+        <div class="filter-item filter-item--date">
+          <label for="audit-filter-to">To</label>
+          <mat-form-field appearance="outline" class="filter-date" subscriptSizing="dynamic">
+            <input
+              id="audit-filter-to"
+              matInput
+              [matDatepicker]="toDatePicker"
+              [(ngModel)]="toDate"
+              (dateChange)="onFilterChange()"
+              placeholder="End date"
+              aria-label="Filter to date" />
+            <mat-datepicker-toggle matSuffix [for]="toDatePicker"></mat-datepicker-toggle>
+            <mat-datepicker #toDatePicker></mat-datepicker>
+          </mat-form-field>
+        </div>
+      </div>
+
+      <div class="entity-banner" *ngIf="auditableTypeFilter && auditableIdFilter">
+        <mat-icon>history</mat-icon>
+        <span>Filtering complete history for <strong>{{ auditableTypeFilter }} #{{ auditableIdFilter }}</strong></span>
+        <button type="button" (click)="clearEntityFilter()">Clear</button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card class="detail-card audit-stream-card">
+    <mat-card-header>
+      <mat-card-title>
+        <mat-icon>history_edu</mat-icon>
+        Audit Event Stream
+      </mat-card-title>
+    </mat-card-header>
+    <mat-card-content class="stream-card-body">
+    <mat-progress-bar *ngIf="loading" mode="indeterminate" class="top-loader"></mat-progress-bar>
+
+    <div class="activity-list" *ngIf="logs.length > 0">
+      <button
+        type="button"
+        class="activity-row"
+        *ngFor="let item of logs"
+        [attr.data-tone]="getRowTone(item)"
+        [class.selected]="selectedLog?.id === item.id"
+        (click)="inspectLog(item)">
+        <span class="row-accent" aria-hidden="true"></span>
+
+        <div class="row-avatar" aria-hidden="true">{{ getActorInitials(item.user_name) }}</div>
+
+        <div class="row-main">
+          <div class="row-headline">
+            <span class="actor-name">{{ item.user_name || 'System' }}</span>
+            <span *ngIf="item.user_role" class="actor-role">{{ item.user_role }}</span>
+            <span [class]="getActionPillClass(item.action)">{{ formatActionLabel(item.action) }}</span>
+            <span class="headline-target" *ngIf="item.record_label || item.auditable_id">
+              {{ item.record_label || item.auditable_type }}
+              <span class="record-id" *ngIf="item.auditable_id">#{{ item.auditable_id }}</span>
+            </span>
+            <span class="sev-badge" *ngIf="item.severity === 'critical'">Critical</span>
+            <span class="sev-badge sev-warn" *ngIf="item.severity === 'warning'">Warning</span>
+          </div>
+
+          <p class="row-desc">{{ item.description }}</p>
+
+          <div class="row-meta">
+            <span class="meta-chip">{{ formatModuleLabel(item.module) }}</span>
+            <span class="meta-sep" aria-hidden="true"></span>
+            <span>{{ item.branch?.name || 'All Branches' }}</span>
+            <ng-container *ngIf="item.academic_year?.name">
+              <span class="meta-sep" aria-hidden="true"></span>
+              <span>{{ item.academic_year?.name }}</span>
+            </ng-container>
+            <ng-container *ngIf="item.ip_address">
+              <span class="meta-sep" aria-hidden="true"></span>
+              <span class="meta-mono">{{ item.ip_address }}</span>
+            </ng-container>
+          </div>
+
+          <div class="change-chips" *ngIf="item.inline_diffs.length > 0">
+            <ng-container *ngIf="item.extra_diff_count < 8; else snapshotChip">
+              <span class="change-chip" *ngFor="let d of item.inline_diffs" [attr.data-mode]="d.mode">
+                <span class="chip-field">{{ d.label }}</span>
+                <ng-container *ngIf="d.mode === 'updated'">
+                  <span class="chip-old">{{ truncateChip(d.oldVal) }}</span>
+                  <span class="chip-arrow" aria-hidden="true">→</span>
+                  <span class="chip-new">{{ truncateChip(d.newVal) }}</span>
+                </ng-container>
+                <ng-container *ngIf="d.mode === 'created'">
+                  <span class="chip-new">{{ truncateChip(d.newVal) }}</span>
+                </ng-container>
+                <ng-container *ngIf="d.mode === 'deleted'">
+                  <span class="chip-old">{{ truncateChip(d.oldVal) }}</span>
+                </ng-container>
+              </span>
+              <span class="more-chip" *ngIf="item.extra_diff_count > 0">
+                +{{ item.extra_diff_count }} more
+              </span>
+            </ng-container>
+            <ng-template #snapshotChip>
+              <span class="more-chip">
+                {{ item.inline_diffs.length + item.extra_diff_count }} fields in snapshot
+              </span>
+            </ng-template>
+          </div>
+        </div>
+
+        <div class="row-aside">
+          <div class="row-time">
+            <span class="t-date">{{ item.created_at | date:'dd MMM yyyy' }}</span>
+            <span class="t-clock">{{ item.created_at | date:'hh:mm a' }}</span>
+          </div>
+          <mat-icon class="row-open">chevron_right</mat-icon>
+        </div>
+      </button>
+    </div>
+
+    <div class="empty-stream" *ngIf="!loading && logs.length === 0">
+      <div class="empty-icon">
+        <mat-icon>policy</mat-icon>
+      </div>
+      <strong>No audit events found</strong>
+      <p>Create, edit, or delete a record, or clear the active filters.</p>
+    </div>
+
+    <mat-paginator
+      [length]="totalRecords"
+      [pageIndex]="currentPage - 1"
+      [pageSize]="perPage"
+      [pageSizeOptions]="[15, 25, 50, 100]"
+      (page)="onPageChange($event)"
+      showFirstLastButtons>
+    </mat-paginator>
+    </mat-card-content>
+  </mat-card>
+</div>
+
+<!-- SLIDE-OVER INSPECTOR DRAWER (Side-by-Side Before/After Diff & Record History) -->
+<div class="drawer-backdrop" *ngIf="selectedLog" (click)="closeInspector()"></div>
+<aside class="diff-drawer" *ngIf="selectedLog" (click)="$event.stopPropagation()">
+  <!-- Compact Drawer Header -->
+  <div class="drawer-head">
+    <div class="drawer-head-left">
+      <div class="drawer-chips">
+        <span class="mod-badge">{{ formatModuleLabel(selectedLog.module) }}</span>
+        <span [class]="getActionPillClass(selectedLog.action)">{{ formatActionLabel(selectedLog.action) }}</span>
+        <span class="sig-chip" [class.valid]="selectedLog.signature_valid !== false">
+          <mat-icon>{{ selectedLog.signature_valid !== false ? 'verified' : 'warning' }}</mat-icon>
+          {{ selectedLog.signature_valid !== false ? 'SHA-256 Verified' : 'Unverified' }}
+        </span>
+      </div>
+      <h2 class="drawer-title">{{ selectedLog.description }}</h2>
+    </div>
+
+    <button mat-icon-button (click)="closeInspector()" aria-label="Close">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <!-- Compact Context Strip -->
+  <div class="context-strip">
+    <div class="ctx-cell">
+      <span class="ctx-lbl">Executed By</span>
+      <span class="ctx-val">{{ selectedLog.user_name || 'System' }} <small *ngIf="selectedLog.user_role">({{ selectedLog.user_role }})</small></span>
+    </div>
+    <div class="ctx-cell">
+      <span class="ctx-lbl">Target Record</span>
+      <span class="ctx-val">
+        {{ selectedLog.auditable_type || formatModuleLabel(selectedLog.module) }}
+        <strong *ngIf="selectedLog.auditable_id">#{{ selectedLog.auditable_id }}</strong>
+        <span *ngIf="selectedLog.record_label">({{ selectedLog.record_label }})</span>
+      </span>
+    </div>
+    <div class="ctx-cell">
+      <span class="ctx-lbl">Branch &amp; Year</span>
+      <span class="ctx-val">{{ selectedLog.branch?.name || 'Global' }} <small *ngIf="selectedLog.academic_year?.name">· {{ selectedLog.academic_year?.name }}</small></span>
+    </div>
+    <div class="ctx-cell">
+      <span class="ctx-lbl">Date &amp; IP</span>
+      <span class="ctx-val">{{ selectedLog.created_at | date:'dd MMM yyyy, hh:mm:ss a' }} · {{ selectedLog.ip_address || '—' }}</span>
+    </div>
+  </div>
+
+  <!-- Drawer Navigation Tabs + Quick Pivot Actions -->
+  <div class="drawer-nav-bar">
+    <div class="drawer-tabs">
+      <button type="button" [class.active]="activeDrawerTab === 'diff'" (click)="activeDrawerTab = 'diff'">
+        <mat-icon>compare_arrows</mat-icon>
+        {{ selectedLog.action === 'created' ? 'Created Fields' : (selectedLog.action === 'deleted' ? 'Deleted Snapshot' : 'Old vs Updated Diff') }}
+        <span class="tab-count">{{ diffRows.length }}</span>
+      </button>
+      <button
+        type="button"
+        *ngIf="selectedLog.entity_timeline && selectedLog.entity_timeline.length > 0"
+        [class.active]="activeDrawerTab === 'timeline'"
+        (click)="activeDrawerTab = 'timeline'">
+        <mat-icon>history</mat-icon>
+        Record History
+        <span class="tab-count">{{ selectedLog.entity_timeline.length }}</span>
+      </button>
+      <button type="button" [class.active]="activeDrawerTab === 'json'" (click)="activeDrawerTab = 'json'">
+        <mat-icon>code</mat-icon>
+        Raw JSON
+      </button>
+    </div>
+
+    <div class="drawer-pivots">
+      <button
+        type="button"
+        class="pivot-link"
+        *ngIf="selectedLog.auditable_type && selectedLog.auditable_id"
+        (click)="filterByEntity(selectedLog)">
+        <mat-icon>filter_alt</mat-icon>
+        Filter stream by #{{ selectedLog.auditable_id }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Drawer Body -->
+  <div class="drawer-body">
+    <!-- TAB 1: FIELD-LEVEL DIFF (OLD DATA vs UPDATED DATA) -->
+    <div *ngIf="activeDrawerTab === 'diff'">
+      <div class="diff-filter-box" *ngIf="diffRows.length > 5">
+        <mat-icon>search</mat-icon>
+        <input type="text" [(ngModel)]="diffSearchTerm" placeholder="Filter changed fields..." />
+      </div>
+
+      <!-- UPDATED TABLE: Field | Old Data (Before) | Updated Data (After) -->
+      <table class="diff-grid-table" *ngIf="filteredDrawerDiffRows().length > 0 && selectedLog.action !== 'created' && selectedLog.action !== 'deleted'">
+        <thead>
+          <tr>
+            <th style="width: 28%">Field</th>
+            <th style="width: 36%">Old Data (Before)</th>
+            <th style="width: 36%">Updated Data (After)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDrawerDiffRows()">
+            <td class="field-col">
+              <div class="f-label">{{ r.label }}</div>
+              <div class="f-key">{{ r.field }}</div>
+            </td>
+            <td class="old-col">
+              <span class="val-old">{{ r.oldVal }}</span>
+            </td>
+            <td class="new-col">
+              <span class="val-new">{{ r.newVal }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- CREATED TABLE: Field | Created Value -->
+      <table class="diff-grid-table" *ngIf="filteredDrawerDiffRows().length > 0 && selectedLog.action === 'created'">
+        <thead>
+          <tr>
+            <th style="width: 34%">Field</th>
+            <th style="width: 66%">Created Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDrawerDiffRows()">
+            <td class="field-col">
+              <div class="f-label">{{ r.label }}</div>
+              <div class="f-key">{{ r.field }}</div>
+            </td>
+            <td class="new-col">
+              <span class="val-new">{{ r.newVal }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- DELETED TABLE: Field | Deleted Value -->
+      <table class="diff-grid-table" *ngIf="filteredDrawerDiffRows().length > 0 && selectedLog.action === 'deleted'">
+        <thead>
+          <tr>
+            <th style="width: 34%">Field</th>
+            <th style="width: 66%">Deleted Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDrawerDiffRows()">
+            <td class="field-col">
+              <div class="f-label">{{ r.label }}</div>
+              <div class="f-key">{{ r.field }}</div>
+            </td>
+            <td class="old-col">
+              <span class="val-old">{{ r.oldVal }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="no-diff-msg" *ngIf="filteredDrawerDiffRows().length === 0">
+        No field-level changes to display.
+      </div>
+    </div>
+
+    <!-- TAB 2: RECORD HISTORY TIMELINE -->
+    <div *ngIf="activeDrawerTab === 'timeline'" class="history-timeline">
+      <div
+        class="history-card"
+        *ngFor="let ev of selectedLog.entity_timeline"
+        [class.current]="ev.id === selectedLog.id"
+        (click)="inspectLog(ev)">
+        <div class="h-top">
+          <span [class]="getActionPillClass(ev.action)">{{ formatActionLabel(ev.action) }}</span>
+          <span class="h-time">{{ ev.created_at | date:'dd MMM yyyy, hh:mm:ss a' }}</span>
+        </div>
+        <div class="h-desc">{{ ev.description }}</div>
+        <div class="h-actor">Executed by {{ ev.user_name || 'System' }} ({{ ev.user_role || '—' }})</div>
+      </div>
+    </div>
+
+    <!-- TAB 3: RAW JSON -->
+    <div *ngIf="activeDrawerTab === 'json'" class="raw-json-pane">
+      <div *ngIf="selectedLog.old_values">
+        <h5>Old Values (Before)</h5>
+        <pre>{{ selectedLog.old_values | json }}</pre>
+      </div>
+      <div *ngIf="selectedLog.new_values">
+        <h5>New Values (After)</h5>
+        <pre>{{ selectedLog.new_values | json }}</pre>
+      </div>
+      <div>
+        <h5>Request Telemetry</h5>
+        <pre>{{ { uuid: selectedLog.uuid, method: selectedLog.request_method, url: selectedLog.request_url, status: selectedLog.status_code, duration_ms: selectedLog.duration_ms, device: selectedLog.device_info, signature_hash: selectedLog.signature_hash } | json }}</pre>
+      </div>
+    </div>
+  </div>
+</aside>

@@ -110,15 +110,49 @@ export class AcademicYearContextService {
   }
 
   /**
-   * After login: refresh years list and align selection with saved prefs / storage.
+   * On login: always reset to the default (is_current) academic year in localStorage
+   * and refresh the switcher list.
    */
-  bootstrapAfterLogin(preferredYearId?: string | number | null): void {
-    if (preferredYearId != null && String(preferredYearId) !== '') {
-      this.loadYearById(preferredYearId);
-    } else if (this.effectiveYearId() == null) {
-      this.loadCurrent();
+  bootstrapAfterLogin(): void {
+    this.clearCache();
+    this.academicYearService.getCurrent().subscribe({
+      next: res => {
+        if (res.success && res.data) {
+          this.setSelected(res.data);
+        }
+      },
+      error: () => {}
+    });
+    this.loadYearsForSwitcher({ force: true }).subscribe(years => {
+      if (this.effectiveYearId() == null && years.length > 0) {
+        const defaultYear = years.find(y => y.is_current) ?? years[0];
+        this.setSelected(defaultYear);
+      }
+    });
+  }
+
+  /**
+   * After create/update/delete in settings: refresh the switcher list, and when a year
+   * was saved with is_current = true, make it the active selection in localStorage.
+   */
+  syncAfterMutation(savedYear?: AcademicYear | null): void {
+    if (savedYear?.is_current) {
+      this.setSelected(savedYear);
     }
-    this.loadYearsForSwitcher({ force: true }).subscribe();
+    this.loadYearsForSwitcher({ force: true }).subscribe(years => {
+      if (savedYear?.is_current) {
+        const fresh = years.find(y => String(y.id) === String(savedYear.id));
+        if (fresh) {
+          this.setSelected(fresh);
+        }
+        return;
+      }
+      const selectedId = this.effectiveYearId();
+      if (selectedId != null && !years.some(y => String(y.id) === String(selectedId))) {
+        const defaultYear = years.find(y => y.is_current) ?? years[0] ?? null;
+        this.setSelected(defaultYear);
+      }
+    });
   }
 
   /**

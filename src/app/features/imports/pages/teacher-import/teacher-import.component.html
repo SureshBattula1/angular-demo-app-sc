@@ -127,6 +127,47 @@
       <div class="step-content">
         <h2>Review Import Data</h2>
 
+        <!-- Role Assignment Control Panel -->
+        <div class="role-selector-panel">
+          <div class="role-panel-header">
+            <div class="panel-title-group">
+              <mat-icon class="panel-icon">manage_accounts</mat-icon>
+              <div>
+                <h3>Role & Section Assignment</h3>
+                <p class="panel-desc">Click a role below to auto-select that role for all records, or select <strong>Custom (Per-Row)</strong> to configure individual roles and sections.</p>
+              </div>
+            </div>
+            <div class="active-mode-badge" [class.custom-mode]="isCustomRoleMode">
+              <mat-icon>{{ isCustomRoleMode ? 'tune' : 'done_all' }}</mat-icon>
+              <span>{{ isCustomRoleMode ? 'Custom Mode Active' : 'All: ' + (selectedBulkRoleName || 'Teacher') }}</span>
+            </div>
+          </div>
+
+          <div class="role-pills-container">
+            <span class="pills-label">Bulk Assign Role:</span>
+            <div class="pills-list">
+              <button
+                type="button"
+                *ngFor="let role of roles"
+                class="role-pill-btn"
+                [class.active]="isBulkRoleSelected(role)"
+                (click)="selectBulkRole(role)">
+                <mat-icon class="pill-check-icon">{{ isBulkRoleSelected(role) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+                All as {{ role.name }}
+              </button>
+
+              <button
+                type="button"
+                class="role-pill-btn custom-pill"
+                [class.active]="isCustomRoleMode"
+                (click)="enableCustomRoleMode()">
+                <mat-icon class="pill-check-icon">{{ isCustomRoleMode ? 'check_circle' : 'tune' }}</mat-icon>
+                Custom (Per-Row)
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div class="review-toolbar">
           <mat-tab-group [(selectedIndex)]="selectedTab" (selectedIndexChange)="onTabChange($event)">
             <mat-tab label="All ({{ previewSummary?.total || 0 }})"></mat-tab>
@@ -158,6 +199,36 @@
                 <mat-chip *ngSwitchCase="'status'" [class]="record.validation_status">
                   {{ record.validation_status }}
                 </mat-chip>
+                <div *ngSwitchCase="'assigned_role'" class="cell-role-wrapper">
+                  <span *ngIf="!isCustomRoleMode" class="role-badge">
+                    <mat-icon class="role-badge-icon">badge</mat-icon>
+                    {{ record.role_name || selectedBulkRoleName || 'Teacher' }}
+                  </span>
+                  <mat-form-field *ngIf="isCustomRoleMode" appearance="outline" class="inline-role-select" subscriptSizing="dynamic">
+                    <mat-select [value]="record.role_id || selectedBulkRoleId" (selectionChange)="onRowRoleChange(record, $event.value)">
+                      <mat-option *ngFor="let r of roles" [value]="r.id">{{ r.name }}</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                </div>
+                <div *ngSwitchCase="'assigned_section'" class="cell-section-wrapper">
+                  <ng-container *ngIf="isTeacherRole(record); else nonTeacherSection">
+                    <mat-form-field *ngIf="isCustomRoleMode" appearance="outline" class="inline-section-select" subscriptSizing="dynamic">
+                      <mat-select [value]="record.class_teacher_of_section || ''" (selectionChange)="onRowSectionChange(record, $event.value)">
+                        <mat-option value="">None</mat-option>
+                        <mat-option *ngFor="let sec of sections" [value]="sec.name">
+                          Section {{ sec.name }} {{ sec.grade_level ? '(' + sec.grade_level + ')' : '' }}
+                        </mat-option>
+                      </mat-select>
+                    </mat-form-field>
+                    <span *ngIf="!isCustomRoleMode" class="section-badge" [class.has-section]="!!record.class_teacher_of_section">
+                      <mat-icon *ngIf="record.class_teacher_of_section">class</mat-icon>
+                      {{ record.class_teacher_of_section ? 'Section ' + record.class_teacher_of_section : '—' }}
+                    </span>
+                  </ng-container>
+                  <ng-template #nonTeacherSection>
+                    <span class="text-muted" title="Not applicable for non-teaching staff">—</span>
+                  </ng-template>
+                </div>
                 <div *ngSwitchCase="'errors'" class="errors-list">
                   <span *ngFor="let error of record.validation_errors" class="error-item">
                     {{ error }}
@@ -244,6 +315,23 @@
                     <mat-option value="Contract">Contract</mat-option>
                     <mat-option value="Visiting">Visiting</mat-option>
                     <mat-option value="Temporary">Temporary</mat-option>
+                  </mat-select>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Assigned Role *</mat-label>
+                  <mat-select formControlName="role_id">
+                    <mat-option *ngFor="let r of roles" [value]="r.id">{{ r.name }}</mat-option>
+                  </mat-select>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" *ngIf="isTeacherRoleId(editForm.get('role_id')?.value)">
+                  <mat-label>Class Teacher Section</mat-label>
+                  <mat-select formControlName="class_teacher_of_section">
+                    <mat-option value="">None</mat-option>
+                    <mat-option *ngFor="let sec of sections" [value]="sec.name">
+                      Section {{ sec.name }} {{ sec.grade_level ? '(' + sec.grade_level + ')' : '' }}
+                    </mat-option>
                   </mat-select>
                 </mat-form-field>
 

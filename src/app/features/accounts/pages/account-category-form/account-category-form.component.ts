@@ -9,6 +9,7 @@ import { ErrorHandlerService } from '../../../../core/services/error-handler.ser
 import { AccountCategory } from '../../../../core/models/account.model';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AcademicYearService, AcademicYear } from '../../../settings/services/academic-year.service';
+import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 
 @Component({
   selector: 'app-account-category-form',
@@ -68,6 +69,7 @@ export class AccountCategoryFormComponent implements OnInit {
     private accountService: AccountService,
     private branchService: BranchService,
     private academicYearService: AcademicYearService,
+    private academicYearContext: AcademicYearContextService,
     private router: Router,
     private route: ActivatedRoute,
     private errorHandler: ErrorHandlerService,
@@ -121,7 +123,12 @@ export class AccountCategoryFormComponent implements OnInit {
 
           // Default academic year when creating or when existing category has none
           if (!this.categoryForm.get('academic_year_id')?.value) {
-            const current = this.academicYears.find(y => y.is_current)
+            const contextId = this.academicYearContext.effectiveYearId();
+            const fromContext = contextId != null
+              ? this.academicYears.find(y => String(y.id) === String(contextId))
+              : null;
+            const current = fromContext
+              || this.academicYears.find(y => y.is_current)
               || this.academicYears.find(y => y.is_active);
             if (current) {
               this.categoryForm.get('academic_year_id')?.setValue(current.id);
@@ -143,6 +150,9 @@ export class AccountCategoryFormComponent implements OnInit {
       next: (response) => {
         if (response.success && response.data) {
           this.branches = response.data;
+          if (!this.isEditMode && this.branches.length === 1 && !this.categoryForm.get('branch_id')?.value) {
+            this.categoryForm.patchValue({ branch_id: this.branches[0].id }, { emitEvent: false });
+          }
         }
         this.loadingBranches = false;
       },

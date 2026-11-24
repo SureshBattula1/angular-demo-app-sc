@@ -11,11 +11,12 @@ import { GradeService } from '../../../grades/services/grade.service';
 import { SectionService } from '../../../sections/services/section.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { ApiService } from '../../../../core/services/api.service';
-import { Leave, LeaveType, LeaveStatus } from '../../../../core/models/leave.model';
+import { LeaveType } from '../../../../core/models/leave.model';
 import { Grade } from '../../../../core/models/grade.model';
 import { Section } from '../../../../core/models/section.model';
 import { Class } from '../../../../core/models/class.model';
 import { AcademicYear, AcademicYearService } from '../../../settings/services/academic-year.service';
+import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 
 @Component({
   selector: 'app-leave-form',
@@ -50,8 +51,8 @@ export class LeaveFormComponent implements OnInit, AfterViewInit {
   fromDate: Date | null = null;
   toDate: Date | null = null;
   selectedLeaveType: LeaveType = 'Casual Leave';
-  reason: string = '';
-  remarks: string = '';
+  reason = '';
+  remarks = '';
   substituteTeacherId: string | null = null;
   selectedAcademicYearId: string | number | null = null;
 
@@ -82,6 +83,7 @@ export class LeaveFormComponent implements OnInit, AfterViewInit {
     private gradeService: GradeService,
     private sectionService: SectionService,
     private academicYearService: AcademicYearService,
+    private academicYearContext: AcademicYearContextService,
     private apiService: ApiService,
     private errorHandler: ErrorHandlerService,
     private router: Router,
@@ -242,7 +244,11 @@ export class LeaveFormComponent implements OnInit, AfterViewInit {
     this.branchService.getBranches({ is_active: true }).subscribe({
       next: (response: any) => {
         if (response.success) {
-          this.branches = response.data;
+          this.branches = response.data || [];
+          if (!this.isEditMode && this.branches.length === 1 && !this.selectedBranch) {
+            this.selectedBranch = this.branches[0].id;
+            this.onBranchChange();
+          }
         }
       },
       error: (error: any) => {
@@ -383,7 +389,6 @@ export class LeaveFormComponent implements OnInit, AfterViewInit {
     // Reload grades when branch changes (for student leaves)
     // Only reload if we have a branch selected and we're in student mode
     if (this.leaveType === 'student' && this.selectedBranch !== null) {
-      const currentGrade = this.selectedGrade; // Save current selection
       this.loadGrades(this.selectedBranch);
       // Load classes when branch is selected
       this.loadClasses(this.selectedBranch);
@@ -489,7 +494,8 @@ export class LeaveFormComponent implements OnInit, AfterViewInit {
     const filters: any = {
       grade: this.selectedGrade,
       section: this.selectedSection,
-      student_status: 'Active'
+      status: 'Active',
+      per_page: 500
     };
 
     // Include branch_id if selected
@@ -658,6 +664,10 @@ export class LeaveFormComponent implements OnInit, AfterViewInit {
   }
 
   getCurrentAcademicYear(): string {
+    const contextName = this.academicYearContext?.selectedYear?.name;
+    if (contextName) {
+      return contextName;
+    }
     const now = new Date();
     const year = now.getFullYear();
     const month = now.getMonth();
@@ -669,7 +679,11 @@ export class LeaveFormComponent implements OnInit, AfterViewInit {
       next: (response) => {
         this.academicYears = (response.success && response.data) ? response.data : [];
         if (!this.selectedAcademicYearId) {
-          const current = this.academicYears.find(y => y.is_current) || this.academicYears.find(y => y.is_active);
+          const contextId = this.academicYearContext.effectiveYearId();
+          const fromContext = contextId != null
+            ? this.academicYears.find(y => String(y.id) === String(contextId))
+            : null;
+          const current = fromContext || this.academicYears.find(y => y.is_current) || this.academicYears.find(y => y.is_active);
           if (current) this.selectedAcademicYearId = current.id;
         }
       },

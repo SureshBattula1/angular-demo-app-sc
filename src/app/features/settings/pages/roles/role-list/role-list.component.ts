@@ -80,23 +80,29 @@ export class RoleListComponent implements OnInit {
         label: 'View',
         icon: 'visibility',
         action: (row: Role) => this.viewRole(row.id),
-        color: 'primary'
+        color: 'primary',
+        permission: 'roles.view'
       },
       {
         label: 'Edit',
         icon: 'edit',
         action: (row: Role) => this.editRole(row.id),
         color: 'info',
-        show: (row: Role) => !row.is_system_role
+        show: (row: Role) => !row.is_system_role,
+        permission: ['roles.edit', 'roles.update'],
+        permissionMode: 'any'
       },
       {
         label: 'Delete',
         icon: 'delete',
         action: (row: Role) => this.deleteRole(row),
         color: 'warn',
-        show: (row: Role) => !row.is_system_role
+        show: (row: Role) => !row.is_system_role,
+        permission: 'roles.delete'
       }
     ],
+    showAddButton: true,
+    addButtonPermission: 'roles.create',
     serverSide: true,
     pagination: true,
     defaultPageSize: 10,

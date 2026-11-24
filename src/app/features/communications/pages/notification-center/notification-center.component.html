@@ -1,74 +1,52 @@
-<div class="notif-page">
-  <header class="hero">
-    <div class="hero__main">
-      <div class="hero__badge" aria-hidden="true">
-        <mat-icon>notifications_active</mat-icon>
-      </div>
-      <div class="hero__copy">
-        <h1>Notifications</h1>
-        <p class="hero__lead">School alerts, fee & exam reminders, and class messages in one place.</p>
+<div class="notif-app">
+  <header class="notif-app__header">
+    <div class="notif-app__intro">
+      <h1>Inbox</h1>
+      <p class="notif-app__subtitle">Alerts and messages from your school, in one place.</p>
+      <div class="notif-app__metrics" *ngIf="activeTab === 'inbox'">
+        <button type="button" class="metric-link" [class.metric-link--active]="inboxFilter === 'unread'" (click)="setInboxFilter('unread')">
+          <strong>{{ unreadCount }}</strong> unread
+        </button>
+        <span class="metric-sep" aria-hidden="true"></span>
+        <button type="button" class="metric-link" [class.metric-link--active]="inboxFilter === 'all'" (click)="setInboxFilter('all')">
+          <strong>{{ inboxTotal }}</strong> total
+        </button>
       </div>
     </div>
-    <div class="hero__actions">
+    <div class="notif-app__actions">
       <button
-        mat-stroked-button
+        mat-icon-button
         type="button"
-        class="btn-sm"
         (click)="refresh()"
         [disabled]="loading"
-        matTooltip="Refresh inbox">
-        <mat-icon>refresh</mat-icon>
-        Refresh
+        matTooltip="Refresh"
+        aria-label="Refresh inbox">
+        <mat-icon [class.spin]="loading">refresh</mat-icon>
       </button>
       <button
         *ngIf="activeTab === 'inbox' && unreadCount > 0"
         mat-stroked-button
         type="button"
-        class="btn-sm"
+        class="notif-app__btn-ghost"
         (click)="markAllRead()">
-        <mat-icon>done_all</mat-icon>
         Mark all read
       </button>
-      <button *ngIf="canCompose" mat-flat-button color="primary" type="button" class="btn-sm" (click)="openCompose()">
-        <mat-icon>edit_square</mat-icon>
+      <button *ngIf="canCompose" mat-flat-button color="primary" type="button" (click)="openCompose()">
+        <mat-icon>edit</mat-icon>
         Compose
       </button>
     </div>
   </header>
 
-  <div class="stats-row" *ngIf="activeTab === 'inbox'">
-    <article class="stat-card" [class.stat-card--accent]="unreadCount > 0">
-      <mat-icon>mark_email_unread</mat-icon>
-      <div>
-        <span class="stat-card__value">{{ unreadCount }}</span>
-        <span class="stat-card__label">Unread</span>
-      </div>
-    </article>
-    <article class="stat-card">
-      <mat-icon>inbox</mat-icon>
-      <div>
-        <span class="stat-card__value">{{ inboxTotal }}</span>
-        <span class="stat-card__label">Total in inbox</span>
-      </div>
-    </article>
-    <article class="stat-card">
-      <mat-icon>filter_list</mat-icon>
-      <div>
-        <span class="stat-card__value">{{ filteredInbox.length }}</span>
-        <span class="stat-card__label">Showing now</span>
-      </div>
-    </article>
-  </div>
-
-  <div class="layout">
-    <aside class="sidebar" *ngIf="activeTab === 'inbox'">
-      <p class="sidebar__title">Filter</p>
-      <nav class="category-nav" aria-label="Notification filters">
+  <div class="notif-app__panel">
+    <aside class="notif-nav" *ngIf="activeTab === 'inbox'" aria-label="Categories">
+      <p class="notif-nav__label">Categories</p>
+      <nav class="notif-nav__list">
         <button
           type="button"
           *ngFor="let chip of inboxFilterChips"
-          class="category-nav__item"
-          [class.active]="inboxFilter === chip.slug"
+          class="notif-nav__item"
+          [class.is-active]="inboxFilter === chip.slug"
           (click)="setInboxFilter(chip.slug)">
           <mat-icon>{{ chip.icon }}</mat-icon>
           <span>{{ chip.label }}</span>
@@ -76,170 +54,148 @@
       </nav>
     </aside>
 
-    <main class="main-panel">
-      <div class="main-panel__toolbar">
-        <div class="notif-tabs" role="tablist">
+    <main class="notif-main">
+      <div class="notif-main__bar">
+        <div class="notif-segments" role="tablist">
           <button
             type="button"
             role="tab"
-            class="notif-tab"
-            [class.active]="activeTab === 'inbox'"
+            class="notif-segment"
+            [class.is-active]="activeTab === 'inbox'"
             (click)="setTab('inbox')">
-            <mat-icon>inbox</mat-icon>
             Inbox
-            <span class="notif-tab__badge" *ngIf="unreadCount > 0">{{ unreadCount }}</span>
+            <span class="notif-segment__count" *ngIf="unreadCount > 0">{{ unreadCount }}</span>
           </button>
           <button
             *ngIf="canCompose"
             type="button"
             role="tab"
-            class="notif-tab"
-            [class.active]="activeTab === 'sent'"
+            class="notif-segment"
+            [class.is-active]="activeTab === 'sent'"
             (click)="setTab('sent')">
-            <mat-icon>send</mat-icon>
             Sent
           </button>
         </div>
 
-        <mat-form-field appearance="outline" class="search-field" *ngIf="activeTab === 'inbox'">
-          <mat-icon matPrefix>search</mat-icon>
-          <mat-label>Search notifications</mat-label>
-          <input matInput [(ngModel)]="searchText" (ngModelChange)="onSearchChange()" placeholder="Title or message" />
-          <button
-            *ngIf="searchText"
-            mat-icon-button
-            matSuffix
-            type="button"
-            aria-label="Clear search"
-            (click)="clearSearch()">
+        <label class="notif-search" *ngIf="activeTab === 'inbox'">
+          <mat-icon>search</mat-icon>
+          <input
+            type="search"
+            [(ngModel)]="searchText"
+            (ngModelChange)="onSearchChange()"
+            placeholder="Search…"
+            aria-label="Search notifications" />
+          <button *ngIf="searchText" type="button" class="notif-search__clear" (click)="clearSearch()" aria-label="Clear">
             <mat-icon>close</mat-icon>
           </button>
-        </mat-form-field>
+        </label>
       </div>
 
-      <div class="inbox-filter-chips" *ngIf="activeTab === 'inbox'" role="group" aria-label="Quick filters">
-        <button
-          type="button"
-          *ngFor="let chip of inboxFilterChips"
-          class="inbox-filter-chip"
-          [class.active]="inboxFilter === chip.slug"
-          (click)="setInboxFilter(chip.slug)">
-          <mat-icon>{{ chip.icon }}</mat-icon>
-          {{ chip.label }}
-        </button>
-      </div>
-
-      <section class="inbox-panel">
-        <div class="notif-loading" *ngIf="loading">
-          <div class="skeleton-list" aria-hidden="true">
-            <div class="skeleton-row" *ngFor="let _ of skeletonRows"></div>
-          </div>
-          <span class="notif-loading__label">Loading your notifications…</span>
+      <div class="notif-main__body" aria-live="polite">
+        <div class="notif-state notif-state--loading" *ngIf="loading">
+          <div class="notif-skeleton" *ngFor="let _ of skeletonRows"></div>
         </div>
 
         <ng-container *ngIf="!loading && activeTab === 'inbox'">
-          <div class="notif-empty notif-empty--success" *ngIf="inbox.length === 0 && !hasActiveFilters">
-            <div class="notif-empty__icon-ring">
-              <mat-icon>task_alt</mat-icon>
+          <div class="notif-state" *ngIf="inbox.length === 0 && !hasActiveFilters">
+            <div class="notif-state__icon notif-state__icon--ok">
+              <mat-icon>check_circle</mat-icon>
             </div>
-            <h2>You’re all caught up</h2>
-            <p>No new alerts right now. Fee reminders, attendance updates, and class messages will show up here when they arrive.</p>
-            <div class="notif-empty__actions">
-              <button mat-stroked-button type="button" (click)="refresh()">
-                <mat-icon>refresh</mat-icon>
-                Check again
-              </button>
-              <button *ngIf="canCompose" mat-flat-button color="primary" type="button" (click)="openCompose()">
-                <mat-icon>edit_square</mat-icon>
-                Send a message
-              </button>
-            </div>
+            <h2>All clear</h2>
+            <p>New fee, exam, and class updates will appear here.</p>
+            <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
           </div>
 
-          <div class="notif-empty notif-empty--filter" *ngIf="inbox.length > 0 && filteredInbox.length === 0">
+          <div class="notif-state" *ngIf="inbox.length > 0 && filteredInbox.length === 0">
             <mat-icon>search_off</mat-icon>
-            <h2>No matches</h2>
-            <p>Try a different search or clear your filters.</p>
-            <button mat-flat-button color="primary" type="button" (click)="clearAllFilters()">Clear filters</button>
+            <h2>No results</h2>
+            <p>Adjust search or pick another category.</p>
+            <button mat-stroked-button type="button" (click)="clearAllFilters()">Reset filters</button>
           </div>
 
-          <div class="notif-empty notif-empty--filter" *ngIf="inbox.length === 0 && hasActiveFilters">
-            <mat-icon>filter_alt_off</mat-icon>
-            <h2>Nothing in this view</h2>
-            <p>There are no notifications for the filters you selected.</p>
-            <button mat-flat-button color="primary" type="button" (click)="clearAllFilters()">Show all</button>
+          <div class="notif-state" *ngIf="inbox.length === 0 && hasActiveFilters">
+            <mat-icon>inbox</mat-icon>
+            <h2>Empty for this filter</h2>
+            <p>Try another category or show everything.</p>
+            <button mat-stroked-button type="button" (click)="clearAllFilters()">Show all</button>
           </div>
 
           <ng-container *ngFor="let group of groupedInbox">
-            <h3 class="group-heading">{{ group.label }}</h3>
-            <article
-              class="notif-card"
-              *ngFor="let item of group.items; trackBy: trackById"
-              [class.unread]="isUnread(item)"
-              (click)="openItem(item)">
-              <div class="notif-card__accent" *ngIf="isUnread(item)"></div>
-              <div class="notif-card__icon" [attr.data-tone]="statusTone(item)">
-                <mat-icon>{{ sourceIcon(item) }}</mat-icon>
-              </div>
-              <div class="notif-card__body">
-                <div class="notif-card__meta">
-                  <span class="chip chip-module">{{ sourceLabel(item) }}</span>
-                  <span class="chip chip-status" *ngIf="statusLabel(item)" [attr.data-tone]="statusTone(item)">
-                    {{ statusLabel(item) }}
+            <div class="notif-date">{{ group.label }}</div>
+            <ul class="notif-list">
+              <li *ngFor="let item of group.items; trackBy: trackById">
+                <button
+                  type="button"
+                  class="notif-row"
+                  [class.notif-row--unread]="isUnread(item)"
+                  (click)="openItem(item)">
+                  <span class="notif-row__indicator" [class.is-unread]="isUnread(item)" aria-hidden="true"></span>
+                  <span class="notif-row__glyph" [attr.data-tone]="statusTone(item)">
+                    <mat-icon>{{ sourceIcon(item) }}</mat-icon>
                   </span>
-                  <span class="chip chip-class" *ngIf="classLine(item)">{{ classLine(item) }}</span>
-                  <span class="chip chip-priority" *ngIf="item.priority && item.priority !== 'Medium'">{{ item.priority }}</span>
-                  <span class="chip chip-read" *ngIf="!isUnread(item)">Read</span>
-                  <time class="notif-card__time" [matTooltip]="displayDate(item) | date: 'medium'">
-                    {{ relativeTime(displayDate(item)) }}
-                  </time>
-                </div>
-                <p class="notif-card__title">{{ listTitle(item) }}</p>
-                <p class="notif-card__preview" *ngIf="listSubtitle(item) || previewText(item)">
-                  {{ listSubtitle(item) || previewText(item) }}
-                </p>
-              </div>
-              <span class="notif-card__dot" *ngIf="isUnread(item)" aria-label="Unread"></span>
-              <mat-icon class="notif-card__chev">chevron_right</mat-icon>
-            </article>
+                  <span class="notif-row__text">
+                    <span class="notif-row__line1">
+                      <span class="notif-row__subject">{{ listTitle(item) }}</span>
+                      <time class="notif-row__when" [matTooltip]="displayDate(item) | date: 'medium'">
+                        {{ relativeTime(displayDate(item)) }}
+                      </time>
+                    </span>
+                    <span class="notif-row__snippet" *ngIf="listSubtitle(item) || previewText(item)">
+                      {{ listSubtitle(item) || previewText(item) }}
+                    </span>
+                    <span class="notif-row__meta">
+                      {{ sourceLabel(item) }}
+                      <ng-container *ngIf="classLine(item)"> · {{ classLine(item) }}</ng-container>
+                      <ng-container *ngIf="statusLabel(item)"> · {{ statusLabel(item) }}</ng-container>
+                    </span>
+                  </span>
+                </button>
+              </li>
+            </ul>
           </ng-container>
 
-          <div class="notif-load-more" *ngIf="inboxHasMore && !searchText">
-            <button mat-stroked-button type="button" class="btn-sm" (click)="loadMoreInbox()" [disabled]="loadingMore">
+          <div class="notif-more" *ngIf="inboxHasMore && !searchText">
+            <button mat-button type="button" (click)="loadMoreInbox()" [disabled]="loadingMore">
               <mat-spinner *ngIf="loadingMore" diameter="18"></mat-spinner>
-              <span *ngIf="!loadingMore">Load older notifications</span>
+              <span *ngIf="!loadingMore">Load more</span>
             </button>
           </div>
         </ng-container>
 
         <ng-container *ngIf="!loading && activeTab === 'sent'">
-          <div class="notif-empty" *ngIf="sent.length === 0">
-            <div class="notif-empty__icon-ring notif-empty__icon-ring--muted">
-              <mat-icon>outgoing_mail</mat-icon>
-            </div>
-            <h2>No sent messages yet</h2>
-            <p>Messages you broadcast to a class will appear here.</p>
-            <button mat-flat-button color="primary" type="button" class="btn-sm" (click)="openCompose()">Compose message</button>
-          </div>
-
-          <article class="notif-card" *ngFor="let item of sent; trackBy: trackById" (click)="openItem(item, true)">
-            <div class="notif-card__icon" data-tone="neutral">
+          <div class="notif-state" *ngIf="sent.length === 0">
+            <div class="notif-state__icon">
               <mat-icon>send</mat-icon>
             </div>
-            <div class="notif-card__body">
-              <div class="notif-card__meta">
-                <span class="chip chip-sent">Sent</span>
-                <span class="chip chip-class" *ngIf="classLine(item) || item.audience">{{ classLine(item) || item.audience }}</span>
-                <span class="chip chip-priority" *ngIf="item.student_count != null">{{ item.student_count }} students</span>
-                <time class="notif-card__time">{{ displayDate(item) | date: 'short' }}</time>
-              </div>
-              <p class="notif-card__title">{{ item.title }}</p>
-              <p class="notif-card__preview">{{ previewText(item) }}</p>
-            </div>
-            <mat-icon class="notif-card__chev">chevron_right</mat-icon>
-          </article>
+            <h2>No sent messages</h2>
+            <p>Broadcasts to classes show up here.</p>
+            <button mat-flat-button color="primary" type="button" (click)="openCompose()">Compose</button>
+          </div>
+
+          <ul class="notif-list notif-list--flat" *ngIf="sent.length > 0">
+            <li *ngFor="let item of sent; trackBy: trackById">
+              <button type="button" class="notif-row" (click)="openItem(item, true)">
+                <span class="notif-row__indicator" aria-hidden="true"></span>
+                <span class="notif-row__glyph" data-tone="neutral">
+                  <mat-icon>send</mat-icon>
+                </span>
+                <span class="notif-row__text">
+                  <span class="notif-row__line1">
+                    <span class="notif-row__subject">{{ item.title }}</span>
+                    <time class="notif-row__when">{{ displayDate(item) | date: 'short' }}</time>
+                  </span>
+                  <span class="notif-row__snippet">{{ previewText(item) }}</span>
+                  <span class="notif-row__meta">
+                    Sent
+                    <ng-container *ngIf="classLine(item) || item.audience"> · {{ classLine(item) || item.audience }}</ng-container>
+                    <ng-container *ngIf="item.student_count != null"> · {{ item.student_count }} students</ng-container>
+                  </span>
+                </span>
+              </button>
+            </li>
+          </ul>
         </ng-container>
-      </section>
+      </div>
     </main>
   </div>
 </div>

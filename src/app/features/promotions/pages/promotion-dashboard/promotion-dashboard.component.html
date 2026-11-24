@@ -1,0 +1,191 @@
+<div class="view-container">
+
+  <mat-card class="view-header-card">
+    <mat-card-content>
+      <div class="view-header">
+        <div class="view-avatar">
+          <mat-icon class="avatar-icon">trending_up</mat-icon>
+        </div>
+        <div class="view-info">
+          <h1 class="view-name">Student Promotions</h1>
+          <div class="view-meta">
+            <span>
+              <mat-icon>school</mat-icon>
+              {{ stats?.total_promoted || 0 }} Students Promoted
+            </span>
+            <span>
+              <mat-icon>layers</mat-icon>
+              {{ stats?.total_batches || 0 }} Batches Executed
+            </span>
+            <span class="status-badge" [class.active]="(stats?.total_batches || 0) > 0">
+              <mat-icon>circle</mat-icon>
+              {{ stats?.total_reverted || 0 }} Reverted
+            </span>
+          </div>
+        </div>
+
+        <div class="header-action-buttons">
+          <button mat-button (click)="loadDashboardData()" [disabled]="loading" class="header-btn-light">
+            <mat-icon [class.spin]="loading">refresh</mat-icon>
+            Refresh
+          </button>
+          <button mat-stroked-button class="header-btn-light" (click)="viewHistory()">
+            <mat-icon>history</mat-icon>
+            View History
+          </button>
+          <button mat-raised-button color="accent" (click)="startPromotion()" class="header-btn-accent">
+            <mat-icon>forward</mat-icon>
+            Promote Students
+          </button>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <div *ngIf="loading && !stats" class="loading-state-box">
+    <mat-spinner diameter="40"></mat-spinner>
+    <span>Loading promotion statistics...</span>
+  </div>
+
+  <div *ngIf="error" class="empty-state-box">
+    <mat-icon class="empty-icon">error_outline</mat-icon>
+    <h3>Could not load promotion statistics</h3>
+    <p>{{ error }}</p>
+    <button mat-raised-button color="primary" (click)="loadDashboardData()">
+      <mat-icon>refresh</mat-icon>
+      Retry
+    </button>
+  </div>
+
+  <div *ngIf="!loading && !error && stats">
+    <div class="view-stats-grid">
+      <mat-card class="stat-card">
+        <mat-card-content>
+          <div class="stat-icon students">
+            <mat-icon>school</mat-icon>
+          </div>
+          <div class="stat-details">
+            <div class="stat-value">{{ stats.total_promoted || 0 }}</div>
+            <div class="stat-label">Students Promoted</div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card class="stat-card">
+        <mat-card-content>
+          <div class="stat-icon subjects">
+            <mat-icon>layers</mat-icon>
+          </div>
+          <div class="stat-details">
+            <div class="stat-value">{{ stats.total_batches || 0 }}</div>
+            <div class="stat-label">Batches Executed</div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card class="stat-card">
+        <mat-card-content>
+          <div class="stat-icon sections">
+            <mat-icon>account_balance_wallet</mat-icon>
+          </div>
+          <div class="stat-details">
+            <div class="stat-value">₹{{ (stats.total_fees_carried_forward || 0) | number:'1.0-0' }}</div>
+            <div class="stat-label">Dues Carried Forward</div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card class="stat-card">
+        <mat-card-content>
+          <div class="stat-icon teachers">
+            <mat-icon>replay</mat-icon>
+          </div>
+          <div class="stat-details">
+            <div class="stat-value">{{ stats.total_reverted || 0 }}</div>
+            <div class="stat-label">Reverted Students</div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+    </div>
+
+    <mat-card class="detail-card quick-nav-card">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>navigation</mat-icon>
+          Promotion Workflows
+        </mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="quick-chips-grid">
+          <button type="button" class="quick-chip-item" (click)="startPromotion()">
+            <mat-icon>auto_mode</mat-icon>
+            <span>Bulk Class Promotion</span>
+          </button>
+          <button type="button" class="quick-chip-item" (click)="viewHistory()">
+            <mat-icon>receipt_long</mat-icon>
+            <span>Batch History &amp; Rollback</span>
+          </button>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="detail-card batches-table-card" *ngIf="stats.recent_batches && stats.recent_batches.length > 0">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>schedule</mat-icon>
+          Recent Promotion Batches
+        </mat-card-title>
+        <button mat-button color="primary" (click)="viewHistory()" class="header-link-btn">
+          View All Batches <mat-icon>arrow_forward</mat-icon>
+        </button>
+      </mat-card-header>
+
+      <mat-card-content>
+        <div class="table-responsive">
+          <table class="modern-table">
+            <thead>
+              <tr>
+                <th>Batch ID</th>
+                <th>Branch</th>
+                <th>From Class</th>
+                <th>To Class</th>
+                <th>Students</th>
+                <th>Carried Fees</th>
+                <th>Executed By</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let batch of stats.recent_batches">
+                <td>
+                  <button type="button" class="link-btn" (click)="viewBatch(batch.batch_id)">
+                    {{ batch.batch_id }}
+                  </button>
+                </td>
+                <td>{{ batch.branch?.name || 'All Branches' }}</td>
+                <td>{{ batch.from_grade }} <span *ngIf="batch.from_section">({{ batch.from_section }})</span></td>
+                <td><strong>{{ batch.to_grade }}</strong> <span *ngIf="batch.to_section">({{ batch.to_section }})</span></td>
+                <td>{{ batch.promoted_count }} / {{ batch.total_students }}</td>
+                <td>₹{{ batch.total_fees_carried_forward | number:'1.2-2' }}</td>
+                <td>{{ batch.executor?.first_name }} {{ batch.executor?.last_name }}</td>
+                <td>{{ formatDate(batch.created_at) }}</td>
+                <td>
+                  <span class="status-badge-table" [ngClass]="'status-' + batch.status">
+                    {{ batch.status === 'completed' ? 'Completed' : (batch.status === 'partially_reverted' ? 'Partial Revert' : 'Reverted') }}
+                  </span>
+                </td>
+                <td class="text-right">
+                  <button mat-icon-button color="primary" (click)="viewBatch(batch.batch_id)" matTooltip="View Details">
+                    <mat-icon>visibility</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+</div>

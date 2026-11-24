@@ -3,9 +3,10 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
-import { ExamTermService, ExamTerm } from '../../services/exam-term.service';
+import { ExamTermService } from '../../services/exam-term.service';
 import { BranchService } from '../../../branches/services/branch.service';
 import { AcademicYearService, AcademicYear } from '../../../settings/services/academic-year.service';
+import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 
 @Component({
@@ -30,6 +31,7 @@ export class ExamTermFormComponent implements OnInit {
     private examTermService: ExamTermService,
     private branchService: BranchService,
     private academicYearService: AcademicYearService,
+    private academicYearContext: AcademicYearContextService,
     private errorHandler: ErrorHandlerService,
     private router: Router,
     private route: ActivatedRoute
@@ -77,6 +79,9 @@ export class ExamTermFormComponent implements OnInit {
       next: (response) => {
         if (response.success) {
           this.branches = response.data || [];
+          if (!this.termId && this.branches.length === 1 && !this.termForm.get('branch_id')?.value) {
+            this.termForm.patchValue({ branch_id: this.branches[0].id }, { emitEvent: false });
+          }
         }
       },
       error: (error) => this.errorHandler.showError(error)
@@ -88,7 +93,11 @@ export class ExamTermFormComponent implements OnInit {
     this.academicYearService.getList({ include_past: 1, per_page: 100 }).subscribe({
       next: (response) => {
         this.academicYears = (response.success && response.data) ? response.data : [];
-        const current = this.academicYears.find(y => y.is_current) || this.academicYears.find(y => y.is_active);
+        const contextId = this.academicYearContext.effectiveYearId();
+        const fromContext = contextId != null
+          ? this.academicYears.find(y => String(y.id) === String(contextId))
+          : null;
+        const current = fromContext || this.academicYears.find(y => y.is_current) || this.academicYears.find(y => y.is_active);
         if (current && !this.termId) {
           this.termForm.patchValue({ academic_year: current.name }, { emitEvent: false });
         }

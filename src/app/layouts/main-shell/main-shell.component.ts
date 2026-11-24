@@ -33,6 +33,14 @@ interface MenuItem {
   tooltip?: string;
 }
 
+interface NavGroup {
+  id: string;
+  label: string;
+  icon: string;
+  type: 'list' | 'category' | 'footer';
+  items: MenuItem[];
+}
+
 @Component({
   selector: 'app-main-shell',
   standalone: true,
@@ -60,49 +68,114 @@ export class MainShellComponent implements OnInit, OnDestroy {
   private routerSubscription?: Subscription;
   private breakpointSubscription?: Subscription;
   private permissionsSubscription?: Subscription;
-  
-  // Menu items configuration
-  menuItems: MenuItem[] = [
-    { icon: 'dashboard', label: 'Dashboard', route: '/dashboard', permission: 'dashboard.view' },
-    { icon: 'business', label: 'Branches', route: '/branches', permission: ['branches.view', 'branches.create'], permissionMode: 'any' },
-   
-    { icon: 'person', label: 'Teachers', route: '/teachers', permission: 'teachers.view' },
-    { icon: 'business', label: 'Departments', route: '/departments', permission: 'departments.view' },
-    { icon: 'grade', label: 'Classes (Grades)', route: '/grades', permission: 'grades.view', tooltip: 'Classes( Grades)' },
-    { icon: 'view_module', label: 'Sections', route: '/sections', permission: 'sections.view' },
-    { icon: 'school', label: 'Students', route: '/students', permission: ['students.view', 'students.create'], permissionMode: 'any' },
-    { icon: 'fact_check', label: 'Attendance', route: '/attendance', permission: ['student_attendance.view', 'student_attendance.mark', 'teacher_attendance.view', 'teacher_attendance.mark'], permissionMode: 'any' },
-    { icon: 'subject', label: 'Subjects', route: '/subjects', permission: 'subjects.view' },
+  private flyoutLeaveTimer?: ReturnType<typeof setTimeout>;
+  flyoutGroup: NavGroup | null = null;
+  flyoutTop = 0;
+  flyoutLeft = 0;
+  hoverChipLabel: string | null = null;
+  hoverChipTop = 0;
+  hoverChipLeft = 0;
+  private expandedCategoryIds = new Set<string>();
+  hoveredCategoryId: string | null = null;
+
+  // Data-driven navigation: primary items, category groups, then Settings footer.
+  // Promotions and Imports live in Settings, not in the main sidebar.
+  navGroups: NavGroup[] = [
     {
-      icon: 'assignment_turned_in',
-      label: 'Assignments',
-      route: '/assignments',
-      permission: ['assignments.view', 'assignments.create'],
-      permissionMode: 'any',
-      roles: ['SuperAdmin', 'BranchAdmin', 'Teacher', 'Student', 'Staff']
+      id: 'primary',
+      label: '',
+      icon: '',
+      type: 'list',
+      items: [
+        { icon: 'dashboard', label: 'Dashboard', route: '/dashboard', permission: 'dashboard.view' },
+        { icon: 'how_to_reg', label: 'Admissions', route: '/admissions', permission: ['admissions.view', 'admissions.create'], permissionMode: 'any' },
+        { icon: 'school', label: 'Students', route: '/students', permission: ['students.view', 'students.create'], permissionMode: 'any' },
+        { icon: 'person', label: 'Teachers', route: '/teachers', permission: 'teachers.view' },
+        { icon: 'groups', label: 'Groups', route: '/groups', permission: 'groups.view' }
+      ]
     },
-    { icon: 'assignment', label: 'Exams', route: '/exams', permission: ['exams.view', 'exams.create', 'exams.results'], permissionMode: 'any' },
-    { icon: 'event_busy', label: 'Leaves', route: '/leaves', permission: ['leaves.view', 'leaves.create'], permissionMode: 'any' },
-    { icon: 'payments', label: 'Fee Management', route: '/fees', permission: ['fees.view', 'fees.collect'], permissionMode: 'any' },
-    { icon: 'account_balance', label: 'Accounts', route: '/accounts', permission: ['accounts.view', 'transactions.view'], permissionMode: 'any' },
-    { icon: 'event', label: 'Holidays', route: '/holidays', permission: 'holidays.view' },
-    { icon: 'groups', label: 'Groups', route: '/groups', permission: 'groups.view' },
-    { icon: 'hub', label: 'Bulk Management', route: '/bulk-management', permission: 'bulk_management.view', tooltip: 'Bulk Management' },
     {
-      icon: 'notifications_active',
-      label: 'Notifications',
-      route: '/notification-campaigns',
-      permission: ['notifications.view', 'notifications.create'],
-      permissionMode: 'any',
-      roles: ['SuperAdmin', 'BranchAdmin', 'Teacher', 'Staff']
+      id: 'academic',
+      label: 'Academic Management',
+      icon: 'school',
+      type: 'category',
+      items: [
+        { icon: 'business', label: 'Branches', route: '/branches', permission: ['branches.view', 'branches.create'], permissionMode: 'any' },
+        { icon: 'grade', label: 'Classes (Grades)', route: '/grades', permission: 'grades.view', tooltip: 'Classes (Grades)' },
+        { icon: 'view_module', label: 'Sections', route: '/sections', permission: 'sections.view' },
+        { icon: 'subject', label: 'Subjects', route: '/subjects', permission: 'subjects.view' },
+        { icon: 'business', label: 'Departments', route: '/departments', permission: 'departments.view' },
+        {
+          icon: 'assignment_turned_in',
+          label: 'Assignments',
+          route: '/assignments',
+          permission: ['assignments.view', 'assignments.create'],
+          permissionMode: 'any',
+          roles: ['SuperAdmin', 'BranchAdmin', 'Teacher', 'Student', 'Staff']
+        },
+        { icon: 'assignment', label: 'Exams', route: '/exams', permission: ['exams.view', 'exams.create', 'exams.results'], permissionMode: 'any' }
+      ]
     },
-    { icon: 'local_library', label: 'Library', route: '/library', permission: ['library.view', 'library.create'], permissionMode: 'any' },
-    { icon: 'directions_bus', label: 'Transport', route: '/transport', permission: ['transport.view', 'transport.create'], permissionMode: 'any' },
-    { icon: 'how_to_reg', label: 'Admissions', route: '/admissions', permission: ['admissions.view', 'admissions.create'], permissionMode: 'any' },
-    { icon: 'trending_up', label: 'Promotions', route: '/promotions', permission: ['students.promote', 'students.edit'], permissionMode: 'any' },
-    { icon: 'upload_file', label: 'Imports', route: '/imports', permission: 'import.view' },
-    { icon: 'settings', label: 'Settings', route: '/settings', permission: 'settings.view' }
+    {
+      id: 'management',
+      label: 'Management',
+      icon: 'manage_accounts',
+      type: 'category',
+      items: [
+        { icon: 'fact_check', label: 'Attendance', route: '/attendance', permission: ['student_attendance.view', 'student_attendance.mark', 'teacher_attendance.view', 'teacher_attendance.mark'], permissionMode: 'any' },
+        { icon: 'event_busy', label: 'Leaves', route: '/leaves', permission: ['leaves.view', 'leaves.create'], permissionMode: 'any' },
+        { icon: 'event', label: 'Holidays', route: '/holidays', permission: 'holidays.view' },
+        { icon: 'payments', label: 'Fees', route: '/fees', permission: ['fees.view', 'fees.collect'], permissionMode: 'any' },
+        { icon: 'account_balance', label: 'Accounts', route: '/accounts', permission: ['accounts.view', 'transactions.view'], permissionMode: 'any' },
+        { icon: 'local_library', label: 'Library', route: '/library', permission: ['library.view', 'library.create'], permissionMode: 'any' },
+        { icon: 'directions_bus', label: 'Transport', route: '/transport', permission: ['transport.view', 'transport.create'], permissionMode: 'any' }
+      ]
+    },
+    {
+      id: 'communication',
+      label: 'Communication Center',
+      icon: 'forum',
+      type: 'category',
+      items: [
+        {
+          icon: 'notifications_active',
+          label: 'Notifications',
+          route: '/notification-campaigns',
+          permission: ['notifications.view', 'notifications.create'],
+          permissionMode: 'any',
+          roles: ['SuperAdmin', 'BranchAdmin', 'Teacher', 'Staff']
+        },
+        { icon: 'hub', label: 'Bulk Management', route: '/bulk-management', permission: 'bulk_management.view', tooltip: 'Bulk Management' },
+        {
+          icon: 'policy',
+          label: 'Audit Log',
+          route: '/audit-logs',
+          permission: ['audit_logs.view', 'settings.view'],
+          permissionMode: 'any',
+          roles: ['SuperAdmin', 'BranchAdmin']
+        }
+      ]
+    },
+    {
+      id: 'system',
+      label: '',
+      icon: 'settings',
+      type: 'footer',
+      items: [
+        {
+          icon: 'settings',
+          label: 'Settings',
+          route: '/settings',
+          permission: ['settings.view', 'roles.view', 'permissions.view', 'users.view', 'promotions.view', 'import.view'],
+          permissionMode: 'any'
+        }
+      ]
+    }
   ];
+
+  get menuItems(): MenuItem[] {
+    return this.navGroups.flatMap(group => group.items);
+  }
   
   // Theme options and definitions imported from config
   themeOptions = THEME_OPTIONS;
@@ -152,6 +225,7 @@ export class MainShellComponent implements OnInit, OnDestroy {
       // Update current route for active state checking
       this.currentRoute = event.urlAfterRedirects || event.url;
       this.hideSidebar = this.readHideSidebar();
+      this.syncExpandedCategory();
       // Force change detection to update active states
       this.cdr.detectChanges();
     });
@@ -159,6 +233,7 @@ export class MainShellComponent implements OnInit, OnDestroy {
     // Set initial route
     this.currentRoute = this.router.url;
     this.hideSidebar = this.readHideSidebar();
+    this.syncExpandedCategory();
     
     // Ensure permissions are loaded
     const currentUser = this.authService.currentUser();
@@ -251,12 +326,6 @@ export class MainShellComponent implements OnInit, OnDestroy {
       this.isPastAcademicYear = this.isAcademicYearPast(year);
       this.cdr.detectChanges();
       this.errorHandler.showSuccess(`Academic year set to ${year.name}`);
-      const existingAdditional = (this.userPreferenceService.preferences()?.additional_settings as Record<string, unknown>) || {};
-      this.userPreferenceService.updatePreferences({
-        additional_settings: { ...existingAdditional, academic_year_id: yearId }
-      }).subscribe({
-        error: () => { /* preference save failed; year still updated in context */ }
-      });
     }
   }
 
@@ -327,6 +396,7 @@ export class MainShellComponent implements OnInit, OnDestroy {
   }
   
   ngOnDestroy() {
+    this.clearFlyoutTimer();
     // Clean up subscriptions to prevent memory leaks
     this.routerSubscription?.unsubscribe();
     this.breakpointSubscription?.unsubscribe();
@@ -383,25 +453,20 @@ export class MainShellComponent implements OnInit, OnDestroy {
           // Apply the theme from backend preferences
           this.selectedTheme = response.data.theme;
           this.applyTheme(response.data.theme);
-          // Academic year: keep local selection on refresh; prefs apply only when nothing stored
-          if (!this.isStudentRole() && !this.isDriverRole() && this.academicYearContext.effectiveYearId() == null) {
-            const rawAy = (response.data.additional_settings as Record<string, unknown>)?.['academic_year_id'];
-            if (rawAy != null && String(rawAy) !== '') {
-              this.academicYearContext.loadYearById(rawAy as string | number);
-            } else {
-              this.academicYearContext.loadCurrent();
-            }
+          // Academic year: keep localStorage selection on refresh; default to current year if empty
+          if (this.academicYearContext.effectiveYearId() == null) {
+            this.academicYearContext.loadCurrent();
           }
         } else {
           this.loadThemeFromLocalStorage();
-          if (!this.isStudentRole() && !this.isDriverRole() && this.academicYearContext.effectiveYearId() == null) {
+          if (this.academicYearContext.effectiveYearId() == null) {
             this.academicYearContext.loadCurrent();
           }
         }
       },
       error: () => {
         this.loadThemeFromLocalStorage();
-        if (!this.isStudentRole() && !this.isDriverRole() && this.academicYearContext.effectiveYearId() == null) {
+        if (this.academicYearContext.effectiveYearId() == null) {
           this.academicYearContext.loadCurrent();
         }
       }
@@ -421,6 +486,132 @@ export class MainShellComponent implements OnInit, OnDestroy {
   
   toggleSidebar() {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
+    this.closeFlyout();
+    this.onLeafLeave();
+  }
+
+  get isRailCollapsed(): boolean {
+    return this.isSidebarCollapsed && !this.isMobileOrTablet();
+  }
+
+  isGroupVisible(group: NavGroup): boolean {
+    return group.items.some(item => this.isMenuItemVisible(item));
+  }
+
+  visibleItems(group: NavGroup): MenuItem[] {
+    return group.items.filter(item => this.isMenuItemVisible(item));
+  }
+
+  isCategoryActive(group: NavGroup): boolean {
+    return group.items.some(item => this.isMenuItemVisible(item) && this.isRouteActive(item.route));
+  }
+
+  isCategoryExpanded(group: NavGroup): boolean {
+    if (this.isRailCollapsed) {
+      return false;
+    }
+    return this.hoveredCategoryId === group.id
+      || this.expandedCategoryIds.has(group.id)
+      || this.isCategoryActive(group);
+  }
+
+  toggleCategory(group: NavGroup, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.isRailCollapsed) {
+      return;
+    }
+    if (this.expandedCategoryIds.has(group.id)) {
+      this.expandedCategoryIds.delete(group.id);
+    } else {
+      this.expandedCategoryIds.add(group.id);
+    }
+  }
+
+  onGroupEnter(group: NavGroup, event: Event): void {
+    if (group.type !== 'category') {
+      return;
+    }
+    this.clearFlyoutTimer();
+    this.hoveredCategoryId = group.id;
+    if (!this.isRailCollapsed) {
+      this.cdr.detectChanges();
+      return;
+    }
+    this.onLeafLeave();
+    const target = (event.currentTarget as HTMLElement).querySelector('.nav-parent') as HTMLElement
+      || event.currentTarget as HTMLElement;
+    const rect = target.getBoundingClientRect();
+    this.flyoutGroup = group;
+    this.flyoutTop = this.clampFlyoutTop(rect.top, 240);
+    this.flyoutLeft = rect.right + 8;
+    this.cdr.detectChanges();
+  }
+
+  onGroupLeave(): void {
+    if (this.isRailCollapsed) {
+      this.scheduleFlyoutClose();
+      return;
+    }
+    this.clearFlyoutTimer();
+    this.flyoutLeaveTimer = setTimeout(() => {
+      this.hoveredCategoryId = null;
+      this.cdr.detectChanges();
+    }, 180);
+  }
+
+  keepFlyout(): void {
+    this.clearFlyoutTimer();
+  }
+
+  scheduleFlyoutClose(): void {
+    this.clearFlyoutTimer();
+    this.flyoutLeaveTimer = setTimeout(() => {
+      this.closeFlyout();
+      this.hoveredCategoryId = null;
+      this.cdr.detectChanges();
+    }, 220);
+  }
+
+  onLeafEnter(item: MenuItem, event: Event): void {
+    if (!this.isRailCollapsed) {
+      return;
+    }
+    this.closeFlyout();
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    this.hoverChipLabel = item.tooltip || item.label;
+    this.hoverChipTop = rect.top + rect.height / 2;
+    this.hoverChipLeft = rect.right + 10;
+  }
+
+  onLeafLeave(): void {
+    this.hoverChipLabel = null;
+  }
+
+  private closeFlyout(): void {
+    this.clearFlyoutTimer();
+    this.flyoutGroup = null;
+    this.hoveredCategoryId = null;
+  }
+
+  private clampFlyoutTop(top: number, estimatedHeight: number): number {
+    const maxTop = window.innerHeight - estimatedHeight - 16;
+    return Math.max(64, Math.min(top, maxTop));
+  }
+
+  private syncExpandedCategory(): void {
+    for (const group of this.navGroups) {
+      if (group.type === 'category' && this.isCategoryActive(group)) {
+        this.expandedCategoryIds.add(group.id);
+      }
+    }
+  }
+
+  private clearFlyoutTimer(): void {
+    if (this.flyoutLeaveTimer) {
+      clearTimeout(this.flyoutLeaveTimer);
+      this.flyoutLeaveTimer = undefined;
+    }
   }
   
   /**
@@ -439,6 +630,8 @@ export class MainShellComponent implements OnInit, OnDestroy {
    * Handle menu item click - close sidebar on mobile/tablet only
    */
   onMenuItemClick(): void {
+    this.closeFlyout();
+    this.onLeafLeave();
     // Check if on mobile or tablet (max-width: 960px)
     if (this.isMobileOrTablet()) {
       this.isSidebarCollapsed = true;
@@ -541,6 +734,38 @@ export class MainShellComponent implements OnInit, OnDestroy {
       .mat-mdc-list-item:hover {
         background-color: ${theme.primary}0D !important;
       }
+
+      .app-sidenav .nav-parent,
+      .app-sidenav .nav-leaf,
+      .app-sidenav .nav-child {
+        background-color: transparent !important;
+      }
+
+      .app-sidenav .nav-parent:hover,
+      .app-sidenav .nav-leaf:hover,
+      .app-sidenav .nav-child:hover {
+        background-color: ${theme.primary}12 !important;
+      }
+
+      .app-sidenav .nav-parent.active,
+      .app-sidenav .nav-leaf.active,
+      .app-sidenav .nav-child.active {
+        background-color: ${theme.primary}1F !important;
+        color: ${theme.primary} !important;
+        box-shadow: none !important;
+      }
+
+      .app-sidenav .nav-parent-icon,
+      .app-sidenav .nav-leaf-icon {
+        color: color-mix(in srgb, ${theme.primary} 38%, #64748b) !important;
+      }
+
+      .app-sidenav .nav-parent.active .nav-parent-icon,
+      .app-sidenav .nav-leaf.active .nav-leaf-icon,
+      .app-sidenav .nav-parent:hover .nav-parent-icon,
+      .app-sidenav .nav-leaf:hover .nav-leaf-icon {
+        color: ${theme.primary} !important;
+      }
       
       .mat-toolbar.mat-primary,
       .app-header {
@@ -583,14 +808,31 @@ export class MainShellComponent implements OnInit, OnDestroy {
         color: white !important;
       }
       
-      .export-btn {
+      .export-btn:not(.export-btn-solid) {
         border-color: ${theme.primary} !important;
         color: ${theme.primary} !important;
       }
       
-      .export-btn:hover {
+      .export-btn:not(.export-btn-solid):hover {
         background-color: ${theme.primary} !important;
         color: white !important;
+      }
+
+      .export-btn-solid {
+        background-color: ${theme.primary} !important;
+        border-color: ${theme.primary} !important;
+        color: #ffffff !important;
+      }
+
+      .export-btn-solid mat-icon,
+      .export-btn-solid .mat-icon {
+        color: #ffffff !important;
+      }
+
+      .export-btn-solid:hover:not(:disabled) {
+        background-color: ${theme.primaryDark} !important;
+        border-color: ${theme.primaryDark} !important;
+        color: #ffffff !important;
       }
       
       .mat-mdc-progress-spinner circle {
@@ -673,7 +915,7 @@ export class MainShellComponent implements OnInit, OnDestroy {
       }
       
       /* Links */
-      a:not(.mat-mdc-button):not(.mat-mdc-list-item) {
+      a:not(.mat-mdc-button):not(.mat-mdc-list-item):not(.app-nav-item):not(.nav-leaf):not(.nav-child) {
         color: ${theme.primary} !important;
       }
       
@@ -789,8 +1031,8 @@ export class MainShellComponent implements OnInit, OnDestroy {
     }
 
     const role = this.authService.currentUser()?.role;
-    if (item.roles?.length && role && item.roles.includes(role)) {
-      return true;
+    if (item.roles?.length) {
+      return !!role && item.roles.includes(role);
     }
 
     if (!item.permission) {

@@ -1,109 +1,120 @@
 <div class="app-container">
-  <!-- Header Toolbar -->
   <mat-toolbar class="app-header" color="primary">
-    <button mat-icon-button 
-            (click)="toggleSidebar()" 
-            class="sidebar-toggle"
+    <button mat-icon-button
+            (click)="toggleSidebar()"
+            class="sidebar-toggle mobile-only"
             aria-label="Toggle sidebar">
       <mat-icon>{{ isSidebarCollapsed ? 'menu' : 'menu_open' }}</mat-icon>
     </button>
-    
-    <span class="app-title">Company Portal</span>
+
+    <span class="app-title" title="Company Portal">Company Portal</span>
     <span class="spacer"></span>
-    
+
+    <mat-form-field
+      appearance="outline"
+      class="header-toolbar-select theme-selector desktop-only"
+      subscriptSizing="dynamic">
+      <mat-icon matPrefix class="header-select-prefix">palette</mat-icon>
+      <mat-label>Theme</mat-label>
+      <mat-select [value]="selectedTheme" (selectionChange)="onThemeChange($event.value)">
+        <mat-option *ngFor="let theme of themeOptions" [value]="theme.value">
+          <mat-icon class="theme-color-icon" [style.--icon-color]="theme.color">palette</mat-icon>
+          {{ theme.label }}
+        </mat-option>
+      </mat-select>
+    </mat-form-field>
+
     <button mat-button [matMenuTriggerFor]="userMenu" aria-label="User menu" class="user-avatar-btn">
-      <div class="header-user-avatar">
-        {{ getUserInitials() }}
-      </div>
+      <span class="header-user-chip">
+        <span class="header-user-avatar" aria-hidden="true">
+          <span class="header-user-avatar__ring"></span>
+          <span class="header-user-avatar__initials">{{ getUserInitials() }}</span>
+        </span>
+        <span class="header-user-meta desktop-only">
+          <span class="header-user-name">{{ getUserName() }}</span>
+          <span class="header-user-role">{{ getUserRole() }}</span>
+        </span>
+        <mat-icon class="header-user-chevron desktop-only" aria-hidden="true">expand_more</mat-icon>
+      </span>
     </button>
   </mat-toolbar>
 
-  <!-- Sidenav Container -->
   <mat-sidenav-container class="app-sidenav-container" [class.sidebar-collapsed]="isSidebarCollapsed">
-    
     <mat-sidenav
       #drawer
       [mode]="isMobileOrTablet() ? 'over' : 'side'"
       [opened]="isMobileOrTablet() ? !isSidebarCollapsed : true"
-      [class.collapsed]="isSidebarCollapsed && !isMobileOrTablet()"
+      [class.collapsed]="isRailCollapsed"
       (closedStart)="onSidenavClosed()"
       class="app-sidenav">
-      
-      <mat-nav-list>
-        <a mat-list-item 
+
+      <button type="button"
+              class="sidenav-pin desktop-only"
+              (click)="toggleSidebar()"
+              [attr.aria-label]="isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'">
+        <mat-icon>{{ isSidebarCollapsed ? 'chevron_right' : 'chevron_left' }}</mat-icon>
+      </button>
+
+      <div class="sidenav-inner">
+        <a class="sidenav-brand"
            routerLink="/company-portal/dashboard"
-           [class.active]="isRouteActive('/company-portal/dashboard')"
-           (click)="onMenuItemClick()"
-           [matTooltip]="isSidebarCollapsed && !isMobileOrTablet() ? 'Dashboard' : null"
-           [matTooltipPosition]="'right'"
-           [matTooltipDisabled]="isMobileOrTablet()">
-          <mat-icon matListItemIcon>dashboard</mat-icon>
-          <span matListItemTitle [class.hidden]="isSidebarCollapsed">Dashboard</span>
+           aria-label="Company portal home">
+          <span class="brand-logo-wrap">
+            <img src="assets/images/bigBridz-logo.jpg"
+                 alt="BigBridz"
+                 class="brand-logo">
+          </span>
         </a>
-        <a mat-list-item 
-           routerLink="/company-portal/schools"
-           [class.active]="isRouteActive('/company-portal/schools')"
-           (click)="onMenuItemClick()"
-           [matTooltip]="isSidebarCollapsed && !isMobileOrTablet() ? 'Schools' : null"
-           [matTooltipPosition]="'right'"
-           [matTooltipDisabled]="isMobileOrTablet()">
-          <mat-icon matListItemIcon>school</mat-icon>
-          <span matListItemTitle [class.hidden]="isSidebarCollapsed">Schools</span>
-        </a>
-        <a mat-list-item 
-           routerLink="/company-portal/companies"
-           [class.active]="isRouteActive('/company-portal/companies')"
-           (click)="onMenuItemClick()"
-           [matTooltip]="isSidebarCollapsed && !isMobileOrTablet() ? 'Companies' : null"
-           [matTooltipPosition]="'right'"
-           [matTooltipDisabled]="isMobileOrTablet()">
-          <mat-icon matListItemIcon>business</mat-icon>
-          <span matListItemTitle [class.hidden]="isSidebarCollapsed">Companies</span>
-        </a>
-        <a mat-list-item 
-           routerLink="/company-portal/impersonation"
-           [class.active]="isRouteActive('/company-portal/impersonation')"
-           (click)="onMenuItemClick()"
-           [matTooltip]="isSidebarCollapsed && !isMobileOrTablet() ? 'Virtual Onboarding' : null"
-           [matTooltipPosition]="'right'"
-           [matTooltipDisabled]="isMobileOrTablet()">
-          <mat-icon matListItemIcon>person_search</mat-icon>
-          <span matListItemTitle [class.hidden]="isSidebarCollapsed">Virtual Onboarding</span>
-        </a>
-      </mat-nav-list>
+
+        <nav class="sidenav-nav">
+          <a *ngFor="let item of navItems"
+             class="app-nav-item nav-leaf"
+             [routerLink]="item.route"
+             routerLinkActive="active"
+             [routerLinkActiveOptions]="{ exact: item.exact }"
+             (click)="onMenuItemClick()"
+             (mouseenter)="onLeafEnter(item, $event)"
+             (mouseleave)="onLeafLeave()">
+            <mat-icon class="nav-leaf-icon">{{ item.icon }}</mat-icon>
+            <span class="nav-leaf-label" *ngIf="!isRailCollapsed">{{ item.label }}</span>
+          </a>
+        </nav>
+      </div>
     </mat-sidenav>
 
-    <!-- Main Content -->
     <mat-sidenav-content class="app-content">
       <router-outlet></router-outlet>
     </mat-sidenav-content>
   </mat-sidenav-container>
 </div>
 
-<!-- User Menu -->
-<mat-menu #userMenu="matMenu" class="user-menu">
-  <!-- User Info Header -->
-  <div mat-menu-item disabled>
-    <div class="user-menu-header">
-      <div class="user-avatar">
-        <div class="user-initials">{{ getUserInitials() }}</div>
-      </div>
-      <div class="user-details">
-        <div class="user-name">{{ getUserName() }}</div>
-        <div class="user-email">{{ currentUser()?.email }}</div>
-        <div class="user-role">
-          <mat-icon class="role-icon">badge</mat-icon>
-          Company Admin
+<div class="nav-hover-chip"
+     *ngIf="isRailCollapsed && hoverChipLabel"
+     [style.top.px]="hoverChipTop"
+     [style.left.px]="hoverChipLeft">
+  {{ hoverChipLabel }}
+</div>
+
+<mat-menu #userMenu="matMenu" class="user-menu-panel" xPosition="before">
+  <ng-template matMenuContent>
+    <header class="user-menu-hero" (click)="$event.stopPropagation()">
+      <div class="user-menu-hero__shine" aria-hidden="true"></div>
+      <div class="user-menu-hero__body">
+        <div class="user-menu-hero__avatar">{{ getUserInitials() }}</div>
+        <div class="user-menu-hero__info">
+          <div class="user-menu-hero__name">{{ getUserName() }}</div>
+          <div class="user-menu-hero__email">{{ currentUser()?.email }}</div>
+          <span class="user-menu-hero__role">
+            <mat-icon>badge</mat-icon>
+            {{ getUserRole() }}
+          </span>
         </div>
       </div>
-    </div>
-  </div>
-  
-  <mat-divider></mat-divider>
-  
-  <button mat-menu-item (click)="logout()" class="logout-menu-item">
-    <mat-icon>logout</mat-icon>
-    <span>Logout</span>
-  </button>
-</mat-menu>
+    </header>
 
+    <button mat-menu-item (click)="logout()" class="logout-menu-item">
+      <mat-icon>logout</mat-icon>
+      <span>Logout</span>
+    </button>
+  </ng-template>
+</mat-menu>

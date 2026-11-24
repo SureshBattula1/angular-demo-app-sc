@@ -75,7 +75,7 @@ export const routes: Routes = [
         path: 'promotions',
         loadChildren: () => import('./features/promotions/promotions.routes').then(m => m.PROMOTIONS_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: ['students.promote', 'students.edit'], permissionMode: 'any' }
+        data: { permissions: ['promotions.view', 'promotions.promote', 'students.promote'], permissionMode: 'any' }
       },
       {
         path: 'teachers',
@@ -188,6 +188,14 @@ export const routes: Routes = [
         loadChildren: () => import('./features/branch-transfers/branch-transfers.routes').then(m => m.BRANCH_TRANSFERS_ROUTES),
         canActivate: [permissionGuard],
         data: { permissions: ['branch_transfers.view', 'branch_transfers.create'], permissionMode: 'any' }
+      },
+      {
+        path: 'audit-logs',
+        loadComponent: () =>
+          import('./features/settings/pages/audit-logs/audit-log-list/audit-log-list.component').then(
+            m => m.AuditLogListComponent
+          ),
+        canActivate: [authGuard]
       },
       {
         // Full-width global people search (hideSidebar keeps the header but drops the sidebar)

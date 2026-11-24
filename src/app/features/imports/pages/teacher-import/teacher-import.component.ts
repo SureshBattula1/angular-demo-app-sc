@@ -19,6 +19,9 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { ImportService } from '../../services/import.service';
 import { ApiService } from '../../../../core/services/api.service';
 import { ImportContext, ImportRecord, ValidationResult } from '../../../../core/models/import.model';
+import { RoleService } from '../../../settings/services/role.service';
+import { Role } from '../../../../core/models/role.model';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 @Component({
   selector: 'app-teacher-import',
@@ -40,7 +43,8 @@ import { ImportContext, ImportRecord, ValidationResult } from '../../../../core/
     MatCardModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
-    MatTabsModule
+    MatTabsModule,
+    MatTooltipModule
   ],
   templateUrl: './teacher-import.component.html',
   styleUrls: ['./teacher-import.component.scss']
@@ -54,6 +58,18 @@ export class TeacherImportComponent implements OnInit {
   branches: any[] = [];
   selectedFile: File | null = null;
   currentBatchId: string | null = null;
+
+  // Roles & Sections
+  roles: Role[] = [];
+  teacherRole: Role | null = null;
+  loadingRoles = false;
+  sections: any[] = [];
+  loadingSections = false;
+
+  // Role Assignment Mode: 'bulk' or 'custom'
+  isCustomRoleMode = false;
+  selectedBulkRoleId: string | number | null = null;
+  selectedBulkRoleName = '';
   
   // Stepper state
   isUploading = false;
@@ -81,6 +97,8 @@ export class TeacherImportComponent implements OnInit {
     { key: 'row_number', label: '#' },
     { key: 'actions', label: 'Actions' },
     { key: 'status', label: 'Status' },
+    { key: 'assigned_role', label: 'Assigned Role' },
+    { key: 'assigned_section', label: 'Section' },
     { key: 'errors', label: 'Errors' },
     { key: 'first_name', label: 'First Name', required: true },
     { key: 'last_name', label: 'Last Name', required: true },
@@ -109,6 +127,7 @@ export class TeacherImportComponent implements OnInit {
     private router: Router,
     private importService: ImportService,
     private apiService: ApiService,
+    private roleService: RoleService,
     private snackBar: MatSnackBar
   ) {
     this.initializeForms();
@@ -116,6 +135,16 @@ export class TeacherImportComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadBranches();
+    this.loadRoles();
+
+    // Listen for branch changes to dynamically load sections
+    this.contextForm.get('branch_id')?.valueChanges.subscribe(branchId => {
+      if (branchId) {
+        this.loadSections(branchId);
+      } else {
+        this.sections = [];
+      }
+    });
 
     // Listen to query params for resuming an import batch (e.g. from history or revert)
     this.route.queryParams.subscribe(params => {
@@ -147,6 +176,8 @@ export class TeacherImportComponent implements OnInit {
       last_name: ['', Validators.required],
       email: ['', [Validators.required, Validators.email]],
       phone: [''],
+      role_id: [''],
+      class_teacher_of_section: [''],
       employee_id: ['', Validators.required],
       joining_date: ['', Validators.required],
       designation: ['', Validators.required],
@@ -249,15 +280,170 @@ export class TeacherImportComponent implements OnInit {
     });
   }
 
+  loadRoles(): void {
+    this.loadingRoles = true;
+    this.roleService.getAllRoles().subscribe({
+      next: (response) => {
+        this.loadingRoles = false;
+        const allRoles = response.data || [];
+        // Filter out student role (keep staff, teacher, accountant, driver, etc.)
+        this.roles = allRoles.filter(r => r.name?.toLowerCase() !== 'student');
+        this.teacherRole = allRoles.find(r =>
+          r.name?.toLowerCase() === 'teacher' ||
+          r.slug?.toLowerCase().includes('teacher')
+        ) || null;
+
+        if (this.teacherRole && !this.selectedBulkRoleId) {
+          this.selectedBulkRoleId = Number(this.teacherRole.id);
+          this.selectedBulkRoleName = this.teacherRole.name;
+        }
+      },
+      error: () => {
+        this.loadingRoles = false;
+      }
+    });
+  }
+
+  loadSections(branchId: number | string): void {
+    this.loadingSections = true;
+    this.apiService.get<any>(`/sections?branch_id=${branchId}&per_page=100`).subscribe({
+      next: (response) => {
+        this.loadingSections = false;
+        this.sections = response.data?.data || response.data || response || [];
+      },
+      error: () => {
+        this.loadingSections = false;
+        this.sections = [];
+      }
+    });
+  }
+
+  isBulkRoleSelected(role: Role): boolean {
+    return !this.isCustomRoleMode && String(this.selectedBulkRoleId) === String(role.id);
+  }
+
+  selectBulkRole(role: Role): void {
+    const roleId = Number(role.id);
+    this.selectedBulkRoleId = roleId;
+    this.selectedBulkRoleName = role.name;
+    this.isCustomRoleMode = false;
+
+    // Update all loaded records in memory
+    this.previewData = this.previewData.map(r => ({
+      ...r,
+      role_id: roleId,
+      role_name: role.name
+    }));
+
+    // Sync to backend batch so staging table is updated
+    if (this.currentBatchId) {
+      this.importService.setBatchRole('teacher', this.currentBatchId, role.id, role.name).subscribe({
+        next: () => {
+          this.showSuccess(`All records assigned role: ${role.name}`);
+        },
+        error: (err) => {
+          console.warn('Batch role sync warning', err);
+        }
+      });
+    }
+  }
+
+  enableCustomRoleMode(): void {
+    this.isCustomRoleMode = true;
+    this.showSuccess('Custom mode active: You can now assign specific roles and sections to each row.');
+  }
+
+  onRowRoleChange(record: any, roleId: any): void {
+    const roleIdNum = Number(roleId);
+    const roleObj = this.roles.find(r => Number(r.id) === roleIdNum);
+    const roleName = roleObj?.name || 'Teacher';
+    record.role_id = roleIdNum;
+    record.role_name = roleName;
+
+    // If changing to non-teaching role, clear section
+    if (!this.isTeacherRole(record)) {
+      record.class_teacher_of_section = '';
+      record.is_class_teacher = false;
+    }
+
+    this.importService.updateRecord('teacher', record.id, {
+      role_id: roleIdNum,
+      role_name: roleName,
+      class_teacher_of_section: record.class_teacher_of_section || '',
+      is_class_teacher: record.is_class_teacher || false
+    }).subscribe({
+      next: () => {
+        this.showSuccess(`Row #${record.row_number} role updated to ${roleName}`);
+      },
+      error: () => {
+        this.showError(`Failed to update role for row #${record.row_number}`);
+      }
+    });
+  }
+
+  onRowSectionChange(record: any, sectionName: string): void {
+    record.class_teacher_of_section = sectionName;
+    record.is_class_teacher = !!sectionName;
+
+    this.importService.updateRecord('teacher', record.id, {
+      class_teacher_of_section: sectionName,
+      is_class_teacher: !!sectionName
+    }).subscribe({
+      next: () => {
+        this.showSuccess(`Row #${record.row_number} section assigned: ${sectionName || 'None'}`);
+      },
+      error: () => {
+        this.showError(`Failed to update section for row #${record.row_number}`);
+      }
+    });
+  }
+
+  isTeacherRole(record: any): boolean {
+    if (!record) return true;
+    if (record.role_id) {
+      return this.isTeacherRoleId(record.role_id);
+    }
+    if (record.role_name) {
+      return record.role_name.toLowerCase() === 'teacher';
+    }
+    return true; // Default is teacher
+  }
+
+  isTeacherRoleId(roleId: any): boolean {
+    if (!roleId) return true;
+    const role = this.roles.find(r => Number(r.id) === Number(roleId));
+    if (!role) return true;
+    return role.name?.toLowerCase() === 'teacher' || role.slug?.toLowerCase().includes('teacher') || false;
+  }
+
   loadPreview(page = 1, status?: 'valid' | 'invalid' | 'all'): void {
     if (!this.currentBatchId) return;
 
     this.importService.getPreview('teacher', this.currentBatchId, page, this.pageSize, status).subscribe({
       next: (preview) => {
-        this.previewData = preview.data;
         this.previewSummary = preview.summary;
         this.totalRecords = preview.meta.total;
         this.currentPage = preview.meta.current_page;
+
+        // Ensure each record has normalized role and section values
+        this.previewData = (preview.data || []).map(r => {
+          const roleId = r.role_id ? Number(r.role_id) : (this.selectedBulkRoleId || (this.teacherRole ? Number(this.teacherRole.id) : null));
+          const roleObj = this.roles.find(x => Number(x.id) === roleId);
+          const roleName = r.role_name || roleObj?.name || (this.isTeacherRoleId(roleId) ? 'Teacher' : 'Staff');
+
+          // Lazy load branch sections if not loaded
+          const branchId = r['branch_id'] || r.branch_id;
+          if (!this.sections.length && branchId) {
+            this.loadSections(branchId);
+          }
+
+          return {
+            ...r,
+            role_id: roleId,
+            role_name: roleName,
+            class_teacher_of_section: r.class_teacher_of_section || ''
+          };
+        });
       },
       error: () => {
         this.showError('Failed to load preview');
@@ -292,10 +478,15 @@ export class TeacherImportComponent implements OnInit {
 
     this.isImporting = true;
 
-    this.importService.commitImport('teacher', this.currentBatchId, { skip_invalid: true }).subscribe({
+    const commitOptions = {
+      skip_invalid: true,
+      default_role_id: this.selectedBulkRoleId || this.teacherRole?.id
+    };
+
+    this.importService.commitImport('teacher', this.currentBatchId, commitOptions).subscribe({
       next: (result) => {
         this.isImporting = false;
-        this.showSuccess(`Successfully imported ${result.imported_count} teachers`);
+        this.showSuccess(`Successfully imported ${result.imported_count} staff/teacher records`);
         setTimeout(() => {
           this.router.navigate(['/imports/history']);
         }, 1500);
@@ -346,6 +537,8 @@ export class TeacherImportComponent implements OnInit {
       last_name: record.last_name || '',
       email: record.email || '',
       phone: record.phone || '',
+      role_id: record.role_id || this.selectedBulkRoleId || (this.teacherRole ? Number(this.teacherRole.id) : ''),
+      class_teacher_of_section: record.class_teacher_of_section || '',
       employee_id: record.employee_id || '',
       joining_date: record.joining_date ? record.joining_date.substring(0, 10) : '',
       designation: record.designation || '',
@@ -370,7 +563,19 @@ export class TeacherImportComponent implements OnInit {
     }
 
     this.isUpdatingRecord = true;
-    this.importService.updateRecord('teacher', this.editingRecord.id, this.editForm.value).subscribe({
+    const formVal = this.editForm.value;
+    const roleId = formVal.role_id ? Number(formVal.role_id) : null;
+    const roleObj = this.roles.find(r => Number(r.id) === roleId);
+    const roleName = roleObj?.name || (roleId ? 'Teacher' : '');
+
+    const updatePayload = {
+      ...formVal,
+      role_id: roleId,
+      role_name: roleName,
+      is_class_teacher: !!formVal.class_teacher_of_section
+    };
+
+    this.importService.updateRecord('teacher', this.editingRecord.id, updatePayload).subscribe({
       next: (response) => {
         this.isUpdatingRecord = false;
         this.showSuccess('Record updated and re-validated successfully!');
@@ -379,7 +584,13 @@ export class TeacherImportComponent implements OnInit {
         // Update the record in previewData list
         const idx = this.previewData.findIndex(r => r.id === this.editingRecord.id);
         if (idx !== -1) {
-          this.previewData[idx] = { ...this.previewData[idx], ...response.data };
+          this.previewData[idx] = {
+            ...this.previewData[idx],
+            ...response.data,
+            role_id: roleId,
+            role_name: roleName,
+            class_teacher_of_section: formVal.class_teacher_of_section
+          };
           this.previewData = [...this.previewData];
         }
         

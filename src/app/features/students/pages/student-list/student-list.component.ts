@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, AfterViewInit } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -11,10 +11,9 @@ import { SectionService } from '../../../sections/services/section.service';
 import { BranchService } from '../../../branches/services/branch.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ExportService } from '../../../../shared/services/export.service';
 import { Student } from '../../../../core/models/student.model';
-import { Section } from '../../../../core/models/section.model';
-
 @Component({
   selector: 'app-student-list',
   standalone: true,
@@ -40,7 +39,7 @@ import { Section } from '../../../../core/models/section.model';
   `,
   styles: [`:host { display: block; }`]
 })
-export class StudentListComponent implements OnInit, OnDestroy, AfterViewInit {
+export class StudentListComponent implements OnInit, OnDestroy {
   @ViewChild('dataTable') dataTable!: DataTableComponent;
   
   loading = false;
@@ -64,9 +63,15 @@ export class StudentListComponent implements OnInit, OnDestroy, AfterViewInit {
       { key: 'current_academic_year', header: 'Academic Year', sortable: true, width: '130px' },
       { key: 'current_grade_label', header: 'Class (Grade)', sortable: true, width: '140px' },
       { key: 'current_section', header: 'Section', sortable: true, width: '100px' },
-      { key: 'roll_number', header: 'Roll No.', width: '100px' },
       { key: 'phone', header: 'Phone', width: '130px' },
-      { key: 'student_status', header: 'Status', type: 'badge', width: '110px', align: 'center' },
+      {
+        key: 'student_status',
+        header: 'Status',
+        type: 'badge',
+        width: '110px',
+        align: 'center',
+        cellClass: (row: any) => (row?.student_status === 'Promoted' ? 'badge-info' : (row?.student_status === 'Active' ? 'badge-success' : 'badge-warning'))
+      },
       {
         key: 'account_status_label',
         header: 'Account',
@@ -88,7 +93,8 @@ export class StudentListComponent implements OnInit, OnDestroy, AfterViewInit {
         label: 'Edit', 
         color: 'primary', 
         action: (row) => this.editStudent(row),
-        permission: ['students.edit', 'students.update'] // Support both permission names
+        permission: ['students.edit', 'students.update'], // Support both permission names
+        show: () => this.authService.currentUser()?.role !== 'Student'
       },
       { 
         icon: 'block', 
@@ -218,7 +224,8 @@ export class StudentListComponent implements OnInit, OnDestroy, AfterViewInit {
     private router: Router,
     private errorHandler: ErrorHandlerService,
     private exportService: ExportService,
-    private academicYearContext: AcademicYearContextService
+    private academicYearContext: AcademicYearContextService,
+    private authService: AuthService
   ) {}
   
   ngOnInit(): void {
@@ -257,16 +264,12 @@ export class StudentListComponent implements OnInit, OnDestroy, AfterViewInit {
     });
   }
   
-  ngAfterViewInit(): void {
-    // No additional setup needed
-  }
-  
-  private setGradeOptions(options: Array<{ value: any; label: string; disabled?: boolean }>): void {
+  private setGradeOptions(options: { value: any; label: string; disabled?: boolean }[]): void {
     const gradeField = this.advancedSearchConfig.fields.find(f => f.key === 'grade');
     if (gradeField) gradeField.options = options;
   }
 
-  private setSectionOptions(options: Array<{ value: any; label: string; disabled?: boolean }>): void {
+  private setSectionOptions(options: { value: any; label: string; disabled?: boolean }[]): void {
     const sectionField = this.advancedSearchConfig.fields.find(f => f.key === 'section');
     if (sectionField) sectionField.options = options;
   }
@@ -321,7 +324,8 @@ export class StudentListComponent implements OnInit, OnDestroy, AfterViewInit {
         if (response.success) {
           this.students = (response.data || []).map(student => ({
             ...student,
-            full_name: this.getFullName(student)
+            full_name: this.getFullName(student),
+            student_status: student.enrollment_status === 'Promoted' ? 'Promoted' : (student.student_status || 'Active')
           }));
           if (response.meta) {
             this.tableConfig = { ...this.tableConfig, totalCount: response.meta.total };

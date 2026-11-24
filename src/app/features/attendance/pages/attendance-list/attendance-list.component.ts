@@ -13,7 +13,6 @@ import { SectionService } from '../../../sections/services/section.service';
 import { DepartmentService } from '../../../departments/services/department.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { ExportService } from '../../../../shared/services/export.service';
-import { PermissionService } from '../../../../core/services/permission.service';
 import { StudentAttendance, TeacherAttendance } from '../../../../core/models/attendance.model';
 import { Section } from '../../../../core/models/section.model';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -561,7 +560,7 @@ export class AttendanceListComponent implements OnInit {
           this.sections = [];
         }
       },
-      error: (error) => {
+      error: () => {
         this.sections = [];
       }
     });
@@ -755,7 +754,7 @@ export class AttendanceListComponent implements OnInit {
   /**
    * Set student grade options (advanced search)
    */
-  private setStudentGradeOptions(options: Array<{ value: any; label: string; disabled?: boolean }>): void {
+  private setStudentGradeOptions(options: { value: any; label: string; disabled?: boolean }[]): void {
     const studentGradeField = this.studentSearchConfig.fields.find(f => f.key === 'grade');
     if (studentGradeField) studentGradeField.options = options;
   }
@@ -763,7 +762,7 @@ export class AttendanceListComponent implements OnInit {
   /**
    * Set student section options (advanced search)
    */
-  private setStudentSectionOptions(options: Array<{ value: any; label: string; disabled?: boolean }>): void {
+  private setStudentSectionOptions(options: { value: any; label: string; disabled?: boolean }[]): void {
     const studentSectionField = this.studentSearchConfig.fields.find(f => f.key === 'section');
     if (studentSectionField) studentSectionField.options = options;
   }
@@ -785,7 +784,7 @@ export class AttendanceListComponent implements OnInit {
         }
         this.setStudentGradeOptions([]);
       },
-      error: (error) => {
+      error: () => {
         this.setStudentGradeOptions([]);
       }
     });
@@ -841,7 +840,7 @@ export class AttendanceListComponent implements OnInit {
           }
         }
       },
-      error: (error: any) => {
+      error: () => {
       }
     });
   }
@@ -864,7 +863,7 @@ export class AttendanceListComponent implements OnInit {
           }
         }
       },
-      error: (error) => {
+      error: () => {
       }
     });
   }
@@ -1003,8 +1002,8 @@ export class AttendanceListComponent implements OnInit {
       'first_name': 'users.first_name',
       'last_name': 'users.last_name',
       'admission_number': 'students.admission_number',
-      'grade_label': 'students.grade',
-      'section': 'students.section',
+      'grade_label': 'student_attendance.grade_level',
+      'section': 'student_attendance.section',
       'status': this.activeTab === 'student' ? 'student_attendance.status' : 'teacher_attendance.status',
       'employee_id': 'teachers.employee_id'
     };

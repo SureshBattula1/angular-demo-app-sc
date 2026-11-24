@@ -22,7 +22,7 @@
     <button mat-icon-button
             *ngIf="!hideSidebar"
             (click)="toggleSidebar()"
-            class="sidebar-toggle"
+            class="sidebar-toggle mobile-only"
             aria-label="Toggle sidebar">
       <mat-icon>{{ isSidebarCollapsed ? 'menu' : 'menu_open' }}</mat-icon>
     </button>
@@ -55,12 +55,16 @@
     </button>
 
     <!-- Academic Year Selector - Desktop -->
-    <mat-form-field appearance="outline" class="academic-year-selector desktop-only" *ngIf="!isStudentRole() && !isDriverRole()">
+    <mat-form-field
+      appearance="outline"
+      class="header-toolbar-select academic-year-selector desktop-only"
+      subscriptSizing="dynamic"
+      *ngIf="!isStudentRole() && !isDriverRole()">
+      <mat-icon matPrefix class="header-select-prefix">calendar_today</mat-icon>
       <mat-label>Academic Year</mat-label>
       <mat-select [value]="selectedAcademicYearId" (selectionChange)="onAcademicYearChange($event.value)">
         <mat-option *ngFor="let ay of academicYears" [value]="ay.id">{{ ay.name }}</mat-option>
       </mat-select>
-      <mat-icon matPrefix>calendar_today</mat-icon>
     </mat-form-field>
 
     <!-- Academic Year Selector - Mobile Icon Button & Menu -->
@@ -85,11 +89,13 @@
     </mat-menu>
     
     <!-- Theme Selector - Desktop -->
-    <mat-form-field appearance="outline" class="theme-selector desktop-only">
+    <mat-form-field appearance="outline" class="header-toolbar-select theme-selector desktop-only" subscriptSizing="dynamic">
+      <mat-icon matPrefix class="header-select-prefix">palette</mat-icon>
       <mat-label>Theme</mat-label>
       <mat-select [(value)]="selectedTheme" (selectionChange)="onThemeChange($event.value)">
         <mat-option *ngFor="let theme of themeOptions" [value]="theme.value">
-          <mat-icon class="theme-color-icon" [style.--icon-color]="theme.color">palette</mat-icon> {{ theme.label }}
+          <mat-icon class="theme-color-icon" [style.--icon-color]="theme.color">palette</mat-icon>
+          {{ theme.label }}
         </mat-option>
       </mat-select>
     </mat-form-field>
@@ -97,9 +103,17 @@
     <app-notification-bell></app-notification-bell>
     
     <button mat-button [matMenuTriggerFor]="userMenu" aria-label="User menu" class="user-avatar-btn">
-      <div class="header-user-avatar">
-        {{ getUserInitials() }}
-      </div>
+      <span class="header-user-chip">
+        <span class="header-user-avatar" aria-hidden="true">
+          <span class="header-user-avatar__ring"></span>
+          <span class="header-user-avatar__initials">{{ getUserInitials() }}</span>
+        </span>
+        <span class="header-user-meta desktop-only">
+          <span class="header-user-name">{{ getUserDisplayName() }}</span>
+          <span class="header-user-role">{{ getUserRole() }}</span>
+        </span>
+        <mat-icon class="header-user-chevron desktop-only" aria-hidden="true">expand_more</mat-icon>
+      </span>
     </button>
   </mat-toolbar>
 
@@ -128,27 +142,84 @@
       #drawer
       [mode]="isMobileOrTablet() ? 'over' : 'side'"
       [opened]="isMobileOrTablet() ? !isSidebarCollapsed : true"
-      [class.collapsed]="isSidebarCollapsed && !isMobileOrTablet()"
+      [class.collapsed]="isRailCollapsed"
       (closedStart)="onSidenavClosed()"
       class="app-sidenav">
-      
-      <mat-nav-list>
-        <!-- Dynamic Menu Items -->
-        <ng-container *ngFor="let item of menuItems">
-          <a mat-list-item
-             *ngIf="isMenuItemVisible(item)"
-             [routerLink]="item.route"
-             routerLinkActive="active"
-             [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
-             (click)="onMenuItemClick()"
-             [matTooltip]="isSidebarCollapsed && !isMobileOrTablet() ? (item.tooltip || item.label) : null"
-             [matTooltipPosition]="'right'"
-             [matTooltipDisabled]="isMobileOrTablet()">
-            <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
-            <span matListItemTitle [class.hidden]="isSidebarCollapsed">{{ item.label }}</span>
-          </a>
-        </ng-container>
-      </mat-nav-list>
+
+      <button type="button"
+              class="sidenav-pin desktop-only"
+              (click)="toggleSidebar()"
+              [attr.aria-label]="isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'">
+        <mat-icon>{{ isSidebarCollapsed ? 'chevron_right' : 'chevron_left' }}</mat-icon>
+      </button>
+
+      <div class="sidenav-inner">
+        <a class="sidenav-brand"
+           routerLink="/dashboard"
+           aria-label="BigBridz home">
+          <span class="brand-logo-wrap">
+            <img src="assets/images/bigBridz-logo.jpg"
+                 alt="BigBridz"
+                 class="brand-logo">
+          </span>
+        </a>
+
+        <nav class="sidenav-nav">
+          <ng-container *ngFor="let group of navGroups">
+            <div class="nav-group"
+                 *ngIf="isGroupVisible(group)"
+                 [class.nav-group-category]="group.type === 'category'"
+                 [class.nav-group-footer]="group.type === 'footer'"
+                 [class.has-active]="isCategoryActive(group)"
+                 (mouseenter)="onGroupEnter(group, $event)"
+                 (mouseleave)="onGroupLeave()">
+
+              <ng-container *ngIf="group.type === 'category'">
+                <button type="button"
+                        class="nav-parent"
+                        [class.active]="isCategoryActive(group)"
+                        [class.expanded]="isCategoryExpanded(group)"
+                        (click)="toggleCategory(group, $event)">
+                  <mat-icon class="nav-parent-icon">{{ group.icon }}</mat-icon>
+                  <span class="nav-parent-label" *ngIf="!isRailCollapsed">{{ group.label }}</span>
+                  <mat-icon class="nav-parent-chevron"
+                            *ngIf="!isRailCollapsed"
+                            [class.rotated]="isCategoryExpanded(group)">expand_more</mat-icon>
+                </button>
+
+                <div class="nav-tree"
+                     *ngIf="!isRailCollapsed"
+                     [class.collapsed-items]="!isCategoryExpanded(group)">
+                  <div class="nav-tree-inner">
+                    <a *ngFor="let item of visibleItems(group)"
+                       class="app-nav-item nav-child"
+                       [routerLink]="item.route"
+                       routerLinkActive="active"
+                       [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
+                       (click)="onMenuItemClick()">
+                      <span class="nav-child-label">{{ item.label }}</span>
+                    </a>
+                  </div>
+                </div>
+              </ng-container>
+
+              <ng-container *ngIf="group.type !== 'category'">
+                <a *ngFor="let item of visibleItems(group)"
+                   class="app-nav-item nav-leaf"
+                   [routerLink]="item.route"
+                   routerLinkActive="active"
+                   [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
+                   (click)="onMenuItemClick()"
+                   (mouseenter)="onLeafEnter(item, $event)"
+                   (mouseleave)="onLeafLeave()">
+                  <mat-icon class="nav-leaf-icon">{{ item.icon }}</mat-icon>
+                  <span class="nav-leaf-label" *ngIf="!isRailCollapsed">{{ item.label }}</span>
+                </a>
+              </ng-container>
+            </div>
+          </ng-container>
+        </nav>
+      </div>
     </mat-sidenav>
 
     <!-- Main Content -->
@@ -158,46 +229,72 @@
   </mat-sidenav-container>
 </div>
 
+<div class="nav-flyout"
+     *ngIf="isRailCollapsed && flyoutGroup as group"
+     [style.top.px]="flyoutTop"
+     [style.left.px]="flyoutLeft"
+     (mouseenter)="keepFlyout()"
+     (mouseleave)="scheduleFlyoutClose()">
+  <div class="nav-flyout-title">{{ group.label }}</div>
+  <div class="nav-tree">
+    <a *ngFor="let item of visibleItems(group)"
+       class="app-nav-item nav-child"
+       [routerLink]="item.route"
+       routerLinkActive="active"
+       [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
+       (click)="onMenuItemClick()">
+      <span class="nav-child-label">{{ item.label }}</span>
+    </a>
+  </div>
+</div>
+
+<div class="nav-hover-chip"
+     *ngIf="isRailCollapsed && hoverChipLabel"
+     [style.top.px]="hoverChipTop"
+     [style.left.px]="hoverChipLeft">
+  {{ hoverChipLabel }}
+</div>
+
 <!-- User Menu -->
-<mat-menu #userMenu="matMenu" class="user-menu">
-  <!-- User Info Header -->
-  <div  mat-menu-item disabled>
-    <div class="user-menu-header">
-      <div class="user-avatar">
-        <div class="user-initials">{{ getUserInitials() }}</div>
-      </div>
-      <div class="user-details">
-        <div class="user-name">{{ getUserDisplayName() }}</div>
-        <div class="user-email">{{ getUserEmail() }}</div>
-        <div class="user-role">
-          <mat-icon class="role-icon">badge</mat-icon>
-          {{ getUserRole() }}
+<mat-menu #userMenu="matMenu" class="user-menu-panel" xPosition="before">
+  <ng-template matMenuContent>
+    <header class="user-menu-hero" (click)="$event.stopPropagation()">
+      <div class="user-menu-hero__shine" aria-hidden="true"></div>
+      <div class="user-menu-hero__body">
+        <div class="user-menu-hero__avatar">
+          {{ getUserInitials() }}
+        </div>
+        <div class="user-menu-hero__info">
+          <div class="user-menu-hero__name">{{ getUserDisplayName() }}</div>
+          <div class="user-menu-hero__email">{{ getUserEmail() }}</div>
+          <span class="user-menu-hero__role">
+            <mat-icon>badge</mat-icon>
+            {{ getUserRole() }}
+          </span>
         </div>
       </div>
-    </div>
-  </div>
-  
-  <mat-divider></mat-divider>
-  
-  <button mat-menu-item (click)="onProfile()">
-    <mat-icon>person</mat-icon>
-    <span>Profile</span>
-  </button>
-  <button mat-menu-item (click)="onSettings()">
-    <mat-icon>settings</mat-icon>
-    <span>Settings</span>
-  </button>
-  <button mat-menu-item [matMenuTriggerFor]="themeSubMenu">
-    <mat-icon>palette</mat-icon>
-    <span>Theme</span>
-  </button>
-  
-  <mat-divider></mat-divider>
-  
-  <button mat-menu-item (click)="onLogout()" class="logout-menu-item">
-    <mat-icon>logout</mat-icon>
-    <span>Logout</span>
-  </button>
+    </header>
+
+    <button mat-menu-item (click)="onProfile()">
+      <mat-icon>person</mat-icon>
+      <span>Profile</span>
+    </button>
+    <button mat-menu-item (click)="onSettings()">
+      <mat-icon>settings</mat-icon>
+      <span>Settings</span>
+    </button>
+    <button mat-menu-item [matMenuTriggerFor]="themeSubMenu">
+      <mat-icon>palette</mat-icon>
+      <span>Theme</span>
+    </button>
+
+    <mat-divider></mat-divider>
+
+    <button mat-menu-item (click)="onLogout()" class="logout-menu-item">
+      <mat-icon>logout</mat-icon>
+      <span>Logout</span>
+    </button>
+  </ng-template>
 </mat-menu>
 
 <!-- Mobile/Desktop Theme Submenu -->

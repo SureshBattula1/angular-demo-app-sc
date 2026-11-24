@@ -4,6 +4,7 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angula
 import { Router, ActivatedRoute } from '@angular/router';
 import { MaterialModule } from '../../../../../shared/modules/material/material.module';
 import { AcademicYearService } from '../../../services/academic-year.service';
+import { AcademicYearContextService } from '../../../../../core/services/academic-year-context.service';
 import { ErrorHandlerService } from '../../../../../core/services/error-handler.service';
 
 @Component({
@@ -23,6 +24,7 @@ export class AcademicYearFormComponent implements OnInit {
   constructor(
     private fb: FormBuilder,
     private service: AcademicYearService,
+    private academicYearContext: AcademicYearContextService,
     private router: Router,
     private route: ActivatedRoute,
     private errorHandler: ErrorHandlerService
@@ -96,6 +98,7 @@ export class AcademicYearFormComponent implements OnInit {
     req.subscribe({
       next: (res) => {
         if (res.success) {
+          this.academicYearContext.syncAfterMutation(res.data ?? null);
           this.errorHandler.showSuccess(this.isEditMode ? 'Academic year updated.' : 'Academic year created.');
           this.router.navigate(['/settings/academic-years']);
         }

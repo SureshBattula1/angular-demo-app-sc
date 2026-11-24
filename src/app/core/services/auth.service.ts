@@ -149,13 +149,10 @@ export class AuthService {
             this.permissionService.loadUserPermissions(response.user.id).subscribe();
             this.permissionService.loadModules().subscribe();
             this.branchService.getAccessibleBranches().subscribe();
+            this.academicYearContext.bootstrapAfterLogin();
             this.userPreferenceService.loadPreferences({ force: true }).subscribe({
-              next: pref => {
+              next: () => {
                 this.themeService.loadThemeFromPreferences();
-                const rawAy = (pref.data?.additional_settings as Record<string, unknown> | null)?.['academic_year_id'];
-                const preferredAy =
-                  rawAy != null && String(rawAy) !== '' ? (rawAy as string | number) : null;
-                this.academicYearContext.bootstrapAfterLogin(preferredAy);
               }
             });
           }

@@ -6,9 +6,8 @@ import { MaterialModule } from '../../../../shared/modules/material/material.mod
 import { FeeTypeService } from '../../services/fee-type.service';
 import { BranchService } from '../../../branches/services/branch.service';
 import { AcademicYearService, AcademicYear } from '../../../settings/services/academic-year.service';
+import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
-import { FeeType } from '../../../../core/models/fee.model';
-
 @Component({
   selector: 'app-fee-type-form',
   standalone: true,
@@ -33,6 +32,7 @@ export class FeeTypeFormComponent implements OnInit {
     private feeTypeService: FeeTypeService,
     private branchService: BranchService,
     private academicYearService: AcademicYearService,
+    private academicYearContext: AcademicYearContextService,
     private errorHandler: ErrorHandlerService,
     private router: Router,
     private route: ActivatedRoute
@@ -76,9 +76,12 @@ export class FeeTypeFormComponent implements OnInit {
       next: (response: any) => {
         if (response.success && response.data) {
           this.branches = response.data;
+          if (!this.isEditMode && this.branches.length === 1 && !this.feeTypeForm.get('branch_id')?.value) {
+            this.feeTypeForm.patchValue({ branch_id: this.branches[0].id }, { emitEvent: false });
+          }
         }
       },
-      error: (error: any) => {
+      error: () => {
       }
     });
   }
@@ -89,7 +92,11 @@ export class FeeTypeFormComponent implements OnInit {
         if (response.success && response.data) {
           this.academicYears = response.data;
 
-          const current = this.academicYears.find(y => y.is_current)
+          const contextId = this.academicYearContext.effectiveYearId();
+          const fromContext = contextId != null
+            ? this.academicYears.find(y => String(y.id) === String(contextId))
+            : null;
+          const current = fromContext || this.academicYears.find(y => y.is_current)
             || this.academicYears.find(y => y.is_active);
           this.currentAcademicYearId = current?.id ?? null;
 

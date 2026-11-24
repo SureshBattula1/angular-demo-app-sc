@@ -1,0 +1,210 @@
+<div class="view-container" *ngIf="!loading && batch">
+  <!-- View Action Bar (Matches import-view) -->
+  <div class="view-action-bar">
+    <button mat-stroked-button (click)="onBack()">
+      <mat-icon>arrow_back</mat-icon>
+      Back to History
+    </button>
+
+    <div class="action-buttons">
+      <button mat-stroked-button color="primary" (click)="exportBatch()">
+        <mat-icon>file_download</mat-icon>
+        Export (.xlsx)
+      </button>
+
+      <!-- Revert Entire Batch Action -->
+      <button
+        *ngIf="batch.status !== 'reverted'"
+        mat-raised-button
+        color="warn"
+        [disabled]="isReverting"
+        (click)="revertBatch()">
+        <mat-icon *ngIf="!isReverting">replay</mat-icon>
+        <mat-spinner *ngIf="isReverting" diameter="18" style="display:inline-block; margin-right: 8px;"></mat-spinner>
+        Revert Entire Batch
+      </button>
+
+      <span *ngIf="batch.status === 'reverted'" class="reverted-badge">
+        <mat-icon>block</mat-icon>
+        Fully Reverted
+      </span>
+    </div>
+  </div>
+
+  <!-- Batch Header Meta Card -->
+  <mat-card class="header-card">
+    <mat-card-content>
+      <div class="batch-title-row">
+        <div>
+          <span class="batch-type-pill">PROMOTION BATCH</span>
+          <h1 class="batch-id-text font-mono">{{ batch.batch_id }}</h1>
+        </div>
+        <div>
+          <span class="status-badge" [ngClass]="'status-' + batch.status">
+            {{ batch.status === 'completed' ? 'Completed' : (batch.status === 'partially_reverted' ? 'Partially Reverted' : 'Reverted') }}
+          </span>
+        </div>
+      </div>
+
+      <div class="meta-grid">
+        <div class="meta-item">
+          <mat-icon>business</mat-icon>
+          <div>
+            <span class="meta-label">Branch</span>
+            <span class="meta-val">{{ batch.branch?.name || 'All Branches' }}</span>
+          </div>
+        </div>
+
+        <div class="meta-item">
+          <mat-icon>school</mat-icon>
+          <div>
+            <span class="meta-label">Class Progression</span>
+            <span class="meta-val font-semibold">
+              {{ batch.from_grade }} <span *ngIf="batch.from_section">({{ batch.from_section }})</span>
+              &rarr;
+              {{ batch.to_grade }} <span *ngIf="batch.to_section">({{ batch.to_section }})</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="meta-item">
+          <mat-icon>event</mat-icon>
+          <div>
+            <span class="meta-label">Academic Year</span>
+            <span class="meta-val">
+              {{ batch.from_academic_year?.name || 'N/A' }} &rarr; {{ batch.to_academic_year?.name || 'N/A' }}
+            </span>
+          </div>
+        </div>
+
+        <div class="meta-item">
+          <mat-icon>person</mat-icon>
+          <div>
+            <span class="meta-label">Executed By</span>
+            <span class="meta-val">
+              {{ batch.executor ? (batch.executor.first_name + ' ' + batch.executor.last_name) : 'Admin' }}
+            </span>
+          </div>
+        </div>
+
+        <div class="meta-item">
+          <mat-icon>schedule</mat-icon>
+          <div>
+            <span class="meta-label">Execution Date</span>
+            <span class="meta-val">{{ formatDate(batch.created_at) }}</span>
+          </div>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- KPI Summary Counters -->
+  <div class="kpi-grid">
+    <div class="kpi-card kpi-total">
+      <div class="kpi-num">{{ summary?.total_students || 0 }}</div>
+      <div class="kpi-lbl">Total Students</div>
+    </div>
+    <div class="kpi-card kpi-promoted">
+      <div class="kpi-num">{{ getPromotedCount() }}</div>
+      <div class="kpi-lbl">Promoted (Active)</div>
+    </div>
+    <div class="kpi-card kpi-retained" *ngIf="getRetainedCount() > 0">
+      <div class="kpi-num">{{ getRetainedCount() }}</div>
+      <div class="kpi-lbl">Retained</div>
+    </div>
+    <div class="kpi-card kpi-reverted">
+      <div class="kpi-num">{{ getRevertedCount() }}</div>
+      <div class="kpi-lbl">Reverted</div>
+    </div>
+    <div class="kpi-card kpi-fees">
+      <div class="kpi-num">₹{{ (summary?.total_fees_carried_forward || 0) | number:'1.2-2' }}</div>
+      <div class="kpi-lbl">Total Dues Carried</div>
+    </div>
+  </div>
+
+  <!-- Student Roster Section -->
+  <mat-card class="roster-card">
+    <mat-card-content>
+      <div class="roster-toolbar">
+        <mat-tab-group
+          [selectedIndex]="selectedTab"
+          (selectedIndexChange)="onTabChange($event)"
+          class="roster-tabs">
+          <mat-tab label="All Students ({{ students.length }})"></mat-tab>
+          <mat-tab label="Promoted ({{ getPromotedCount() }})"></mat-tab>
+          <mat-tab label="Retained ({{ getRetainedCount() }})" *ngIf="getRetainedCount() > 0"></mat-tab>
+          <mat-tab label="Reverted ({{ getRevertedCount() }})"></mat-tab>
+        </mat-tab-group>
+
+        <div class="search-input-box">
+          <mat-icon>search</mat-icon>
+          <input
+            type="text"
+            placeholder="Search student in batch..."
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="filterStudents()"
+          />
+        </div>
+      </div>
+
+      <!-- Student Table -->
+      <div class="table-container">
+        <table class="roster-table">
+          <thead>
+            <tr>
+              <th>Adm #</th>
+              <th>Student Name</th>
+              <th>Source Grade</th>
+              <th>Target Grade</th>
+              <th>Fee Rollover</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of filteredStudents">
+              <td class="font-mono">{{ s.admission_number }}</td>
+              <td class="font-medium">{{ s.student_name }}</td>
+              <td>{{ s.from_grade }} ({{ s.academic_year_from }})</td>
+              <td><strong>{{ s.to_grade }}</strong> ({{ s.academic_year_to }})</td>
+              <td>
+                <span *ngIf="s.fee_carry_forward_amount > 0" class="fee-text text-warn">
+                  ₹{{ s.fee_carry_forward_amount | number:'1.2-2' }}
+                </span>
+                <span *ngIf="s.fee_carry_forward_amount === 0" class="fee-text text-muted">
+                  ₹0.00
+                </span>
+              </td>
+              <td>
+                <span class="status-pill" [ngClass]="'status-' + s.promotion_status.toLowerCase()">
+                  {{ s.promotion_status }}
+                </span>
+              </td>
+              <td>
+                <button
+                  mat-stroked-button
+                  color="warn"
+                  size="small"
+                  [disabled]="s.promotion_status === 'Reverted' || isReverting"
+                  (click)="revertSingleStudent(s)"
+                  title="Revert single student back to previous grade">
+                  <mat-icon>replay</mat-icon>
+                  {{ s.promotion_status === 'Reverted' ? 'Reverted' : 'Rollback' }}
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="filteredStudents.length === 0">
+              <td colspan="7" class="empty-row">No student records match the active filter.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </mat-card-content>
+  </mat-card>
+</div>
+
+<!-- Loading state -->
+<div *ngIf="loading" class="loading-state">
+  <mat-spinner diameter="50"></mat-spinner>
+  <p>Loading batch details for {{ batchId }}...</p>
+</div>

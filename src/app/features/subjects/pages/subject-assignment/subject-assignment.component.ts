@@ -14,6 +14,7 @@ import { Subject } from '../../../../core/models/subject.model';
 import { Section } from '../../../../core/models/section.model';
 import { Grade } from '../../../../core/models/grade.model';
 import { AcademicYear, AcademicYearService } from '../../../settings/services/academic-year.service';
+import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 
 interface SubjectAssignment {
   subject: Subject;
@@ -61,6 +62,7 @@ export class SubjectAssignmentComponent implements OnInit {
     private gradeService: GradeService,
     private teacherService: TeacherService,
     private academicYearService: AcademicYearService,
+    private academicYearContext: AcademicYearContextService,
     private errorHandler: ErrorHandlerService,
     private router: Router,
     private route: ActivatedRoute
@@ -76,7 +78,11 @@ export class SubjectAssignmentComponent implements OnInit {
     this.branchService.getBranches({ is_active: true }).subscribe({
       next: (response: any) => {
         if (response.success) {
-          this.branches = response.data;
+          this.branches = response.data || [];
+          if (this.branches.length === 1 && !this.selectedBranch) {
+            this.selectedBranch = this.branches[0].id;
+            this.onBranchChange();
+          }
         }
         this.loadingBranches = false;
       },
@@ -93,7 +99,11 @@ export class SubjectAssignmentComponent implements OnInit {
       next: (response) => {
         this.loadingAcademicYears = false;
         this.academicYears = (response.success && response.data) ? response.data : [];
-        const current = this.academicYears.find(y => y.is_current) || this.academicYears.find(y => y.is_active);
+        const contextId = this.academicYearContext.effectiveYearId();
+        const fromContext = contextId != null
+          ? this.academicYears.find(y => String(y.id) === String(contextId))
+          : null;
+        const current = fromContext || this.academicYears.find(y => y.is_current) || this.academicYears.find(y => y.is_active);
         if (current) {
           this.selectedAcademicYearId = current.id;
           this.academicYear = current.name;
@@ -295,6 +305,10 @@ export class SubjectAssignmentComponent implements OnInit {
   }
   
   private getCurrentAcademicYear(): string {
+    const contextName = this.academicYearContext?.selectedYear?.name;
+    if (contextName) {
+      return contextName;
+    }
     const now = new Date();
     const year = now.getFullYear();
     const month = now.getMonth();

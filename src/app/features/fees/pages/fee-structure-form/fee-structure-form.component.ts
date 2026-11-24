@@ -8,9 +8,8 @@ import { FeeTypeService } from '../../services/fee-type.service';
 import { BranchService } from '../../../branches/services/branch.service';
 import { GradeService } from '../../../grades/services/grade.service';
 import { AcademicYearService, AcademicYear } from '../../../settings/services/academic-year.service';
+import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
-import { FeeStructure } from '../../../../core/models/fee.model';
-
 @Component({
   selector: 'app-fee-structure-form',
   standalone: true,
@@ -45,6 +44,7 @@ export class FeeStructureFormComponent implements OnInit {
     private branchService: BranchService,
     private gradeService: GradeService,
     private academicYearService: AcademicYearService,
+    private academicYearContext: AcademicYearContextService,
     private errorHandler: ErrorHandlerService
   ) {}
   
@@ -114,9 +114,12 @@ export class FeeStructureFormComponent implements OnInit {
       next: (response: any) => {
         if (response.success && response.data) {
           this.branches = response.data;
+          if (!this.isEditMode && this.branches.length === 1 && !this.feeForm.get('branch_id')?.value) {
+            this.feeForm.get('branch_id')?.setValue(this.branches[0].id);
+          }
         }
       },
-      error: (error: any) => {
+      error: () => {
       }
     });
   }
@@ -141,9 +144,13 @@ export class FeeStructureFormComponent implements OnInit {
       next: (response: any) => {
         if (response.success && response.data) {
           this.academicYears = response.data;
-          // Set default to current academic year if not in edit mode
+          // Set default to active context / current academic year if not in edit mode
           if (!this.isEditMode && !this.feeForm.get('academic_year_id')?.value) {
-            const current = this.academicYears.find(y => y.is_current) || this.academicYears.find(y => y.is_active);
+            const contextId = this.academicYearContext.effectiveYearId();
+            const fromContext = contextId != null
+              ? this.academicYears.find(y => String(y.id) === String(contextId))
+              : null;
+            const current = fromContext || this.academicYears.find(y => y.is_current) || this.academicYears.find(y => y.is_active);
             if (current) {
               this.feeForm.get('academic_year_id')?.setValue(current.id);
             }
@@ -176,7 +183,7 @@ export class FeeStructureFormComponent implements OnInit {
           this.syncAcademicYearFromFeeType(this.feeForm.get('fee_type')?.value);
         }
       },
-      error: (error: any) => {
+      error: () => {
       }
     });
   }

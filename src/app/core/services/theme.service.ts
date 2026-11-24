@@ -200,6 +200,8 @@ export class ThemeService {
     root.style.setProperty('--primary-color', theme.primary);
     root.style.setProperty('--primary-light', theme.primaryLight);
     root.style.setProperty('--primary-dark', theme.primaryDark);
+    root.style.setProperty('--primary-rgb', this.hexToRgbComponents(theme.primary));
+    root.style.setProperty('--primary-dark-rgb', this.hexToRgbComponents(theme.primaryDark));
     
     // Update Accent Colors
     root.style.setProperty('--accent-color', theme.accent);
@@ -582,6 +584,28 @@ export class ThemeService {
         border-color: ${theme.primary} !important;
       }
     `;
+  }
+
+  /** "r, g, b" for use in rgba(var(--primary-rgb), alpha). */
+  private hexToRgbComponents(hex: string): string {
+    const normalized = hex.replace('#', '').trim();
+    if (normalized.length !== 3 && normalized.length !== 6) {
+      return '0, 137, 123';
+    }
+    const full =
+      normalized.length === 3
+        ? normalized
+            .split('')
+            .map(ch => ch + ch)
+            .join('')
+        : normalized;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    if ([r, g, b].some(n => Number.isNaN(n))) {
+      return '0, 137, 123';
+    }
+    return `${r}, ${g}, ${b}`;
   }
 
   /**

@@ -4,8 +4,9 @@ import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { DataTableComponent } from '../../../../../shared/components/data-table/data-table.component';
-import { TableConfig, PaginationEvent, SortEvent, SearchEvent } from '../../../../../shared/components/data-table/data-table.interface';
+import { TableConfig, PaginationEvent, SortEvent } from '../../../../../shared/components/data-table/data-table.interface';
 import { AcademicYearService, AcademicYear } from '../../../services/academic-year.service';
+import { AcademicYearContextService } from '../../../../../core/services/academic-year-context.service';
 import { ErrorHandlerService } from '../../../../../core/services/error-handler.service';
 
 @Component({
@@ -79,6 +80,7 @@ export class AcademicYearListComponent implements OnInit {
 
   constructor(
     private academicYearService: AcademicYearService,
+    private academicYearContext: AcademicYearContextService,
     private router: Router,
     private errorHandler: ErrorHandlerService
   ) {}
@@ -158,6 +160,7 @@ export class AcademicYearListComponent implements OnInit {
     this.academicYearService.delete(row.id).subscribe({
       next: (response) => {
         if (response.success) {
+          this.academicYearContext.syncAfterMutation();
           this.errorHandler.showSuccess('Academic year deleted successfully');
           this.loadList();
         }
