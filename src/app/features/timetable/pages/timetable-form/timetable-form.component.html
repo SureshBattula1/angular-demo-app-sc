@@ -1,0 +1,425 @@
+<div class="timetable-form-page">
+  <!-- Header -->
+  <div class="builder-header-card">
+    <div class="header-left">
+      <button mat-icon-button routerLink="/timetable" matTooltip="Back to Timetables">
+        <mat-icon>arrow_back</mat-icon>
+      </button>
+      <div>
+        <h1 class="builder-title">
+          {{ isEditSingleMode ? 'Update Timetable Period' : 'Create / Update Class Timetable' }}
+        </h1>
+        <p class="builder-subtitle">
+          Configure Weekly (default Monday – Saturday) or Day-to-Day schedules with sequential periods, auto/manual duration, and optional teacher &amp; room.
+        </p>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <button
+        *ngIf="isEditSingleMode"
+        mat-stroked-button
+        type="button"
+        (click)="switchSingleToFullScheduleBuilder()">
+        <mat-icon>calendar_view_week</mat-icon>
+        Open Full Class Schedule Builder
+      </button>
+
+      <button mat-stroked-button type="button" routerLink="/timetable">
+        Cancel
+      </button>
+
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        [disabled]="saving || loading"
+        (click)="save()">
+        <mat-icon>{{ saving ? 'hourglass_top' : 'save' }}</mat-icon>
+        {{ saving ? 'Saving...' : (isEditSingleMode ? 'Update Period' : 'Save Timetable') }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Step 1: Auto-Selected Academic Year, Branch, Class & Section -->
+  <div class="builder-card">
+    <div class="card-section-header">
+      <mat-icon>school</mat-icon>
+      <div>
+        <h2>1. Academic Context &amp; Class Selection</h2>
+        <p>Academic Year and Branch are auto-selected from your active session.</p>
+      </div>
+    </div>
+
+    <div class="context-grid">
+      <div class="form-field">
+        <label>Academic Year <span class="req">*</span></label>
+        <select [(ngModel)]="academicYearId" (ngModelChange)="!isEditSingleMode && loadExistingClassSchedule()">
+          <option *ngFor="let y of academicYears" [ngValue]="y.id">
+            {{ y.name }}{{ y.is_current ? ' (Current)' : '' }}
+          </option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label>Branch <span class="req">*</span></label>
+        <select
+          [(ngModel)]="branchId"
+          [disabled]="isBranchLocked"
+          (ngModelChange)="onBranchChange()">
+          <option value="" disabled>Select Branch</option>
+          <option *ngFor="let b of branches" [ngValue]="b.id">{{ b.label }}</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label>Class (Grade) <span class="req">*</span></label>
+        <select [(ngModel)]="grade" (ngModelChange)="onGradeChange()">
+          <option value="">Select Class (e.g. Grade 8)</option>
+          <option *ngFor="let g of grades" [value]="g.id">{{ g.label }}</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label>Section <span class="req">*</span></label>
+        <select
+          [(ngModel)]="section"
+          [disabled]="!grade"
+          (ngModelChange)="onSectionChange()">
+          <option value="">Select Section</option>
+          <option *ngFor="let s of sections" [value]="s.name">
+            Section {{ s.name }}{{ s.room_number ? ' (Room ' + s.room_number + ')' : '' }}
+          </option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: Weekly Operations (Default) vs Day-to-Day Operations -->
+  <div class="builder-card">
+    <div class="card-section-header">
+      <mat-icon>event_repeat</mat-icon>
+      <div>
+        <h2>2. Schedule Mode &amp; Active Days</h2>
+        <p>Choose Weekly Operations (default recurring schedule) or Day-to-Day Operations for a specific date.</p>
+      </div>
+    </div>
+
+    <div class="mode-toggle-row">
+      <button
+        type="button"
+        class="mode-card"
+        [class.active]="scheduleMode === 'weekly'"
+        (click)="onScheduleModeChange('weekly')">
+        <div class="mode-card-top">
+          <mat-icon>date_range</mat-icon>
+          <span class="mode-title">Weekly Operations</span>
+          <span class="default-pill">Default</span>
+        </div>
+        <span class="mode-desc">
+          Standard recurring weekly timetable across checked active days (Monday – Saturday).
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="mode-card"
+        [class.active]="scheduleMode === 'daily'"
+        (click)="onScheduleModeChange('daily')">
+        <div class="mode-card-top">
+          <mat-icon>today</mat-icon>
+          <span class="mode-title">Day-to-Day Operations</span>
+        </div>
+        <span class="mode-desc">
+          Date-specific daily schedule or substitution override for a single calendar date.
+        </span>
+      </button>
+    </div>
+
+    <!-- Weekly Mode Controls -->
+    <div class="weekly-controls" *ngIf="scheduleMode === 'weekly'">
+      <div class="weekly-flags-top">
+        <label class="default-weekly-check">
+          <input type="checkbox" [(ngModel)]="isDefaultWeekly" />
+          <span>Set as Default Weekly Timetable for this Class &amp; Section</span>
+        </label>
+      </div>
+
+      <div class="active-days-box" *ngIf="!isEditSingleMode">
+        <div class="box-label">Active Days of the Week (Check working days Monday – Saturday):</div>
+        <div class="weekday-checkbox-grid">
+          <label
+            *ngFor="let day of weekdays"
+            class="weekday-flag"
+            [class.checked]="activeDayFlags[day]">
+            <input
+              type="checkbox"
+              [(ngModel)]="activeDayFlags[day]"
+              (ngModelChange)="onActiveDayToggle(day)" />
+            <span>{{ day }}</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="single-day-select" *ngIf="isEditSingleMode">
+        <div class="form-field compact">
+          <label>Day of the Week <span class="req">*</span></label>
+          <select [(ngModel)]="singleSlotDay">
+            <option *ngFor="let d of weekdays" [value]="d">{{ d }}</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Day-to-Day Mode Controls -->
+    <div class="daily-controls" *ngIf="scheduleMode === 'daily'">
+      <div class="daily-grid">
+        <div class="form-field">
+          <label>Effective Date <span class="req">*</span></label>
+          <input
+            type="date"
+            [(ngModel)]="effectiveDate"
+            (ngModelChange)="onEffectiveDateChange()" />
+          <span class="field-error" *ngIf="dailySundayError">
+            Selected date is Sunday. Please pick a Monday – Saturday date.
+          </span>
+        </div>
+
+        <div class="form-field">
+          <label>Day of the Week (Auto-derived)</label>
+          <input
+            type="text"
+            [value]="derivedDailyWeekday || 'Select a Monday – Saturday date'"
+            readonly />
+        </div>
+
+        <div class="daily-prefill-action" *ngIf="!isEditSingleMode">
+          <button
+            mat-stroked-button
+            color="primary"
+            type="button"
+            [disabled]="!grade || !section || !derivedDailyWeekday || loadingExisting"
+            (click)="loadDefaultWeeklyIntoDaily()">
+            <mat-icon>content_copy</mat-icon>
+            Load {{ derivedDailyWeekday || 'Weekday' }}'s Default Weekly Periods
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 3: Sequential Period Rows Builder -->
+  <div class="builder-card">
+    <div class="periods-header-row">
+      <div class="card-section-header">
+        <mat-icon>schedule</mat-icon>
+        <div>
+          <h2>
+            3. Sequential Periods
+            <ng-container *ngIf="!isEditSingleMode && scheduleMode === 'weekly'">
+              — {{ selectedWeekdayTab }}
+            </ng-container>
+            <ng-container *ngIf="!isEditSingleMode && scheduleMode === 'daily' && derivedDailyWeekday">
+              — {{ effectiveDate }} ({{ derivedDailyWeekday }})
+            </ng-container>
+          </h2>
+          <p>
+            Duration auto-calculates from Start &amp; End Time, or enter Duration (minutes) manually to auto-update End Time. Teacher and Room are optional.
+          </p>
+        </div>
+      </div>
+
+      <div class="periods-header-actions" *ngIf="!isEditSingleMode">
+        <button
+          *ngIf="scheduleMode === 'weekly'"
+          mat-stroked-button
+          color="primary"
+          type="button"
+          (click)="copyCurrentDayToAllActiveDays()"
+          matTooltip="Copy this day's sequential periods to all checked active weekdays">
+          <mat-icon>copy_all</mat-icon>
+          Copy {{ selectedWeekdayTab }} to All Active Days
+        </button>
+
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          (click)="addPeriodRow()">
+          <mat-icon>add</mat-icon>
+          Add Next Period (#{{ activeEditorRows.length + 1 }})
+        </button>
+      </div>
+    </div>
+
+    <!-- Weekday Tabs for Weekly Builder -->
+    <div class="weekday-tabs" *ngIf="!isEditSingleMode && scheduleMode === 'weekly'">
+      <button
+        *ngFor="let day of getActiveDaysList()"
+        type="button"
+        class="weekday-tab"
+        [class.selected]="selectedWeekdayTab === day"
+        (click)="selectWeekdayTab(day)">
+        <span>{{ day }}</span>
+        <span class="count-pill">{{ getDayPeriodCount(day) }}</span>
+      </button>
+    </div>
+
+    <div class="info-loading" *ngIf="loadingExisting">
+      Loading existing periods for selected class...
+    </div>
+
+    <!-- Period Rows Table -->
+    <div class="periods-table-wrap">
+      <table class="periods-table">
+        <thead>
+          <tr>
+            <th class="col-period">Period #</th>
+            <th class="col-time">Start Time <span class="req">*</span></th>
+            <th class="col-time">End Time <span class="req">*</span></th>
+            <th class="col-duration">Duration (Min)</th>
+            <th class="col-subject">Subject <span class="req">*</span></th>
+            <th class="col-teacher">Teacher <span class="opt">(Optional)</span></th>
+            <th class="col-room">Room <span class="opt">(Optional)</span></th>
+            <th class="col-active">Active</th>
+            <th class="col-actions" *ngIf="!isEditSingleMode">Order / Remove</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of activeEditorRows; let i = index">
+            <td class="col-period">
+              <ng-container *ngIf="!isEditSingleMode; else singlePeriodInputTpl">
+                <span class="seq-badge">#{{ row.period_number }}</span>
+              </ng-container>
+              <ng-template #singlePeriodInputTpl>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  class="num-input"
+                  [(ngModel)]="row.period_number" />
+              </ng-template>
+            </td>
+
+            <td class="col-time">
+              <input
+                type="time"
+                [(ngModel)]="row.start_time"
+                (ngModelChange)="onStartOrEndTimeChange(row)" />
+            </td>
+
+            <td class="col-time">
+              <input
+                type="time"
+                [(ngModel)]="row.end_time"
+                (ngModelChange)="onStartOrEndTimeChange(row)" />
+            </td>
+
+            <td class="col-duration">
+              <input
+                type="number"
+                min="5"
+                max="360"
+                class="num-input"
+                [(ngModel)]="row.duration_minutes"
+                (ngModelChange)="onDurationMinutesChange(row)"
+                title="Auto-calculated from Start & End Time, or edit to auto-set End Time" />
+            </td>
+
+            <td class="col-subject">
+              <select
+                [(ngModel)]="row.subject_id"
+                (ngModelChange)="onSubjectSelect(row)">
+                <option value="">Select Subject</option>
+                <option *ngFor="let subj of subjects" [ngValue]="subj.id">
+                  {{ subj.label }}
+                </option>
+              </select>
+            </td>
+
+            <td class="col-teacher">
+              <select [(ngModel)]="row.teacher_id">
+                <option value="">Unassigned (Optional)</option>
+                <option *ngFor="let t of teachers" [ngValue]="t.id">
+                  {{ t.label }}
+                </option>
+              </select>
+            </td>
+
+            <td class="col-room">
+              <input
+                type="text"
+                placeholder="Optional (e.g. 101)"
+                [(ngModel)]="row.room_number" />
+            </td>
+
+            <td class="col-active">
+              <input type="checkbox" [(ngModel)]="row.is_active" />
+            </td>
+
+            <td class="col-actions" *ngIf="!isEditSingleMode">
+              <div class="row-btns">
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [disabled]="i === 0"
+                  (click)="movePeriodRow(i, -1)"
+                  title="Move Up">
+                  <mat-icon>arrow_upward</mat-icon>
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn"
+                  [disabled]="i === activeEditorRows.length - 1"
+                  (click)="movePeriodRow(i, 1)"
+                  title="Move Down">
+                  <mat-icon>arrow_downward</mat-icon>
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn danger"
+                  (click)="removePeriodRow(i)"
+                  title="Remove Period">
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <tr *ngIf="activeEditorRows.length === 0">
+            <td colspan="9" class="empty-periods-cell">
+              No periods added yet. Click <strong>Add Next Period</strong> to start building sequential slots.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="periods-bottom-bar">
+      <button
+        *ngIf="!isEditSingleMode"
+        mat-stroked-button
+        type="button"
+        (click)="addPeriodRow()">
+        <mat-icon>add_circle_outline</mat-icon>
+        Add Period #{{ activeEditorRows.length + 1 }}
+      </button>
+
+      <div class="bottom-spacer"></div>
+
+      <button mat-stroked-button type="button" routerLink="/timetable">
+        Cancel
+      </button>
+
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        [disabled]="saving || loading"
+        (click)="save()">
+        <mat-icon>check_circle</mat-icon>
+        {{ saving ? 'Saving...' : (isEditSingleMode ? 'Update Period' : 'Save Timetable') }}
+      </button>
+    </div>
+  </div>
+</div>

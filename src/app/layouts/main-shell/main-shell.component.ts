@@ -106,6 +106,14 @@ export class MainShellComponent implements OnInit, OnDestroy {
         { icon: 'subject', label: 'Subjects', route: '/subjects', permission: 'subjects.view' },
         { icon: 'business', label: 'Departments', route: '/departments', permission: 'departments.view' },
         {
+          icon: 'schedule',
+          label: 'Timetable',
+          route: '/timetable',
+          permission: ['timetable.view', 'timetable.create', 'timetable.manage'],
+          permissionMode: 'any',
+          roles: ['SuperAdmin', 'BranchAdmin', 'Teacher', 'Student', 'Staff']
+        },
+        {
           icon: 'assignment_turned_in',
           label: 'Assignments',
           route: '/assignments',

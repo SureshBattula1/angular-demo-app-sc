@@ -163,7 +163,7 @@ export const routes: Routes = [
         path: 'timetable',
         loadChildren: () => import('./features/timetable/timetable.routes').then(m => m.TIMETABLE_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: ['timetable.view', 'timetable.manage'], permissionMode: 'any' }
+        data: { permissions: ['timetable.view', 'timetable.create', 'timetable.manage'], permissionMode: 'any' }
       },
       {
         path: 'events',

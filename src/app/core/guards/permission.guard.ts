@@ -59,13 +59,14 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
     return true;
   }
 
-  // School SuperAdmin: dashboard, assignments, notification campaigns.
+  // School SuperAdmin: dashboard, assignments, timetable, notification campaigns.
   if (
     storedRole === 'SuperAdmin' &&
     permissions.some(
       p =>
         p === 'dashboard.view' ||
         p.startsWith('assignments.') ||
+        p.startsWith('timetable.') ||
         p.startsWith('notifications.')
     )
   ) {
@@ -79,6 +80,18 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
     permissions.some(p => p.startsWith('assignments.'))
   ) {
     return true;
+  }
+
+  const timetableViewRoles = ['SuperAdmin', 'BranchAdmin', 'Teacher', 'Student', 'Staff'];
+  const timetableManageRoles = ['SuperAdmin', 'BranchAdmin', 'Teacher', 'Staff'];
+  if (storedRole && permissions.some(p => p.startsWith('timetable.'))) {
+    const allowsView = permissions.includes('timetable.view') && timetableViewRoles.includes(storedRole);
+    const allowsWrite =
+      permissions.some(p => p === 'timetable.create' || p === 'timetable.edit' || p === 'timetable.manage') &&
+      timetableManageRoles.includes(storedRole);
+    if (allowsView || allowsWrite) {
+      return true;
+    }
   }
 
   const hasPermission = mode === 'all'
