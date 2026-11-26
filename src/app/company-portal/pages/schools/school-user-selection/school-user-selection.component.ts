@@ -170,24 +170,18 @@ export class SchoolUserSelectionComponent implements OnInit {
           const impersonatedUserData = response.data.impersonated_user;
 
           if (impersonationToken) {
-            // Store company portal token before switching
-            const companyPortalToken = localStorage.getItem('company_portal_token');
-            if (companyPortalToken) {
-              localStorage.setItem('company_portal_token_backup', companyPortalToken);
-            }
+            localStorage.removeItem('company_portal_token');
+            localStorage.removeItem('company_portal_token_backup');
 
             // Drop the previous school session so SuperAdmin does not inherit
             // stale company-portal or other-role permissions (blank dashboard).
             this.clearSchoolAppSession();
 
-            // Store impersonation token
-            localStorage.setItem('impersonation_token', impersonationToken);
+            localStorage.removeItem('impersonation_token');
+            localStorage.removeItem('auth_token');
 
             // Set flag to indicate we're in impersonation mode
             localStorage.setItem('is_impersonating', 'true');
-
-            // Switch to school auth context - set token first
-            localStorage.setItem('auth_token', impersonationToken);
 
             const fallbackUser: User = {
               id: impersonatedUserData?.id ?? user.id,
@@ -299,12 +293,9 @@ export class SchoolUserSelectionComponent implements OnInit {
     localStorage.removeItem('academic_years_list_cache');
   }
 
-  private storeImpersonatedUser(user: User): void {
-    localStorage.setItem('current_user', JSON.stringify(user));
-    const slugs = Array.isArray((user as any).permissions) ? (user as any).permissions : [];
-    if (slugs.length && slugs.every((item: unknown) => typeof item === 'string')) {
-      localStorage.setItem('user_permissions', JSON.stringify(slugs));
-    }
+  private storeImpersonatedUser(_user: User): void {
+    localStorage.removeItem('current_user');
+    localStorage.removeItem('user_permissions');
   }
 
   clearFilters(): void {

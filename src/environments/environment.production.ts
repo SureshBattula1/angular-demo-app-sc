@@ -3,7 +3,7 @@ export const environment = {
   environment: 'production',
   // apiUrl: 'https://demo.schools.api.techtrendstalks.com/api',
   // apiUrl: '/api',
-  apiUrl: 'http://localhost:8000/api',
+  apiUrl: '/api',
   appName: 'School Management System',
   version: '1.0.0',
   enableDebugTools: false,  // Disable debug tools in production

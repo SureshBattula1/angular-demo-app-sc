@@ -109,25 +109,9 @@ export class AuthService {
     private router: Router,
     private injector: Injector
   ) {
-    // Hydrate the user synchronously so route guards see the impersonated SuperAdmin
-    // immediately. Permission/branch API calls stay deferred to avoid circular DI.
-    this.hydrateUserFromStorage();
-    setTimeout(() => this.loadUserFromStorage(), 0);
-  }
-
-  private hydrateUserFromStorage(): void {
-    const token = this.getToken();
-    const userStr = localStorage.getItem(this.USER_KEY);
-    if (!token || !userStr) {
-      return;
-    }
-    try {
-      const user = JSON.parse(userStr) as User;
-      this.updateCurrentUser(user);
-      this.isAuthenticated.set(true);
-    } catch {
-      // Invalid JSON is handled when loadUserFromStorage runs.
-    }
+    localStorage.removeItem(this.TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
+    setTimeout(() => this.restoreSession(), 0);
   }
 
   /**
@@ -244,16 +228,13 @@ export class AuthService {
    * Set authentication session
    */
   private setSession(response: LoginResponse): void {
-    if (response.access_token) {
-      localStorage.setItem(this.TOKEN_KEY, response.access_token);
-    }
-    
+    localStorage.removeItem(this.TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
+
     if (response.user) {
-      const user = response.user;
-      localStorage.setItem(this.USER_KEY, JSON.stringify(user));
-      this.updateCurrentUser(user);
+      this.updateCurrentUser(response.user);
     }
-    
+
     this.isAuthenticated.set(true);
   }
 
@@ -279,61 +260,27 @@ export class AuthService {
   /**
    * Load user from local storage
    */
-  private loadUserFromStorage(): void {
-    const token = this.getToken();
-    const userStr = localStorage.getItem(this.USER_KEY);
-    
-    if (token && userStr) {
-      try {
-        const user = JSON.parse(userStr) as User;
-        this.updateCurrentUser(user);
-        this.isAuthenticated.set(true);
-        
-        // Load permissions and branches when user is loaded from storage
-        // This ensures they are available on page refresh
-        if (user && user.id) {
-          this.permissionService.loadUserPermissions(user.id).subscribe();
-          this.permissionService.loadModules().subscribe();
-          this.branchService.getAccessibleBranches().subscribe();
-        }
-      } catch {
-        // If parsing fails, try to fetch user from API (might be impersonation)
-        if (token) {
-          this.getCurrentUser().subscribe({
-            next: (response) => {
-              if (response.success && response.data) {
-                // User loaded successfully
-              } else {
-                // If fetch fails, clear session
-                this.clearSession();
-              }
-            },
-            error: () => {
-              // If API call fails, clear session
-              this.clearSession();
-            }
-          });
-        } else {
-          this.clearSession();
-        }
-      }
-    } else if (token && !userStr) {
-      // Token exists but no user data - fetch from API (impersonation scenario)
-      this.getCurrentUser().subscribe({
-        next: (response) => {
-          if (response.success && response.data) {
-            // User loaded successfully
-          } else {
-            // If fetch fails, clear session
-            this.clearSession();
+  private restoreSession(): void {
+    localStorage.removeItem(this.TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
+    this.getCurrentUser().subscribe({
+      next: (response) => {
+        if (response.success && response.data) {
+          this.isAuthenticated.set(true);
+          const user = response.data;
+          if (user.id) {
+            this.permissionService.loadUserPermissions(user.id).subscribe();
+            this.permissionService.loadModules().subscribe();
+            this.branchService.getAccessibleBranches().subscribe();
           }
-        },
-        error: () => {
-          // If API call fails, clear session
-          this.clearSession();
         }
-      });
-    }
+      },
+      error: () => {
+        this.currentUser.set(null);
+        this.currentUserSubject.next(null);
+        this.isAuthenticated.set(false);
+      }
+    });
   }
 
   /**
@@ -342,14 +289,13 @@ export class AuthService {
   private updateCurrentUser(user: User): void {
     this.currentUser.set(user);
     this.currentUserSubject.next(user);
-    localStorage.setItem(this.USER_KEY, JSON.stringify(user));
   }
 
   /**
    * Get authentication token
    */
   getToken(): string | null {
-    return localStorage.getItem(this.TOKEN_KEY);
+    return null;
   }
 
   /**
@@ -363,7 +309,7 @@ export class AuthService {
    * Check if user is authenticated
    */
   isLoggedIn(): boolean {
-    return !!this.getToken();
+    return this.isAuthenticated();
   }
 
   /**
