@@ -247,9 +247,11 @@ export class FileUploadComponent implements OnInit, OnDestroy {
 
   private generatePreview(file: File): void {
     const reader = new FileReader();
-    reader.onload = (e: any) => {
-      const safeUrl = this.sanitizer.bypassSecurityTrustUrl(e.target.result);
-      this.previewUrls.set(file, safeUrl);
+    reader.onload = (e: ProgressEvent<FileReader>) => {
+      const result = e.target?.result;
+      if (typeof result === 'string' && result.startsWith('data:image/')) {
+        this.previewUrls.set(file, this.sanitizer.bypassSecurityTrustUrl(result));
+      }
     };
     reader.readAsDataURL(file);
   }
@@ -267,7 +269,19 @@ export class FileUploadComponent implements OnInit, OnDestroy {
     if (file.file) {
       return this.previewUrls.get(file.file) || null;
     }
-    return file.file_url ? this.sanitizer.bypassSecurityTrustUrl(file.file_url) : null;
+    return file.file_url ? this.trustRemoteUrl(file.file_url) : null;
+  }
+
+  private trustRemoteUrl(value: string): SafeUrl | null {
+    try {
+      const url = new URL(value, window.location.origin);
+      if (url.protocol === 'https:' || url.protocol === 'http:' || url.protocol === 'blob:') {
+        return this.sanitizer.bypassSecurityTrustUrl(url.href);
+      }
+    } catch {
+      return null;
+    }
+    return null;
   }
 
   getFileIcon(file: FileUploadResponse['data']): string {

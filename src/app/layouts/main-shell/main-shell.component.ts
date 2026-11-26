@@ -360,13 +360,8 @@ export class MainShellComponent implements OnInit, OnDestroy {
       next: (response) => {
         if (response.success) {
           // Restore company portal token
-          const companyPortalToken = localStorage.getItem('company_portal_token_backup');
-          if (companyPortalToken) {
-            localStorage.setItem('company_portal_token', companyPortalToken);
-            localStorage.removeItem('company_portal_token_backup');
-          }
-          
-          // Clear impersonation token and flag
+          localStorage.removeItem('company_portal_token');
+          localStorage.removeItem('company_portal_token_backup');
           localStorage.removeItem('impersonation_token');
           localStorage.removeItem('auth_token');
           localStorage.removeItem('is_impersonating');
@@ -380,11 +375,8 @@ export class MainShellComponent implements OnInit, OnDestroy {
       },
       error: () => {
         // Even on error, try to restore and redirect
-        const companyPortalToken = localStorage.getItem('company_portal_token_backup');
-        if (companyPortalToken) {
-          localStorage.setItem('company_portal_token', companyPortalToken);
-          localStorage.removeItem('company_portal_token_backup');
-        }
+        localStorage.removeItem('company_portal_token');
+        localStorage.removeItem('company_portal_token_backup');
         localStorage.removeItem('impersonation_token');
         localStorage.removeItem('auth_token');
         localStorage.removeItem('is_impersonating');

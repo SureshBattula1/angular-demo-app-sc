@@ -65,9 +65,11 @@ export class ErrorHandlerService {
           type: 'warning'
         };
       } else if (error.status === 429) {
+        const retryAfter = error.headers?.get('Retry-After');
+        const wait = retryAfter ? ` Try again in ${retryAfter} seconds.` : '';
         errorMessage = {
           title: 'Too Many Requests',
-          message: error.error?.message || 'Too many requests. Please try again later.',
+          message: (error.error?.message || 'Too many requests. Please try again later.') + wait,
           type: 'warning'
         };
       } else if (error.status >= 500) {

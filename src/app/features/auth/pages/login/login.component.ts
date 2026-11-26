@@ -115,10 +115,6 @@ export class LoginComponent implements OnInit {
     return labels[fieldName] || fieldName;
   }
 
-  navigateToRegister(): void {
-    this.router.navigate(['/auth/register']);
-  }
-
   navigateToForgotPassword(): void {
     this.router.navigate(['/auth/forgot-password']);
   }

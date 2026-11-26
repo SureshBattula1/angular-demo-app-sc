@@ -115,7 +115,7 @@ export class ImpersonationService {
    * Check if impersonation token exists in storage
    */
   hasImpersonationToken(): boolean {
-    return !!localStorage.getItem('impersonation_token');
+    return localStorage.getItem('is_impersonating') === 'true';
   }
 
   /**
@@ -125,13 +125,8 @@ export class ImpersonationService {
     return this.stopImpersonation().pipe(
       tap(() => {
         // Restore company portal token
-        const companyPortalToken = localStorage.getItem('company_portal_token_backup');
-        if (companyPortalToken) {
-          localStorage.setItem('company_portal_token', companyPortalToken);
-          localStorage.removeItem('company_portal_token_backup');
-        }
-        
-        // Clear impersonation token and flag
+        localStorage.removeItem('company_portal_token');
+        localStorage.removeItem('company_portal_token_backup');
         localStorage.removeItem('impersonation_token');
         localStorage.removeItem('auth_token');
         localStorage.removeItem('is_impersonating');
