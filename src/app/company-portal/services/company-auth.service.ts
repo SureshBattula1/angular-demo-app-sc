@@ -50,15 +50,35 @@ export class CompanyAuthService {
   private currentUserSubject = new BehaviorSubject<CompanyAdmin | null>(null);
   public currentUser$ = this.currentUserSubject.asObservable();
 
+  private sessionSettled = false;
+  private markSessionReady: () => void = () => undefined;
+  private readonly sessionReady: Promise<void>;
+
   private http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/company-portal`;
 
   constructor(
     private router: Router
   ) {
+    this.sessionReady = new Promise(resolve => {
+      this.markSessionReady = () => {
+        if (!this.sessionSettled) {
+          this.sessionSettled = true;
+          resolve();
+        }
+      };
+    });
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
     this.restoreSession();
+  }
+
+  /**
+   * Resolves after the company cookie session check finishes.
+   * Guards must wait so a refresh is not treated as logged out.
+   */
+  whenReady(): Promise<void> {
+    return this.sessionReady;
   }
 
   /**
@@ -181,6 +201,7 @@ export class CompanyAuthService {
     this.currentUserSubject.next(response.user);
     this.isAuthenticated.set(true);
     this.saveUserToStorage(response.user);
+    this.markSessionReady();
   }
 
   /**
@@ -214,16 +235,22 @@ export class CompanyAuthService {
    * Load user from storage
    */
   private restoreSession(): void {
+    if (!window.location.pathname.startsWith('/company-portal')) {
+      this.markSessionReady();
+      return;
+    }
     this.me().subscribe({
       next: (response) => {
         if (response.success && (response.data || (response as { user?: CompanyAdmin }).user)) {
           this.isAuthenticated.set(true);
         }
+        this.markSessionReady();
       },
       error: () => {
         this.currentUser.set(null);
         this.currentUserSubject.next(null);
         this.isAuthenticated.set(false);
+        this.markSessionReady();
       }
     });
   }

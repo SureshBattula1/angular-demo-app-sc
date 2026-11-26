@@ -7,7 +7,7 @@
         <mat-icon>event_note</mat-icon>
         Holiday Management
       </h1>
-      <p class="subtitle">Manage school holidays and academic calendar</p>
+      <p class="subtitle">Manage campus holidays and academic calendar</p>
     </div>
     
     <div class="header-actions">
@@ -175,7 +175,7 @@
                   {{ formatDateRange(holiday) }}
                 </p>
                 <span class="upcoming-type" [style.background-color]="holiday.color || getTypeColor(holiday.type)">
-                  {{ holiday.type }}
+                  {{ holiday.type === 'School' ? 'Campus' : holiday.type }}
                 </span>
               </div>
             </div>
@@ -247,7 +247,7 @@
               </div>
               
               <span class="holiday-type-badge" [style.background-color]="holiday.color || getTypeColor(holiday.type)">
-                {{ holiday.type }}
+                {{ holiday.type === 'School' ? 'Campus' : holiday.type }}
               </span>
             </div>
 

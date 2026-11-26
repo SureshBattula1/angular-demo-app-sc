@@ -55,6 +55,15 @@ export class AuditLogListComponent implements OnInit {
   quickPreset: 'all' | 'created' | 'updated' | 'deleted' | 'auth' | 'critical' = 'all';
   searchQuery = '';
   selectedModule = '';
+  selectedCategory = '';
+  readonly actorCategories = [
+    { id: 'admin', label: 'Admin' },
+    { id: 'teacher', label: 'Teacher' },
+    { id: 'staff', label: 'Staff' },
+    { id: 'students_parents', label: 'Students & Parents' },
+    { id: 'driver', label: 'Driver' },
+    { id: 'others', label: 'Others' },
+  ];
   selectedAction = '';
   selectedSeverity = '';
   selectedBranchId: string | number | '' = '';
@@ -73,7 +82,7 @@ export class AuditLogListComponent implements OnInit {
 
   // Slide-Over Inspector Drawer
   selectedLog: AuditLogItem | null = null;
-  activeDrawerTab: 'diff' | 'timeline' | 'json' = 'diff';
+  activeDrawerTab: 'diff' | 'timeline' = 'diff';
   diffSearchTerm = '';
   diffRows: DiffRow[] = [];
 
@@ -169,6 +178,9 @@ export class AuditLogListComponent implements OnInit {
     if (this.selectedModule) {
       params['module'] = this.selectedModule;
     }
+    if (this.selectedCategory) {
+      params['actor_category'] = this.selectedCategory;
+    }
     if (this.selectedAction) {
       params['action'] = this.selectedAction;
     }
@@ -255,6 +267,7 @@ export class AuditLogListComponent implements OnInit {
   hasActiveFilters(): boolean {
     return !!(
       this.searchQuery.trim() ||
+      this.selectedCategory ||
       this.selectedModule ||
       this.selectedAction ||
       this.selectedSeverity ||
@@ -284,6 +297,7 @@ export class AuditLogListComponent implements OnInit {
   resetFilters(): void {
     this.quickPreset = 'all';
     this.searchQuery = '';
+    this.selectedCategory = '';
     this.selectedModule = '';
     this.selectedAction = '';
     this.selectedSeverity = '';
@@ -494,7 +508,12 @@ export class AuditLogListComponent implements OnInit {
       return val ? 'Yes' : 'No';
     }
     if (typeof val === 'object') {
-      return JSON.stringify(val);
+      if (Array.isArray(val)) {
+        return val.map(item => this.formatValue(item)).join(', ');
+      }
+      return Object.entries(val)
+        .map(([key, item]) => `${this.formatFieldLabel(key)}: ${this.formatValue(item)}`)
+        .join(', ');
     }
     const str = String(val);
     return str.length > 80 ? str.slice(0, 80) + '…' : str;
@@ -502,6 +521,26 @@ export class AuditLogListComponent implements OnInit {
 
   formatModuleLabel(mod: string): string {
     return (mod || 'system').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  actorCategoryLabel(role?: string | null): string {
+    const value = (role || '').toLowerCase();
+    if (['superadmin', 'branchadmin', 'admin', 'companyadmin'].includes(value)) {
+      return 'Admin';
+    }
+    if (value === 'teacher') {
+      return 'Teacher';
+    }
+    if (['staff', 'accountant', 'librarian'].includes(value)) {
+      return 'Staff';
+    }
+    if (value === 'student' || value === 'parent') {
+      return 'Students & Parents';
+    }
+    if (value === 'driver') {
+      return 'Driver';
+    }
+    return 'Others';
   }
 
   formatActionLabel(action: string): string {

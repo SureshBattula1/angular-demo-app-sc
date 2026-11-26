@@ -440,7 +440,7 @@
 
           <div class="form-row">
             <mat-form-field appearance="outline" class="form-field-half">
-              <mat-label>Previous School</mat-label>
+              <mat-label>Previous Campus</mat-label>
               <input matInput formControlName="previous_school">
               <mat-icon matPrefix>school</mat-icon>
             </mat-form-field>
@@ -454,7 +454,7 @@
 
           <div class="form-row">
             <mat-form-field appearance="outline" class="form-field-half">
-              <mat-label>School Board</mat-label>
+              <mat-label>Campus Board</mat-label>
               <mat-select formControlName="previous_school_board">
                 <mat-option [value]="null">None</mat-option>
                 <mat-option *ngFor="let board of schoolBoards" [value]="board">{{ board }}</mat-option>

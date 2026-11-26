@@ -604,6 +604,7 @@ export class TeacherFormComponent implements OnInit {
   saveTeacher(formData: any): void {
 
     
+    this.clearServerErrors();
     const request = this.isEditMode && this.teacherId
       ? this.teacherService.updateTeacher(this.teacherId, formData)
       : this.teacherService.createTeacher(formData);
@@ -614,16 +615,56 @@ export class TeacherFormComponent implements OnInit {
         if (response.success) {
           this.handleSuccess(response);
         } else {
-          this.errorHandler.showError('Failed to save teacher');
+          this.applyServerErrors(response);
           this.isLoading = false;
         }
       },
       error: (error: any) => {
         console.error('Teacher save error:', error);
-        this.errorHandler.showError(error);
+        this.applyServerErrors(error);
         this.isLoading = false;
       }
     });
+  }
+
+  private clearServerErrors(): void {
+    Object.values(this.teacherForm.controls).forEach(control => {
+      if (!control.hasError('server')) {
+        return;
+      }
+      const rest = { ...(control.errors || {}) };
+      delete rest['server'];
+      control.setErrors(Object.keys(rest).length ? rest : null);
+    });
+  }
+
+  private applyServerErrors(error: any): void {
+    const body = error?.error && typeof error.error === 'object' ? error.error : error;
+    const errors = body?.errors;
+    if (!errors || typeof errors !== 'object') {
+      this.errorHandler.showError(error?.status ? error : (body?.message || 'Failed to save teacher'));
+      return;
+    }
+
+    const messages: string[] = [];
+    Object.keys(errors).forEach(key => {
+      const list = Array.isArray(errors[key]) ? errors[key] : [String(errors[key])];
+      const text = list.filter(Boolean).join(' ');
+      if (!text) {
+        return;
+      }
+      messages.push(text);
+      const control = this.teacherForm.get(key);
+      if (control) {
+        control.setErrors({ ...(control.errors || {}), server: text });
+        control.markAsTouched();
+        control.markAsDirty();
+      }
+    });
+
+    this.isSubmitted = true;
+    this.scrollToFirstInvalidControl();
+    this.errorHandler.showError(messages.join(', ') || body?.message || 'Validation failed');
   }
 
   handleSuccess(response: any): void {
@@ -745,6 +786,10 @@ export class TeacherFormComponent implements OnInit {
       return '';
     }
     
+    if (control?.hasError('server')) {
+      return String(control.getError('server'));
+    }
+
     if (control?.hasError('required')) {
       return `${this.getFieldLabel(fieldName)} is required`;
     }

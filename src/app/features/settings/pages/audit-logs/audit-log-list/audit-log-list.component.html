@@ -11,7 +11,7 @@
           <div class="view-meta">
             <span>
               <mat-icon>shield</mat-icon>
-              School-wide activity &amp; compliance trail
+              Campus-wide activity &amp; compliance trail
             </span>
           </div>
         </div>
@@ -64,6 +64,11 @@
             <mat-icon>close</mat-icon>
           </button>
         </div>
+
+        <select class="compact-select" [(ngModel)]="selectedCategory" (change)="onFilterChange()" aria-label="Filter by category">
+          <option value="">All Categories</option>
+          <option *ngFor="let cat of actorCategories" [value]="cat.id">{{ cat.label }}</option>
+        </select>
 
         <select class="compact-select" [(ngModel)]="selectedModule" (change)="onFilterChange()" aria-label="Filter by module">
           <option value="">All Modules</option>
@@ -243,11 +248,10 @@
         <div class="row-main">
           <div class="row-headline">
             <span class="actor-name">{{ item.user_name || 'System' }}</span>
-            <span *ngIf="item.user_role" class="actor-role">{{ item.user_role }}</span>
+            <span class="actor-role">{{ actorCategoryLabel(item.user_role) }}</span>
             <span [class]="getActionPillClass(item.action)">{{ formatActionLabel(item.action) }}</span>
-            <span class="headline-target" *ngIf="item.record_label || item.auditable_id">
+            <span class="headline-target" *ngIf="item.record_label || item.auditable_type">
               {{ item.record_label || item.auditable_type }}
-              <span class="record-id" *ngIf="item.auditable_id">#{{ item.auditable_id }}</span>
             </span>
             <span class="sev-badge" *ngIf="item.severity === 'critical'">Critical</span>
             <span class="sev-badge sev-warn" *ngIf="item.severity === 'warning'">Warning</span>
@@ -358,9 +362,7 @@
     <div class="ctx-cell">
       <span class="ctx-lbl">Target Record</span>
       <span class="ctx-val">
-        {{ selectedLog.auditable_type || formatModuleLabel(selectedLog.module) }}
-        <strong *ngIf="selectedLog.auditable_id">#{{ selectedLog.auditable_id }}</strong>
-        <span *ngIf="selectedLog.record_label">({{ selectedLog.record_label }})</span>
+        {{ selectedLog.record_label || selectedLog.auditable_type || formatModuleLabel(selectedLog.module) }}
       </span>
     </div>
     <div class="ctx-cell">
@@ -390,10 +392,6 @@
         Record History
         <span class="tab-count">{{ selectedLog.entity_timeline.length }}</span>
       </button>
-      <button type="button" [class.active]="activeDrawerTab === 'json'" (click)="activeDrawerTab = 'json'">
-        <mat-icon>code</mat-icon>
-        Raw JSON
-      </button>
     </div>
 
     <div class="drawer-pivots">
@@ -403,7 +401,7 @@
         *ngIf="selectedLog.auditable_type && selectedLog.auditable_id"
         (click)="filterByEntity(selectedLog)">
         <mat-icon>filter_alt</mat-icon>
-        Filter stream by #{{ selectedLog.auditable_id }}
+        Filter stream by {{ selectedLog.record_label || 'this record' }}
       </button>
     </div>
   </div>
@@ -430,7 +428,6 @@
           <tr *ngFor="let r of filteredDrawerDiffRows()">
             <td class="field-col">
               <div class="f-label">{{ r.label }}</div>
-              <div class="f-key">{{ r.field }}</div>
             </td>
             <td class="old-col">
               <span class="val-old">{{ r.oldVal }}</span>
@@ -454,7 +451,6 @@
           <tr *ngFor="let r of filteredDrawerDiffRows()">
             <td class="field-col">
               <div class="f-label">{{ r.label }}</div>
-              <div class="f-key">{{ r.field }}</div>
             </td>
             <td class="new-col">
               <span class="val-new">{{ r.newVal }}</span>
@@ -475,7 +471,6 @@
           <tr *ngFor="let r of filteredDrawerDiffRows()">
             <td class="field-col">
               <div class="f-label">{{ r.label }}</div>
-              <div class="f-key">{{ r.field }}</div>
             </td>
             <td class="old-col">
               <span class="val-old">{{ r.oldVal }}</span>
@@ -505,20 +500,5 @@
       </div>
     </div>
 
-    <!-- TAB 3: RAW JSON -->
-    <div *ngIf="activeDrawerTab === 'json'" class="raw-json-pane">
-      <div *ngIf="selectedLog.old_values">
-        <h5>Old Values (Before)</h5>
-        <pre>{{ selectedLog.old_values | json }}</pre>
-      </div>
-      <div *ngIf="selectedLog.new_values">
-        <h5>New Values (After)</h5>
-        <pre>{{ selectedLog.new_values | json }}</pre>
-      </div>
-      <div>
-        <h5>Request Telemetry</h5>
-        <pre>{{ { uuid: selectedLog.uuid, method: selectedLog.request_method, url: selectedLog.request_url, status: selectedLog.status_code, duration_ms: selectedLog.duration_ms, device: selectedLog.device_info, signature_hash: selectedLog.signature_hash } | json }}</pre>
-      </div>
-    </div>
   </div>
 </aside>

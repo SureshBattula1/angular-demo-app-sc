@@ -53,7 +53,7 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
   const userPermissions = permissionService.userPermissions();
   const hasToken = authService.isLoggedIn();
 
-  // Hard reload (Access School / impersonation) hydrates the user on the next tick.
+  // Hard reload (Access Campus / impersonation) hydrates the user on the next tick.
   // Allow the shell to render until permissions arrive instead of leaving a blank outlet.
   if (hasToken && (!user || userPermissions.length === 0)) {
     return true;

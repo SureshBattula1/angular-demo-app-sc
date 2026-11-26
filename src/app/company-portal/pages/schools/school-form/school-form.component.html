@@ -4,10 +4,10 @@
     <mat-card-header>
       <mat-card-title>
         <mat-icon class="header-icon">{{ isEditMode ? 'edit' : 'add_business' }}</mat-icon>
-        {{ isEditMode ? 'Edit School' : 'Create New School' }}
+        {{ isEditMode ? 'Edit Campus' : 'Create New Campus' }}
       </mat-card-title>
       <mat-card-subtitle>
-        {{ isEditMode ? 'Update school information' : 'Add a new school to the system' }}
+        {{ isEditMode ? 'Update campus information' : 'Add a new campus to the system' }}
       </mat-card-subtitle>
     </mat-card-header>
 
@@ -44,8 +44,8 @@
 
           <div class="form-row">
             <mat-form-field appearance="outline" class="form-field-half">
-              <mat-label>School Name</mat-label>
-              <input matInput formControlName="name" placeholder="Enter school name">
+              <mat-label>Campus Name</mat-label>
+              <input matInput formControlName="name" placeholder="Enter campus name">
               <mat-icon matPrefix>school</mat-icon>
               <mat-error *ngIf="schoolForm.get('name')?.invalid && schoolForm.get('name')?.touched">
                 {{ getErrorMessage('name') }}
@@ -53,7 +53,7 @@
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="form-field-half">
-              <mat-label>School Code</mat-label>
+              <mat-label>Campus Code</mat-label>
               <input matInput formControlName="code" placeholder="e.g., SCH001" [readonly]="isEditMode">
               <mat-icon matPrefix>qr_code</mat-icon>
               <mat-error *ngIf="schoolForm.get('code')?.invalid && schoolForm.get('code')?.touched">
@@ -176,7 +176,7 @@
             <mat-icon>badge</mat-icon>
             Branch Admin Login
           </h3>
-          <p class="section-hint">Principal email and this password are the Branch Admin login for the school app.</p>
+          <p class="section-hint">Principal email and this password are the Branch Admin login for the campus app.</p>
 
           <div class="form-row">
             <mat-form-field appearance="outline" class="form-field-half">
@@ -233,7 +233,7 @@
             <mat-icon>admin_panel_settings</mat-icon>
             Super Admin Login
           </h3>
-          <p class="section-hint">This account is the school Super Admin. Email must differ from the Branch Admin email.</p>
+          <p class="section-hint">This account is the campus Super Admin. Email must differ from the Branch Admin email.</p>
 
           <div class="form-row">
             <mat-form-field appearance="outline" class="form-field-half">
@@ -294,7 +294,7 @@
               <mat-label>Role</mat-label>
               <input matInput value="Super Admin" readonly>
               <mat-icon matPrefix>badge</mat-icon>
-              <mat-hint>Always Super Admin when creating a school</mat-hint>
+              <mat-hint>Always Super Admin when creating a campus</mat-hint>
             </mat-form-field>
           </div>
         </div>
@@ -335,7 +335,7 @@
         [disabled]="isLoading || schoolForm.invalid">
         <mat-spinner *ngIf="isLoading" diameter="20" class="spinner-inline"></mat-spinner>
         <mat-icon *ngIf="!isLoading">{{ isEditMode ? 'save' : 'add' }}</mat-icon>
-        <span>{{ isEditMode ? 'Update School' : 'Create School' }}</span>
+        <span>{{ isEditMode ? 'Update Campus' : 'Create Campus' }}</span>
       </button>
     </mat-card-actions>
   </mat-card>

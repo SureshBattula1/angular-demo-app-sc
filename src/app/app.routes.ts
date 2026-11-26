@@ -118,6 +118,12 @@ export const routes: Routes = [
         data: { permissions: 'holidays.view' }
       },
       {
+        path: 'id-cards',
+        loadChildren: () => import('./features/id-cards/id-cards.routes').then(m => m.ID_CARD_ROUTES),
+        canActivate: [permissionGuard],
+        data: { permissions: ['id_cards.view', 'id_cards.verify'], permissionMode: 'any' }
+      },
+      {
         path: 'fees',
         loadChildren: () => import('./features/fees/fees.routes').then(m => m.FEES_ROUTES),
         canActivate: [permissionGuard],

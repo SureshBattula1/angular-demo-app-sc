@@ -6,16 +6,15 @@ export const authGuard: CanActivateFn = (route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  
-  if (authService.isLoggedIn()) {
-    return true;
-  }
+  return authService.whenReady().then(() => {
+    if (authService.isLoggedIn()) {
+      return true;
+    }
 
-  // Store the attempted URL for redirecting
-  router.navigate(['/auth/login'], {
-    queryParams: { returnUrl: state.url }
+    router.navigate(['/auth/login'], {
+      queryParams: { returnUrl: state.url }
+    });
+    return false;
   });
-  
-  return false;
 };
 

@@ -34,15 +34,6 @@ export class BranchFormComponent implements OnInit {
 
   hideBranchAdminPassword = true;
   
-  // Dropdown options
-  branchTypes = [
-    { value: 'HeadOffice', label: 'Head Office' },
-    { value: 'RegionalOffice', label: 'Regional Office' },
-    { value: 'School', label: 'School' },
-    { value: 'Campus', label: 'Campus' },
-    { value: 'SubBranch', label: 'Sub Branch' }
-  ];
-  
   statusOptions = [
     { value: 'Active', label: 'Active' },
     { value: 'Inactive', label: 'Inactive' },

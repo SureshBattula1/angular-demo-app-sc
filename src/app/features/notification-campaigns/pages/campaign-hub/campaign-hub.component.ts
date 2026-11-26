@@ -14,9 +14,7 @@ import {
   NotificationCampaignService
 } from '../../services/notification-campaign.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
-import { BranchService } from '../../../branches/services/branch.service';
 import { BranchService as BranchAccessService } from '../../../../core/services/branch.service';
-import { canShowBranchSelector, resolveDefaultBranchId } from '../../../../core/utils/branch-selection.util';
 import { GradeService } from '../../../grades/services/grade.service';
 import { SectionService } from '../../../sections/services/section.service';
 import { DoughnutChartComponent, DoughnutChartData } from '../../../../shared/components/charts/doughnut-chart/doughnut-chart.component';
@@ -316,7 +314,6 @@ export class CampaignHubComponent implements OnInit {
   constructor(
     private campaigns: NotificationCampaignService,
     private errorHandler: ErrorHandlerService,
-    private branchService: BranchService,
     private branchAccess: BranchAccessService,
     private gradeService: GradeService,
     private sectionService: SectionService,
@@ -876,29 +873,21 @@ export class CampaignHubComponent implements OnInit {
   }
 
   private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchAccess.getAccessibleBranches().subscribe({
       next: response => {
-        this.branches = response.data || [];
-        this.canSelectBranch = canShowBranchSelector({
-          can_select_branch: response.can_select_branch ?? this.branchAccess.canSelectBranch(),
-          user_branch_id: response.user_branch_id ?? this.branchAccess.getUserBranchId()
-        });
-        const branchOptions = this.branches.map(branch => ({
-          value: String(branch.id),
-          label: branch.name
-        }));
-        this.setBranchOptions(branchOptions);
-        if (!this.canSelectBranch) {
-          const locked = resolveDefaultBranchId(
-            {
-              can_select_branch: false,
-              user_branch_id: response.user_branch_id ?? this.branchAccess.getUserBranchId()
-            },
-            this.branches
-          );
-          if (locked) {
-            this.dashboardBranchId = locked;
-            this.filters = { ...this.filters, branch_id: locked };
+        this.branches = (response.data || []).map(branch => ({ id: branch.id, name: branch.name }));
+        this.canSelectBranch = response.can_select_branch === true;
+        if (this.canSelectBranch) {
+          this.setBranchOptions(this.branches.map(branch => ({
+            value: String(branch.id),
+            label: branch.name
+          })));
+        } else {
+          this.hideBranchSearch();
+          const locked = response.user_branch_id;
+          if (locked !== null && locked !== undefined && String(locked).trim() !== '') {
+            this.dashboardBranchId = String(locked);
+            this.filters = { ...this.filters, branch_id: String(locked) };
           }
         }
         this.syncAdvancedSearchBranchContext();
@@ -906,6 +895,12 @@ export class CampaignHubComponent implements OnInit {
         this.load();
       }
     });
+  }
+
+  private hideBranchSearch(): void {
+    for (const config of this.hubSearchConfigs()) {
+      config.fields = config.fields.filter(item => item.key !== 'branch_id');
+    }
   }
 
   private hubSearchConfigs(): AdvancedSearchConfig[] {

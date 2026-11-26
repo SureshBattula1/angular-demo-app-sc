@@ -8,6 +8,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTableModule } from '@angular/material/table';
+import { HttpClient } from '@angular/common/http';
 import { InvoiceService } from '../../services/invoice.service';
 import { Invoice } from '../../../../core/models/invoice.model';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
@@ -37,7 +38,8 @@ export class InvoiceViewComponent implements OnInit {
     private invoiceService: InvoiceService,
     private router: Router,
     private route: ActivatedRoute,
-    private errorHandler: ErrorHandlerService
+    private errorHandler: ErrorHandlerService,
+    private http: HttpClient
   ) {}
 
   ngOnInit(): void {
@@ -64,6 +66,21 @@ export class InvoiceViewComponent implements OnInit {
 
   onPrint(): void {
     window.print();
+  }
+
+  onDownload(): void {
+    if (!this.invoice) return;
+    this.http.get(`/api/invoices/${this.invoice.id}/print.pdf`, { responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `invoice-${this.invoice?.invoice_number || 'download'}.pdf`;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => this.errorHandler.showError('Could not download the invoice')
+    });
   }
 
   onBack(): void {

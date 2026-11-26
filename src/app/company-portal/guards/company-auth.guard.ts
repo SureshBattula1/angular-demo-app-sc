@@ -6,13 +6,15 @@ export const companyAuthGuard: CanActivateFn = (route, state) => {
   const companyAuthService = inject(CompanyAuthService);
   const router = inject(Router);
 
-  if (companyAuthService.checkAuth()) {
-    return true;
-  }
+  return companyAuthService.whenReady().then(() => {
+    if (companyAuthService.checkAuth()) {
+      return true;
+    }
 
-  router.navigate(['/company-portal/login'], {
-    queryParams: { returnUrl: state.url }
+    router.navigate(['/company-portal/login'], {
+      queryParams: { returnUrl: state.url }
+    });
+    return false;
   });
-  return false;
 };
 

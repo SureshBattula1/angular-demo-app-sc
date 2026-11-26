@@ -49,7 +49,7 @@
                   <span *ngIf="isGradeAlreadyExists(grade.value)" style="color: #999;"> (Already exists)</span>
                 </mat-option>
               </mat-optgroup>
-              <mat-optgroup label="Middle School (6-8)">
+              <mat-optgroup label="Middle (6-8)">
                 <mat-option 
                   *ngFor="let grade of getAvailableGradeOptions().slice(9, 12)" 
                   [value]="grade.value"
@@ -198,7 +198,7 @@
             </div>
             <ul class="tips-list">
               <li><strong>Step 1:</strong> Select a grade from the dropdown above</li>
-              <li><strong>Standard Grades:</strong> Choose from PlaySchool to Grade 12</li>
+              <li><strong>Standard Grades:</strong> Choose from Play Group to Grade 12</li>
               <li><strong>Custom Grade:</strong> Select "Custom" to create a unique grade</li>
               <li><strong>Already Existing:</strong> Grades that are already created are marked and disabled</li>
               <li><strong>Auto-Fill:</strong> When you select a standard grade, all fields are filled automatically</li>

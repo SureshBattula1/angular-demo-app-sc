@@ -162,7 +162,7 @@ export class SchoolUserSelectionComponent implements OnInit {
   impersonateUser(user: User): void {
     this.impersonating = true;
 
-    this.impersonationService.startImpersonation(user.id, `Accessing school: ${this.data.schoolName}`).subscribe({
+    this.impersonationService.startImpersonation(user.id, `Accessing campus: ${this.data.schoolName}`).subscribe({
       next: (response) => {
         if (response.success && response.data) {
           // Store impersonation token

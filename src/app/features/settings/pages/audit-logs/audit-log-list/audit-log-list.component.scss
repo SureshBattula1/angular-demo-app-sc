@@ -1172,29 +1172,6 @@
   }
 }
 
-.raw-json-pane {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-
-  h5 {
-    margin: 0 0 4px;
-    font-size: 11.5px;
-    text-transform: uppercase;
-    color: #475569;
-  }
-
-  pre {
-    margin: 0;
-    background: #0f172a;
-    color: #e2e8f0;
-    padding: 12px;
-    border-radius: 8px;
-    font-size: 11.5px;
-    overflow-x: auto;
-  }
-}
-
 .text-right {
   text-align: right;
 }

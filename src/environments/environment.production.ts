@@ -4,7 +4,7 @@ export const environment = {
   // apiUrl: 'https://demo.schools.api.techtrendstalks.com/api',
   // apiUrl: '/api',
   apiUrl: '/api',
-  appName: 'School Management System',
+  appName: 'Education Management System',
   version: '1.0.0',
   enableDebugTools: false,  // Disable debug tools in production
   logLevel: 'error'

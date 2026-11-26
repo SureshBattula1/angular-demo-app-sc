@@ -63,6 +63,7 @@
               *ngIf="showBranchSelector">
               <mat-label>Branch</mat-label>
               <mat-select [(ngModel)]="branchId" (selectionChange)="onBranchChange()">
+                <mat-option value="">Select branch</mat-option>
                 <mat-option *ngFor="let branch of branches" [value]="'' + branch.id">{{ branch.name }}</mat-option>
               </mat-select>
             </mat-form-field>
@@ -482,7 +483,7 @@
           No holiday configured for this date at this branch. Pick another date with an active holiday.
         </p>
         <p class="state-msg" *ngIf="isHolidaysModule && branchId && !loadingClasses && hasSelectableSectionsForDate">
-          Holiday on this date — select sections to notify.
+          Holiday on this date — select sections, and at least one teacher below.
         </p>
         <p class="state-msg muted" *ngIf="isAssignmentsModule && branchId && !loadingClasses && !classGroups.length">
           No assignments were published on this date. Try another date.
@@ -673,6 +674,30 @@
 
       <div
         class="branch-people-section custom-audience-block"
+        *ngIf="step === 1 && isHolidaysModule && branchId">
+        <header class="custom-block-head branch-people-head">
+          <mat-icon>school</mat-icon>
+          <div>
+            <h3>Teachers</h3>
+            <p>Required. These teachers also receive the holiday notification.</p>
+          </div>
+        </header>
+        <p class="state-msg muted" *ngIf="loadingStaff">Loading teachers…</p>
+        <p class="state-msg muted" *ngIf="!loadingStaff && !holidayTeacherGroup?.people?.length">
+          No active teachers found for this branch.
+        </p>
+        <div class="staff-groups-grid" *ngIf="!loadingStaff && holidayTeacherGroup as teachers">
+          <app-staff-group-picker
+            [label]="teachers.label"
+            [people]="teachers.people"
+            [selectedIds]="selectedIdsForStaffGroup(teachers.key)"
+            (selectedIdsChange)="onStaffGroupSelectionChange(teachers.key, $event)">
+          </app-staff-group-picker>
+        </div>
+      </div>
+
+      <div
+        class="branch-people-section custom-audience-block"
         *ngIf="step === 1 && branchId && (isStudentAttendanceTab || isCustomModule)">
         <header class="custom-block-head branch-people-head">
           <mat-icon>groups</mat-icon>
@@ -751,9 +776,9 @@
         </div>
 
         <div class="staff-template-row" *ngIf="selectedStaffUserIds.length > 0 && !isCustomModule">
-          <p class="state-msg">Staff template ({{ selectedStaffUserIds.length }} selected)</p>
+          <p class="state-msg">{{ isHolidaysModule ? 'Teacher' : 'Staff' }} template ({{ selectedStaffUserIds.length }} selected)</p>
           <mat-form-field appearance="outline" class="compact-field" subscriptSizing="dynamic">
-            <mat-label>Staff message template</mat-label>
+            <mat-label>{{ isHolidaysModule ? 'Teacher message template' : 'Staff message template' }}</mat-label>
             <mat-select [(ngModel)]="staffTemplateId">
               <mat-option [value]="null">Select template</mat-option>
               <mat-option *ngFor="let template of templates" [value]="template.id">{{ template.name }}</mat-option>

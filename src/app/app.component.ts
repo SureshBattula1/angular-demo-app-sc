@@ -20,5 +20,5 @@ import { GlobalLoaderOverlayComponent } from './shared/components/app-loader/glo
   ]
 })
 export class AppComponent {
-  title = 'School Management System';
+  title = 'Management System';
 }

@@ -35,6 +35,15 @@ export class LoginComponent implements OnInit {
     
     // Get return url from route parameters or default to '/dashboard'
     this.returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/dashboard';
+    if (this.returnUrl.startsWith('/auth/')) {
+      this.returnUrl = '/dashboard';
+    }
+
+    this.authService.whenReady().then(() => {
+      if (this.authService.isLoggedIn()) {
+        this.router.navigateByUrl(this.returnUrl);
+      }
+    });
   }
 
   private initForm(): void {

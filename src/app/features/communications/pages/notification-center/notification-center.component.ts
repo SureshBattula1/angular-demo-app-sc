@@ -69,7 +69,6 @@ export class NotificationCenterComponent implements OnInit, OnDestroy {
   inbox: AppNotification[] = [];
   sent: AppNotification[] = [];
   unreadCount = 0;
-  inboxTotal = 0;
   inboxPage = 1;
   inboxHasMore = false;
   canCompose = false;
@@ -193,7 +192,6 @@ export class NotificationCenterComponent implements OnInit, OnDestroy {
       next: res => {
         const batch = res.data || [];
         this.inbox = reset ? batch : [...this.inbox, ...batch];
-        this.inboxTotal = res.meta?.total ?? this.inbox.length;
         this.inboxHasMore = !!res.meta?.has_more_pages;
         this.loading = false;
         this.loadingMore = false;

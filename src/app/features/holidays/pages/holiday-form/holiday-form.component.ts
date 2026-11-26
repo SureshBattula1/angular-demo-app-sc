@@ -54,7 +54,7 @@ export class HolidayFormComponent implements OnInit {
   holidayTypes = [
     { value: 'National', label: 'National Holiday', color: '#FF5733' },
     { value: 'State', label: 'State Holiday', color: '#FFA500' },
-    { value: 'School', label: 'School Holiday', color: '#3498DB' },
+    { value: 'School', label: 'Campus Holiday', color: '#3498DB' },
     { value: 'Optional', label: 'Optional Holiday', color: '#9B59B6' },
     { value: 'Restricted', label: 'Restricted Holiday', color: '#95A5A6' }
   ];

@@ -87,7 +87,7 @@
           <div class="grid" *ngIf="form.get('create_account')?.value">
             <mat-form-field appearance="outline">
               <mat-label>Login Email Address</mat-label>
-              <input matInput formControlName="email" type="email" placeholder="e.g. driver.ramesh@school.com">
+              <input matInput formControlName="email" type="email" placeholder="e.g. driver.ramesh@campus.com">
               <mat-icon matSuffix>email</mat-icon>
               <mat-error *ngIf="form.get('email')?.hasError('email')">Please enter a valid email address</mat-error>
             </mat-form-field>

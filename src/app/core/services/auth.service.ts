@@ -63,6 +63,11 @@ export class AuthService {
   private currentUserSubject = new BehaviorSubject<User | null>(null);
   public currentUser$ = this.currentUserSubject.asObservable();
 
+  private authEpoch = 0;
+  private sessionSettled = false;
+  private markSessionReady: () => void = () => undefined;
+  private readonly sessionReady: Promise<void>;
+
   // Lazy getters to avoid circular dependency
   private _permissionService?: PermissionService;
   private get permissionService(): PermissionService {
@@ -109,9 +114,25 @@ export class AuthService {
     private router: Router,
     private injector: Injector
   ) {
+    this.sessionReady = new Promise(resolve => {
+      this.markSessionReady = () => {
+        if (!this.sessionSettled) {
+          this.sessionSettled = true;
+          resolve();
+        }
+      };
+    });
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
     setTimeout(() => this.restoreSession(), 0);
+  }
+
+  /**
+   * Resolves after the cookie session check finishes.
+   * Route guards must wait so a hard reload (virtual login) is not treated as logged out.
+   */
+  whenReady(): Promise<void> {
+    return this.sessionReady;
   }
 
   /**
@@ -228,6 +249,7 @@ export class AuthService {
    * Set authentication session
    */
   private setSession(response: LoginResponse): void {
+    this.authEpoch++;
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
 
@@ -236,6 +258,7 @@ export class AuthService {
     }
 
     this.isAuthenticated.set(true);
+    this.markSessionReady();
   }
 
   /**
@@ -254,17 +277,28 @@ export class AuthService {
     this.userPreferenceService.clearCache();
     this.academicYearContext.clearCache();
 
-    this.router.navigate(['/auth/login']);
+    if (!window.location.pathname.startsWith('/company-portal')) {
+      this.router.navigate(['/auth/login']);
+    }
   }
 
   /**
    * Load user from local storage
    */
   private restoreSession(): void {
+    if (window.location.pathname.startsWith('/company-portal')) {
+      this.markSessionReady();
+      return;
+    }
+    const epoch = this.authEpoch;
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
     this.getCurrentUser().subscribe({
       next: (response) => {
+        if (epoch !== this.authEpoch) {
+          this.markSessionReady();
+          return;
+        }
         if (response.success && response.data) {
           this.isAuthenticated.set(true);
           const user = response.data;
@@ -274,11 +308,17 @@ export class AuthService {
             this.branchService.getAccessibleBranches().subscribe();
           }
         }
+        this.markSessionReady();
       },
       error: () => {
+        if (epoch !== this.authEpoch) {
+          this.markSessionReady();
+          return;
+        }
         this.currentUser.set(null);
         this.currentUserSubject.next(null);
         this.isAuthenticated.set(false);
+        this.markSessionReady();
       }
     });
   }

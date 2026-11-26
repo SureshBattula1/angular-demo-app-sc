@@ -9,9 +9,8 @@ import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { filter, finalize } from 'rxjs/operators';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
-import { BranchService } from '../../../branches/services/branch.service';
 import { BranchService as BranchAccessService } from '../../../../core/services/branch.service';
-import { canShowBranchSelector, resolveDefaultBranchId } from '../../../../core/utils/branch-selection.util';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import {
   SmsTemplatesManageDialogComponent
@@ -176,8 +175,8 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
   constructor(
     private route: ActivatedRoute,
     private router: Router,
-    private branchService: BranchService,
     private branchAccess: BranchAccessService,
+    private auth: AuthService,
     private campaigns: NotificationCampaignService,
     private errorHandler: ErrorHandlerService
   ) {}
@@ -189,17 +188,26 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.module = this.route.snapshot.paramMap.get('module') || 'attendance';
     this.clampEventDateToPolicy();
-    this.branchService.getBranches().subscribe({
+    this.branchAccess.getAccessibleBranches().subscribe({
       next: response => {
-        this.branches = (response.data || []).map((branch: { id: string | number; name: string }) => ({
+        this.branches = (response.data || []).map(branch => ({
           id: branch.id,
           name: branch.name
         }));
-        this.canSelectBranch = canShowBranchSelector({
-          can_select_branch: response.can_select_branch ?? this.branchAccess.canSelectBranch(),
-          user_branch_id: response.user_branch_id ?? this.branchAccess.getUserBranchId()
-        });
-        this.applyDefaultBranchSelection(false);
+        const superAdmin = this.auth.currentUser()?.role === 'SuperAdmin';
+        this.canSelectBranch = superAdmin && response.can_select_branch === true;
+        if (this.canSelectBranch) {
+          this.branchId = '';
+          return;
+        }
+        const locked = response.user_branch_id;
+        if (locked === null || locked === undefined || String(locked).trim() === '') {
+          return;
+        }
+        this.branchId = String(locked);
+        this.reloadBranchTemplates();
+        this.loadClasses();
+        this.loadStaffOptions();
       },
       error: error => this.errorHandler.showError(error)
     });
@@ -269,6 +277,12 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
 
   get isHolidaysModule(): boolean {
     return this.module === 'holidays';
+  }
+
+  get holidayTeacherGroup():
+    | { key: string; label: string; people: { user_id: number; name: string; subtitle: string }[] }
+    | undefined {
+    return this.staffGroups.find(group => group.key === 'teachers');
   }
 
   get isAssignmentsModule(): boolean {
@@ -851,29 +865,6 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
       },
       error: error => this.errorHandler.showError(error)
     });
-  }
-
-  /** Auto-select branch for teachers/admins; SuperAdmin keeps the dropdown. */
-  private applyDefaultBranchSelection(triggerChange: boolean): void {
-    const next = resolveDefaultBranchId(
-      {
-        can_select_branch: this.canSelectBranch,
-        user_branch_id: this.branchAccess.getUserBranchId()
-      },
-      this.branches,
-      this.branchId
-    );
-    if (!next || next === this.branchId) {
-      return;
-    }
-    this.branchId = next;
-    if (triggerChange) {
-      this.onBranchChange();
-    } else {
-      this.reloadBranchTemplates();
-      this.loadClasses();
-      this.loadStaffOptions();
-    }
   }
 
   private pruneTemplateSelections(): void {
@@ -1760,6 +1751,14 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
     } else {
       const hasSections = this.selectedTargets().length > 0;
       const hasStaff = this.selectedStaffUserIds.length > 0;
+      if (this.isHolidaysModule && !hasSections) {
+        this.errorHandler.showError('Select at least one class section.');
+        return;
+      }
+      if (this.isHolidaysModule && this.selectedIdsForStaffGroup('teachers').length === 0) {
+        this.errorHandler.showError('Select at least one teacher.');
+        return;
+      }
       if (!hasSections && !hasStaff) {
         const hint = this.isCustomModule
           ? 'Select at least one student section or branch team group (teachers, admins, staff, accounts).'
@@ -1948,6 +1947,17 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
       if (hasSections && Object.keys(map).length === 0) {
         this.errorHandler.showError('Map at least one status to a template.');
         return;
+      }
+      if (this.isHolidaysModule && !hasSections) {
+        this.errorHandler.showError('Select at least one class section.');
+        return;
+      }
+      if (this.isHolidaysModule && this.selectedIdsForStaffGroup('teachers').length === 0) {
+        this.errorHandler.showError('Select at least one teacher.');
+        return;
+      }
+      if (this.isHolidaysModule && !this.staffTemplateId && map['announcement']) {
+        this.staffTemplateId = map['announcement'];
       }
       if (hasStaff && !this.staffTemplateId && !this.isCustomModule) {
         this.errorHandler.showError('Select a staff template.');
@@ -2560,6 +2570,13 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
       const messageTemplate = templateMap['message'];
       if (messageTemplate) {
         this.staffTemplateId = messageTemplate;
+      }
+    }
+
+    if (this.isHolidaysModule && this.selectedStaffUserIds.length > 0 && !this.staffTemplateId) {
+      const announcement = templateMap['announcement'];
+      if (announcement) {
+        this.staffTemplateId = announcement;
       }
     }
 

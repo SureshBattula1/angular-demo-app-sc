@@ -2,14 +2,14 @@
   <header class="notif-app__header">
     <div class="notif-app__intro">
       <h1>Inbox</h1>
-      <p class="notif-app__subtitle">Alerts and messages from your school, in one place.</p>
+      <p class="notif-app__subtitle">Alerts and messages from your campus, in one place.</p>
       <div class="notif-app__metrics" *ngIf="activeTab === 'inbox'">
         <button type="button" class="metric-link" [class.metric-link--active]="inboxFilter === 'unread'" (click)="setInboxFilter('unread')">
           <strong>{{ unreadCount }}</strong> unread
         </button>
         <span class="metric-sep" aria-hidden="true"></span>
         <button type="button" class="metric-link" [class.metric-link--active]="inboxFilter === 'all'" (click)="setInboxFilter('all')">
-          <strong>{{ inboxTotal }}</strong> total
+          All
         </button>
       </div>
     </div>

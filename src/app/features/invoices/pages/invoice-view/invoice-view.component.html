@@ -21,7 +21,7 @@
     <div class="info-section printable">
       <div class="info-block">
         <h3>From:</h3>
-        <p><strong>{{ invoice.branch?.name || 'School Name' }}</strong></p>
+        <p><strong>{{ invoice.branch?.name || 'Campus Name' }}</strong></p>
         <p class="small">Branch Code: {{ invoice.branch?.code }}</p>
       </div>
 
@@ -120,6 +120,9 @@
       </button>
       <button mat-button (click)="onPrint()">
         <mat-icon>print</mat-icon> Print
+      </button>
+      <button mat-button (click)="onDownload()">
+        <mat-icon>download</mat-icon> Download
       </button>
       <button mat-raised-button *ngIf="invoice.status === 'Draft'" (click)="onSend()">
         <mat-icon>send</mat-icon> Send

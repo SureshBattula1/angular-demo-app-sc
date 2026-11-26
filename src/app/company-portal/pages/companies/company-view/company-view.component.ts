@@ -54,7 +54,7 @@ import { GlobalLoadingService } from '../../../../core/services/global-loading.s
         <div class="stat-icon schools"><mat-icon>school</mat-icon></div>
         <div class="stat-details">
           <div class="stat-value">{{ schoolsCount }}</div>
-          <div class="stat-label">Total Schools</div>
+          <div class="stat-label">Total Campuses</div>
           <div class="stat-sub-label" *ngIf="activeSchoolsCount > 0">{{ activeSchoolsCount }} active</div>
         </div>
       </mat-card-content>
@@ -97,7 +97,7 @@ import { GlobalLoadingService } from '../../../../core/services/global-loading.s
     </mat-card>
     <mat-card class="detail-card" *ngIf="schoolsList.length > 0">
       <mat-card-header>
-        <mat-card-title><mat-icon>school</mat-icon> Schools</mat-card-title>
+        <mat-card-title><mat-icon>school</mat-icon> Campuses</mat-card-title>
       </mat-card-header>
       <mat-card-content>
         <div class="schools-list">

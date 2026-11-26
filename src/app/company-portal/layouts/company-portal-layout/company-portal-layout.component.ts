@@ -56,7 +56,7 @@ export class CompanyPortalLayoutComponent implements OnInit, OnDestroy {
 
   readonly navItems: CompanyPortalNavItem[] = [
     { route: '/company-portal/dashboard', icon: 'dashboard', label: 'Dashboard', exact: true },
-    { route: '/company-portal/schools', icon: 'school', label: 'Schools', exact: false },
+    { route: '/company-portal/schools', icon: 'school', label: 'Campuses', exact: false },
     { route: '/company-portal/companies', icon: 'business', label: 'Companies', exact: false },
     { route: '/company-portal/impersonation', icon: 'person_search', label: 'Virtual Onboarding', exact: false }
   ];

@@ -17,7 +17,7 @@
               Reviewed
             </span>
           </div>
-          <h2 *ngIf="!isCampaign()">{{ item.title || 'Notification' }}</h2>
+          <h2>{{ item.title || 'Notification' }}</h2>
           <p class="detail-hero__time" *ngIf="sentAtLabel()">
             <mat-icon>schedule</mat-icon>
             {{ sentAtLabel() | date: 'medium' }}

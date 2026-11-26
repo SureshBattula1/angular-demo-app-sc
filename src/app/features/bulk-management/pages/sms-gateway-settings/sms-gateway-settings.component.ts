@@ -124,7 +124,7 @@ export class SmsGatewaySettingsComponent implements OnInit, OnChanges {
 
   /** Test SMS (uses saved credentials via API). */
   testTo = '';
-  testMessage = 'Test SMS from school management.';
+  testMessage = 'Test SMS from campus management.';
   testSending = false;
 
   constructor(

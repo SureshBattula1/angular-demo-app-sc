@@ -458,16 +458,19 @@ $sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
   .sidenav-brand {
     display: flex;
     align-items: center;
+    justify-content: center;
     min-height: 56px;
-    margin: 0 8px 12px 2px;
-    padding: 4px 18px 14px 0;
+    margin: 0 0 12px;
+    padding: 4px 8px 14px;
     border-bottom: 1px solid color-mix(in srgb, #94a3b8 18%, transparent);
     text-decoration: none;
     overflow: hidden;
   }
 
   .brand-logo-wrap {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
     max-width: 200px;
     height: 58px;
@@ -476,12 +479,12 @@ $sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   .brand-logo {
     display: block;
-    width: 210px;
-    max-width: none;
-    height: 62px;
-    margin: -2px 0 0 -2px;
+    width: 100%;
+    max-width: 200px;
+    height: 58px;
+    margin: 0 auto;
     object-fit: contain;
-    object-position: left center;
+    object-position: center;
   }
 
   .sidenav-pin {
@@ -696,13 +699,13 @@ $sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .brand-logo {
-      width: 92px;
-      height: 58px;
+      width: 40px;
+      height: 40px;
       max-width: none;
       margin: 0;
       object-fit: cover;
-      object-position: 4% 22%;
-      transform: translate(-8px, -10px);
+      object-position: 18% 30%;
+      transform: none;
     }
 
     .sidenav-nav,

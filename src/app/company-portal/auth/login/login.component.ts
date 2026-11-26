@@ -43,10 +43,11 @@ export class LoginComponent implements OnInit {
       password: ['', [Validators.required, Validators.minLength(8)]]
     });
 
-    // Redirect if already authenticated
-    if (this.companyAuthService.checkAuth()) {
-      this.router.navigate(['/company-portal/dashboard']);
-    }
+    this.companyAuthService.whenReady().then(() => {
+      if (this.companyAuthService.checkAuth()) {
+        this.router.navigate(['/company-portal/dashboard']);
+      }
+    });
   }
 
   onSubmit(): void {

@@ -682,6 +682,15 @@ body.global-loader-active app-loader:not(app-global-loader-overlay app-loader) {
    Ensures containers expand fluidly to full width (not restricted to fixed max-widths)
    across all pages and when the sidebar is collapsed or hidden.
    ========================================================================== */
+.notification-detail-dialog-panel .mat-mdc-dialog-container,
+.notification-detail-dialog-panel .mat-mdc-dialog-surface {
+  background: #ffffff !important;
+  color: #1a1a1a;
+  border-radius: 20px !important;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.16) !important;
+  padding: 0 !important;
+}
+
 .view-container,
 .page-container,
 .dashboard-container,

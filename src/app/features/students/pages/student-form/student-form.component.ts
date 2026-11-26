@@ -598,12 +598,18 @@ export class StudentFormComponent implements OnInit {
       delete formData.profile_picture;
     }
 
+    this.clearServerErrors();
     const request = this.isEditMode && this.studentId
       ? this.studentCrudService.updateStudent(this.studentId, formData)
       : this.studentCrudService.createStudent(formData);
 
     request.subscribe({
       next: (response) => {
+        if (!response.success) {
+          this.isLoading = false;
+          this.applyServerErrors(response);
+          return;
+        }
         if (response.success) {
           // Get the student ID from response (backend returns student_id for create, id for update)
           const responseData = response.data as any;
@@ -653,9 +659,49 @@ export class StudentFormComponent implements OnInit {
       },
       error: (error) => {
         this.isLoading = false;
-        this.errorHandler.showError(error);
+        this.applyServerErrors(error);
       }
     });
+  }
+
+  private clearServerErrors(): void {
+    Object.values(this.studentForm.controls).forEach(control => {
+      if (!control.hasError('server')) {
+        return;
+      }
+      const rest = { ...(control.errors || {}) };
+      delete rest['server'];
+      control.setErrors(Object.keys(rest).length ? rest : null);
+    });
+  }
+
+  private applyServerErrors(error: any): void {
+    const body = error?.error && typeof error.error === 'object' ? error.error : error;
+    const errors = body?.errors;
+    if (!errors || typeof errors !== 'object') {
+      this.errorHandler.showError(error?.status ? error : (body?.message || 'Failed to save student'));
+      return;
+    }
+
+    const messages: string[] = [];
+    Object.keys(errors).forEach(key => {
+      const list = Array.isArray(errors[key]) ? errors[key] : [String(errors[key])];
+      const text = list.filter(Boolean).join(' ');
+      if (!text) {
+        return;
+      }
+      messages.push(text);
+      const control = this.studentForm.get(key);
+      if (control) {
+        control.setErrors({ ...(control.errors || {}), server: text });
+        control.markAsTouched();
+        control.markAsDirty();
+      }
+    });
+
+    const firstInvalid = document.querySelector('.mat-form-field-invalid');
+    firstInvalid?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    this.errorHandler.showError(messages.join(', ') || body?.message || 'Validation failed');
   }
 
   onCancel(): void {
@@ -672,6 +718,10 @@ export class StudentFormComponent implements OnInit {
   getErrorMessage(fieldName: string): string {
     const control = this.studentForm.get(fieldName);
     
+    if (control?.hasError('server')) {
+      return String(control.getError('server'));
+    }
+
     if (control?.hasError('required')) {
       return `${this.getFieldLabel(fieldName)} is required`;
     }

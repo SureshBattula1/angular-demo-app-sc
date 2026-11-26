@@ -2,7 +2,7 @@
   <div mat-dialog-title class="dialog-header">
     <mat-icon class="header-icon">person_search</mat-icon>
     <div class="header-content">
-      <h2>Access School</h2>
+      <h2>Access Campus</h2>
       <p class="school-name">{{ data.schoolName }}</p>
     </div>
   </div>
@@ -52,7 +52,7 @@
 
     <div *ngIf="!loading && allUsers.length === 0" class="empty-state">
       <mat-icon class="empty-icon">people_outline</mat-icon>
-      <p>No users available for this school</p>
+      <p>No users available for this campus</p>
     </div>
 
     <div *ngIf="!loading && filteredUsers.length === 0 && allUsers.length > 0" class="empty-state">
@@ -65,7 +65,7 @@
     </div>
 
     <div *ngIf="!loading && filteredUsers.length > 0" class="users-list">
-      <p class="list-description">Select a user to access the school:</p>
+      <p class="list-description">Select a user to access the campus:</p>
       
       <div class="user-cards">
         <mat-card 

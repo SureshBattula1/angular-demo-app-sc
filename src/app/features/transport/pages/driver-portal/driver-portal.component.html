@@ -863,7 +863,7 @@
 
       <div class="form-group">
         <label>Duty Remarks / Notes (Optional)</label>
-        <textarea [(ngModel)]="dutyRemarksInput" rows="3" placeholder="e.g. Morning school transit run, bus fueled"></textarea>
+        <textarea [(ngModel)]="dutyRemarksInput" rows="3" placeholder="e.g. Morning campus transit run, bus fueled"></textarea>
       </div>
     </div>
 
@@ -904,7 +904,7 @@
             <mat-icon>wb_sunny</mat-icon>
             <div class="radio-info">
               <strong>Morning Pickup</strong>
-              <span>Students board from stops to school</span>
+              <span>Students board from stops to campus</span>
             </div>
           </label>
           <label class="radio-card" [class.selected]="newTripType === 'Drop'">
@@ -912,7 +912,7 @@
             <mat-icon>nights_stay</mat-icon>
             <div class="radio-info">
               <strong>Afternoon Drop</strong>
-              <span>Students drop from school to stops</span>
+              <span>Students drop from campus to stops</span>
             </div>
           </label>
         </div>
