@@ -42,6 +42,7 @@ export interface EditablePeriodRow {
   duration_minutes: number;
   subject_id: string | number | '';
   teacher_id: string | number | '';
+  teacherAutoHinted?: boolean;
   room_number: string;
   is_active: boolean;
 }
@@ -49,6 +50,10 @@ export interface EditablePeriodRow {
 interface OptionItem {
   id: string | number;
   label: string;
+}
+
+interface TeacherOptionItem extends OptionItem {
+  teacherRecordId?: string | number | null;
 }
 
 @Component({
@@ -90,8 +95,11 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
 
   // Dropdown catalogs for Period Rows
   subjects: OptionItem[] = [];
-  teachers: OptionItem[] = [];
-  private subjectTeacherHint = new Map<string, string | number>();
+  teachers: TeacherOptionItem[] = [];
+  private fetchedTeachers: TeacherOptionItem[] = [];
+  private extraSlotTeachers = new Map<string, TeacherOptionItem>();
+  private subjectTeacherHint = new Map<string, string>();
+  private subjectDefaultTeacherHint = new Map<string, string>();
 
   // Operation Mode: Weekly Default vs Day-to-Day
   scheduleMode: TimetableScheduleMode = 'weekly';
@@ -195,6 +203,68 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
   private nextUid(): string {
     this.uidCounter += 1;
     return `period_${Date.now()}_${this.uidCounter}`;
+  }
+
+  readonly compareOptionIds = (a: unknown, b: unknown): boolean =>
+    String(a ?? '') === String(b ?? '');
+
+  trackByRowUid(_index: number, row: EditablePeriodRow): string {
+    return row.uid;
+  }
+
+  private extractSlotTeacherUserId(slot: Timetable): string {
+    const rawId = slot.teacher?.id ?? slot.teacher_id;
+    return rawId != null && String(rawId).trim() !== '' ? String(rawId) : '';
+  }
+
+  private registerSlotTeachers(slots: Timetable[]): void {
+    for (const slot of slots) {
+      const uid = this.extractSlotTeacherUserId(slot);
+      if (!uid || !slot.teacher) {
+        continue;
+      }
+      const name = (
+        slot.teacher.full_name ||
+        `${slot.teacher.first_name || ''} ${slot.teacher.last_name || ''}`.trim()
+      ).trim();
+      if (!name) {
+        continue;
+      }
+      const emp = slot.teacher.employee_id ? ` (${slot.teacher.employee_id})` : '';
+      this.extraSlotTeachers.set(uid, {
+        id: uid,
+        teacherRecordId: null,
+        label: `${name}${emp}`
+      });
+    }
+    this.syncTeachersCatalog();
+  }
+
+  private syncTeachersCatalog(): void {
+    const merged: TeacherOptionItem[] = [...this.fetchedTeachers];
+    const seen = new Set(merged.map(t => String(t.id)));
+    for (const [uid, item] of this.extraSlotTeachers.entries()) {
+      if (!seen.has(uid)) {
+        merged.push(item);
+        seen.add(uid);
+      }
+    }
+    this.teachers = merged;
+  }
+
+  private resolveTeacherWriteFields(teacherId: string | number | ''): {
+    teacher_id: string | number | null;
+    teacher_record_id: string | number | null;
+  } {
+    const normalized = teacherId != null ? String(teacherId).trim() : '';
+    if (!normalized) {
+      return { teacher_id: null, teacher_record_id: null };
+    }
+    const matched = this.teachers.find(t => String(t.id) === normalized);
+    return {
+      teacher_id: matched ? matched.id : normalized,
+      teacher_record_id: matched?.teacherRecordId ?? null
+    };
   }
 
   private getNextWorkingDateIso(): string {
@@ -330,12 +400,14 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
             start_time: start,
             end_time: end,
             duration_minutes: dur,
-            subject_id: slot.subject_id ?? '',
-            teacher_id: slot.teacher_id ?? '',
+            subject_id: slot.subject_id != null ? String(slot.subject_id) : '',
+            teacher_id: this.extractSlotTeacherUserId(slot),
+            teacherAutoHinted: false,
             room_number: slot.room_number || '',
             is_active: slot.is_active !== false
           };
 
+          this.registerSlotTeachers([slot]);
           this.loadBranchScopedResources(slot.grade, slot.section, false);
           this.loading = false;
         },
@@ -394,32 +466,69 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
   }
 
   private loadTeachers(): void {
-    const params: Record<string, unknown> = { per_page: 250 };
+    const params: Record<string, unknown> = {};
     if (this.branchId) {
       params['branch_id'] = this.branchId;
     }
-    this.teacherService
-      .getTeachers(params)
+
+    this.timetableService
+      .getTeacherOptions(params)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: res => {
-          const raw = res.data;
-          const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
-          this.teachers = list.map((t: Record<string, unknown>) => {
-            const userObj = (t['user'] as Record<string, unknown> | undefined) || undefined;
-            const userName = userObj
-              ? `${userObj['first_name'] || ''} ${userObj['last_name'] || ''}`.trim()
-              : '';
-            const name =
-              userName ||
-              String(t['full_name'] || `${t['first_name'] || ''} ${t['last_name'] || ''}`).trim();
-            const emp = t['employee_id'] ? ` (${t['employee_id']})` : '';
-            const resolvedUserId = (t['user_id'] ?? userObj?.['id'] ?? t['id']) as string | number;
-            return {
-              id: resolvedUserId,
-              label: `${name || 'Teacher'}${emp}`
-            };
-          });
+          const list = Array.isArray(res.data) ? res.data : [];
+          this.fetchedTeachers = list
+            .filter(t => (t.user_id ?? t.id) != null && String(t.user_id ?? t.id).trim() !== '')
+            .map(t => ({
+              id: String(t.user_id ?? t.id),
+              teacherRecordId: t.teacher_record_id ?? null,
+              label:
+                t.label ||
+                `${t.full_name || `${t.first_name || ''} ${t.last_name || ''}`.trim() || 'Teacher'}${
+                  t.employee_id ? ` (${t.employee_id})` : ''
+                }`
+            }));
+          this.syncTeachersCatalog();
+        },
+        error: () => {
+          const fallbackParams: Record<string, unknown> = { per_page: 250, is_active: true };
+          if (this.branchId) {
+            fallbackParams['branch_id'] = this.branchId;
+          }
+          this.teacherService
+            .getTeachers(fallbackParams)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+              next: res => {
+                const raw = res.data;
+                const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
+                const mapped: TeacherOptionItem[] = [];
+                for (const t of list as Record<string, unknown>[]) {
+                  if (t['deleted_at']) {
+                    continue;
+                  }
+                  const userObj = (t['user'] as Record<string, unknown> | undefined) || undefined;
+                  const resolvedUserId = t['user_id'] ?? userObj?.['id'];
+                  if (resolvedUserId == null || String(resolvedUserId).trim() === '') {
+                    continue;
+                  }
+                  const userName = userObj
+                    ? `${userObj['first_name'] || ''} ${userObj['last_name'] || ''}`.trim()
+                    : '';
+                  const name =
+                    userName ||
+                    String(t['full_name'] || `${t['first_name'] || ''} ${t['last_name'] || ''}`).trim();
+                  const emp = t['employee_id'] ? ` (${t['employee_id']})` : '';
+                  mapped.push({
+                    id: String(resolvedUserId),
+                    teacherRecordId: (t['id'] as string | number | undefined) ?? null,
+                    label: `${name || 'Teacher'}${emp}`
+                  });
+                }
+                this.fetchedTeachers = mapped;
+                this.syncTeachersCatalog();
+              }
+            });
         }
       });
   }
@@ -438,12 +547,18 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
       .subscribe({
         next: res => {
           const list = Array.isArray(res.data) ? res.data : [];
-          this.subjects = list
-            .filter(s => s.is_active !== false)
-            .map(s => ({
-              id: s.id,
-              label: s.code ? `${s.name} (${s.code})` : s.name
-            }));
+          this.subjectDefaultTeacherHint.clear();
+          const activeList = list.filter(s => s.is_active !== false);
+          for (const s of activeList) {
+            const defaultTeacherId = s.teacher?.id ?? s.teacher_id;
+            if (s.id != null && defaultTeacherId != null && String(defaultTeacherId).trim() !== '') {
+              this.subjectDefaultTeacherHint.set(String(s.id), String(defaultTeacherId));
+            }
+          }
+          this.subjects = activeList.map(s => ({
+            id: String(s.id),
+            label: s.code ? `${s.name} (${s.code})` : s.name
+          }));
         }
       });
   }
@@ -496,11 +611,14 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: res => {
+            const nestedSubjects = (res.data as Record<string, unknown> | undefined)?.['subjects'];
             const assigned = Array.isArray(res.subjects)
               ? res.subjects
-              : Array.isArray(res.data)
-                ? res.data
-                : [];
+              : Array.isArray(nestedSubjects)
+                ? nestedSubjects
+                : Array.isArray(res.data)
+                  ? res.data
+                  : [];
             this.subjectTeacherHint.clear();
             const mappedSubjects: OptionItem[] = [];
 
@@ -508,12 +626,13 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
               const subj = item.subject || item;
               const subjId = item.subject_id ?? subj?.id;
               if (subjId != null) {
-                if (item.teacher_id != null) {
-                  this.subjectTeacherHint.set(String(subjId), item.teacher_id);
+                const assignedTeacherId = item.teacher?.id ?? item.teacher_id;
+                if (assignedTeacherId != null && String(assignedTeacherId).trim() !== '') {
+                  this.subjectTeacherHint.set(String(subjId), String(assignedTeacherId));
                 }
                 const subjName = subj?.name || `Subject #${subjId}`;
                 const subjCode = subj?.code ? ` (${subj.code})` : '';
-                mappedSubjects.push({ id: subjId, label: `${subjName}${subjCode}` });
+                mappedSubjects.push({ id: String(subjId), label: `${subjName}${subjCode}` });
               }
             }
 
@@ -683,6 +802,8 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
     };
 
     if (rows.length > 0) {
+      this.registerSlotTeachers(rows);
+
       const sampleActive = rows.find(r => Array.isArray(r.active_days) && r.active_days.length > 0);
       if (sampleActive?.active_days) {
         for (const d of this.weekdays) {
@@ -707,8 +828,9 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
             start_time: start,
             end_time: end,
             duration_minutes: r.duration_minutes || this.computeMinutesDiff(start, end) || 45,
-            subject_id: r.subject_id ?? '',
-            teacher_id: r.teacher_id ?? '',
+            subject_id: r.subject_id != null ? String(r.subject_id) : '',
+            teacher_id: this.extractSlotTeacherUserId(r),
+            teacherAutoHinted: false,
             room_number: r.room_number || '',
             is_active: r.is_active !== false
           });
@@ -741,6 +863,7 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
 
   private populateDailyFromApi(rows: Timetable[]): void {
     if (rows.length > 0) {
+      this.registerSlotTeachers(rows);
       const mapped = rows
         .map(r => {
           const start = (r.start_time || '08:30').slice(0, 5);
@@ -752,8 +875,9 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
             start_time: start,
             end_time: end,
             duration_minutes: r.duration_minutes || this.computeMinutesDiff(start, end) || 45,
-            subject_id: r.subject_id ?? '',
-            teacher_id: r.teacher_id ?? '',
+            subject_id: r.subject_id != null ? String(r.subject_id) : '',
+            teacher_id: this.extractSlotTeacherUserId(r),
+            teacherAutoHinted: false,
             room_number: r.room_number || '',
             is_active: r.is_active !== false
           };
@@ -795,6 +919,7 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
               `No Default Weekly periods found for ${this.derivedDailyWeekday}. Add periods manually below.`
             );
           } else {
+            this.registerSlotTeachers(rows);
             this.dailyPeriods = rows
               .sort((a, b) => Number(a.period_number) - Number(b.period_number))
               .map((r, idx) => {
@@ -807,8 +932,9 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
                   start_time: start,
                   end_time: end,
                   duration_minutes: r.duration_minutes || this.computeMinutesDiff(start, end) || 45,
-                  subject_id: r.subject_id ?? '',
-                  teacher_id: r.teacher_id ?? '',
+                  subject_id: r.subject_id != null ? String(r.subject_id) : '',
+                  teacher_id: this.extractSlotTeacherUserId(r),
+                  teacherAutoHinted: false,
                   room_number: r.room_number || '',
                   is_active: true
                 };
@@ -853,6 +979,7 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
         duration_minutes: row.duration_minutes,
         subject_id: row.subject_id,
         teacher_id: row.teacher_id,
+        teacherAutoHinted: row.teacherAutoHinted,
         room_number: row.room_number,
         is_active: row.is_active
       }));
@@ -892,6 +1019,7 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
       duration_minutes: safeDuration,
       subject_id: '',
       teacher_id: '',
+      teacherAutoHinted: false,
       room_number: this.defaultSectionRoom || '',
       is_active: true
     };
@@ -950,12 +1078,33 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
   }
 
   onSubjectSelect(row: EditablePeriodRow): void {
-    if (!row.teacher_id && row.subject_id) {
-      const hintedTeacher = this.subjectTeacherHint.get(String(row.subject_id));
-      if (hintedTeacher != null) {
-        row.teacher_id = hintedTeacher;
+    if (!row.subject_id) {
+      if (row.teacherAutoHinted) {
+        row.teacher_id = '';
+        row.teacherAutoHinted = false;
+      }
+      return;
+    }
+
+    if (!row.teacher_id || row.teacherAutoHinted) {
+      const subjKey = String(row.subject_id);
+      const hintedTeacher =
+        this.subjectTeacherHint.get(subjKey) ?? this.subjectDefaultTeacherHint.get(subjKey);
+      if (hintedTeacher != null && hintedTeacher !== '') {
+        row.teacher_id = String(hintedTeacher);
+        row.teacherAutoHinted = true;
+      } else if (row.teacherAutoHinted) {
+        row.teacher_id = '';
+        row.teacherAutoHinted = false;
       }
     }
+  }
+
+  onTeacherSelect(row: EditablePeriodRow): void {
+    row.teacherAutoHinted = false;
+    row.teacher_id = row.teacher_id != null && String(row.teacher_id).trim() !== ''
+      ? String(row.teacher_id)
+      : '';
   }
 
   private computeMinutesDiff(start: string, end: string): number {
@@ -1021,6 +1170,7 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
     const selectedYear = this.academicYears.find(
       y => String(y.id) === String(this.academicYearId)
     );
+    const teacherFields = this.resolveTeacherWriteFields(row.teacher_id);
     const payload: TimetableWritePayload = {
       branch_id: this.branchId,
       grade: this.grade,
@@ -1037,7 +1187,8 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
       end_time: row.end_time,
       duration_minutes: Number(row.duration_minutes) || null,
       subject_id: row.subject_id,
-      teacher_id: row.teacher_id || null,
+      teacher_id: teacherFields.teacher_id,
+      teacher_record_id: teacherFields.teacher_record_id,
       room_number: row.room_number.trim() || null,
       is_active: row.is_active
     };
@@ -1083,6 +1234,7 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
             );
             return;
           }
+          const teacherFields = this.resolveTeacherWriteFields(r.teacher_id);
           periods.push({
             id: r.id ?? null,
             day,
@@ -1091,7 +1243,8 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
             end_time: r.end_time,
             duration_minutes: Number(r.duration_minutes) || null,
             subject_id: r.subject_id,
-            teacher_id: r.teacher_id || null,
+            teacher_id: teacherFields.teacher_id,
+            teacher_record_id: teacherFields.teacher_record_id,
             room_number: r.room_number.trim() || null,
             is_active: r.is_active
           });
@@ -1118,6 +1271,7 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
           );
           return;
         }
+        const teacherFields = this.resolveTeacherWriteFields(r.teacher_id);
         periods.push({
           id: r.id ?? null,
           day: this.derivedDailyWeekday,
@@ -1126,7 +1280,8 @@ export class TimetableFormComponent implements OnInit, OnDestroy {
           end_time: r.end_time,
           duration_minutes: Number(r.duration_minutes) || null,
           subject_id: r.subject_id,
-          teacher_id: r.teacher_id || null,
+          teacher_id: teacherFields.teacher_id,
+          teacher_record_id: teacherFields.teacher_record_id,
           room_number: r.room_number.trim() || null,
           is_active: r.is_active
         });

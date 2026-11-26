@@ -310,32 +310,59 @@ export class TimetableListComponent implements OnInit, OnDestroy {
   }
 
   private loadTeachersForSearch(branchId?: string | number | null): void {
-    const params: Record<string, unknown> = { per_page: 200 };
+    const params: Record<string, unknown> = {};
     if (branchId) {
       params['branch_id'] = branchId;
     }
-    this.teacherService.getTeachers(params).subscribe({
+    this.timetableService.getTeacherOptions(params).subscribe({
       next: response => {
-        const raw = response.data;
-        const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
+        const list = Array.isArray(response.data) ? response.data : [];
         const teacherOptions: SearchOption[] = [
           { value: 'unassigned', label: 'Unassigned (No Teacher)' },
-          ...list.map((t: Record<string, unknown>) => {
-            const userObj = (t['user'] as Record<string, unknown> | undefined) || undefined;
-            const userName = userObj
-              ? `${userObj['first_name'] || ''} ${userObj['last_name'] || ''}`.trim()
-              : '';
-            const name =
-              userName ||
-              String(t['full_name'] || `${t['first_name'] || ''} ${t['last_name'] || ''}`).trim();
-            const emp = t['employee_id'] ? ` (${t['employee_id']})` : '';
-            return {
-              value: t['user_id'] ?? userObj?.['id'] ?? t['id'],
-              label: `${name || 'Teacher'}${emp}`
-            };
-          })
+          ...list
+            .filter(t => (t.user_id ?? t.id) != null && String(t.user_id ?? t.id).trim() !== '')
+            .map(t => ({
+              value: String(t.user_id ?? t.id),
+              label:
+                t.label ||
+                `${t.full_name || `${t.first_name || ''} ${t.last_name || ''}`.trim() || 'Teacher'}${
+                  t.employee_id ? ` (${t.employee_id})` : ''
+                }`
+            }))
         ];
         this.setFieldOptions('teacher_id', teacherOptions);
+      },
+      error: () => {
+        const fallbackParams: Record<string, unknown> = { per_page: 200, is_active: true };
+        if (branchId) {
+          fallbackParams['branch_id'] = branchId;
+        }
+        this.teacherService.getTeachers(fallbackParams).subscribe({
+          next: response => {
+            const raw = response.data;
+            const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
+            const teacherOptions: SearchOption[] = [
+              { value: 'unassigned', label: 'Unassigned (No Teacher)' },
+              ...(list as Record<string, unknown>[])
+                .filter(t => !t['deleted_at'] && (t['user_id'] ?? (t['user'] as Record<string, unknown> | undefined)?.['id']) != null)
+                .map(t => {
+                  const userObj = (t['user'] as Record<string, unknown> | undefined) || undefined;
+                  const userName = userObj
+                    ? `${userObj['first_name'] || ''} ${userObj['last_name'] || ''}`.trim()
+                    : '';
+                  const name =
+                    userName ||
+                    String(t['full_name'] || `${t['first_name'] || ''} ${t['last_name'] || ''}`).trim();
+                  const emp = t['employee_id'] ? ` (${t['employee_id']})` : '';
+                  return {
+                    value: String(t['user_id'] ?? userObj?.['id']),
+                    label: `${name || 'Teacher'}${emp}`
+                  };
+                })
+            ];
+            this.setFieldOptions('teacher_id', teacherOptions);
+          }
+        });
       }
     });
   }

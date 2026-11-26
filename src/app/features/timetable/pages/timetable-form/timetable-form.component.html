@@ -54,7 +54,10 @@
     <div class="context-grid">
       <div class="form-field">
         <label>Academic Year <span class="req">*</span></label>
-        <select [(ngModel)]="academicYearId" (ngModelChange)="!isEditSingleMode && loadExistingClassSchedule()">
+        <select
+          [(ngModel)]="academicYearId"
+          [compareWith]="compareOptionIds"
+          (ngModelChange)="!isEditSingleMode && loadExistingClassSchedule()">
           <option *ngFor="let y of academicYears" [ngValue]="y.id">
             {{ y.name }}{{ y.is_current ? ' (Current)' : '' }}
           </option>
@@ -65,9 +68,10 @@
         <label>Branch <span class="req">*</span></label>
         <select
           [(ngModel)]="branchId"
+          [compareWith]="compareOptionIds"
           [disabled]="isBranchLocked"
           (ngModelChange)="onBranchChange()">
-          <option value="" disabled>Select Branch</option>
+          <option [ngValue]="''" disabled>Select Branch</option>
           <option *ngFor="let b of branches" [ngValue]="b.id">{{ b.label }}</option>
         </select>
       </div>
@@ -286,7 +290,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let row of activeEditorRows; let i = index">
+          <tr *ngFor="let row of activeEditorRows; let i = index; trackBy: trackByRowUid">
             <td class="col-period">
               <ng-container *ngIf="!isEditSingleMode; else singlePeriodInputTpl">
                 <span class="seq-badge">#{{ row.period_number }}</span>
@@ -329,8 +333,9 @@
             <td class="col-subject">
               <select
                 [(ngModel)]="row.subject_id"
+                [compareWith]="compareOptionIds"
                 (ngModelChange)="onSubjectSelect(row)">
-                <option value="">Select Subject</option>
+                <option [ngValue]="''">Select Subject</option>
                 <option *ngFor="let subj of subjects" [ngValue]="subj.id">
                   {{ subj.label }}
                 </option>
@@ -338,8 +343,11 @@
             </td>
 
             <td class="col-teacher">
-              <select [(ngModel)]="row.teacher_id">
-                <option value="">Unassigned (Optional)</option>
+              <select
+                [(ngModel)]="row.teacher_id"
+                [compareWith]="compareOptionIds"
+                (ngModelChange)="onTeacherSelect(row)">
+                <option [ngValue]="''">Unassigned (Optional)</option>
                 <option *ngFor="let t of teachers" [ngValue]="t.id">
                   {{ t.label }}
                 </option>

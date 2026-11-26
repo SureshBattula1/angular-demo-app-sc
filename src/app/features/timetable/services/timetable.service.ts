@@ -35,6 +35,19 @@ export interface TimetableTeacherRef {
   employee_id?: string;
 }
 
+export interface TimetableTeacherOption {
+  id: string | number;
+  user_id: string | number;
+  teacher_record_id?: string | number | null;
+  first_name?: string;
+  last_name?: string;
+  full_name?: string;
+  employee_id?: string | null;
+  category_type?: string | null;
+  designation?: string | null;
+  label: string;
+}
+
 export interface TimetableBranchRef {
   id: string | number;
   name: string;
@@ -114,6 +127,7 @@ export interface TimetableWritePayload {
   duration_minutes?: number | null;
   subject_id: string | number;
   teacher_id?: string | number | null;
+  teacher_record_id?: string | number | null;
   room_number?: string | null;
   is_active?: boolean;
   notes?: string | null;
@@ -128,6 +142,7 @@ export interface TimetableBulkPeriodItem {
   duration_minutes?: number | null;
   subject_id: string | number;
   teacher_id?: string | number | null;
+  teacher_record_id?: string | number | null;
   room_number?: string | null;
   is_active?: boolean;
   notes?: string | null;
@@ -185,6 +200,10 @@ export class TimetableService {
 
   getTimetables(params?: Record<string, unknown>): Observable<ApiResponse<Timetable[]>> {
     return this.apiService.get<Timetable[]>(this.ENDPOINT, params);
+  }
+
+  getTeacherOptions(params?: Record<string, unknown>): Observable<ApiResponse<TimetableTeacherOption[]>> {
+    return this.apiService.get<TimetableTeacherOption[]>(`${this.ENDPOINT}/teacher-options`, params);
   }
 
   getTimetableClasses(params?: Record<string, unknown>): Observable<ApiResponse<TimetableClassSummary[]>> {
