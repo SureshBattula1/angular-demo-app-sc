@@ -1,4 +1,4 @@
-import { Injectable, signal, Injector, inject } from '@angular/core';
+import { Injectable, signal, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { Observable, BehaviorSubject, tap, map } from 'rxjs';
@@ -25,6 +25,8 @@ export interface CompanyAdmin {
 export interface CompanyLoginCredentials {
   email: string;
   password: string;
+  captcha_id?: string;
+  captcha_code?: string;
 }
 
 export interface CompanyLoginResponse extends ApiResponse<CompanyAdmin> {
@@ -85,7 +87,10 @@ export class CompanyAuthService {
    * Company Admin Login - Separate from school user login
    */
   login(credentials: CompanyLoginCredentials): Observable<CompanyLoginResponse> {
-    return this.http.post<any>(`${this.baseUrl}/login`, credentials, { withCredentials: true }).pipe(
+    return this.http.post<any>(`${this.baseUrl}/login`, credentials, {
+      withCredentials: true,
+      headers: { 'X-Client': 'web' }
+    }).pipe(
       map(response => {
         // Handle both ApiResponse format and direct response format
         if (response.success && response.data) {
@@ -110,7 +115,7 @@ export class CompanyAuthService {
         return response as CompanyLoginResponse;
       }),
       tap(response => {
-        if (response.success && response.user) {
+        if (response.success && response.access_token && response.user) {
           this.setSession(response);
         }
       })

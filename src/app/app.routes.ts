@@ -29,6 +29,11 @@ export const routes: Routes = [
           )
       },
       {
+        path: 'profile',
+        loadComponent: () =>
+          import('./features/profile/pages/profile/profile.component').then(m => m.ProfileComponent)
+      },
+      {
         path: 'dashboard',
         loadChildren: () => import('./features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
         canActivate: [permissionGuard],
@@ -103,7 +108,9 @@ export const routes: Routes = [
       },
       {
         path: 'leaves',
-        loadChildren: () => import('./features/leaves/leaves.routes').then(m => m.leavesRoutes)
+        loadChildren: () => import('./features/leaves/leaves.routes').then(m => m.leavesRoutes),
+        canActivate: [permissionGuard],
+        data: { permissions: ['leaves.view', 'leaves.create'], permissionMode: 'any' }
       },
       {
         path: 'accounts',
@@ -181,7 +188,11 @@ export const routes: Routes = [
         path: 'notification-campaigns',
         loadChildren: () => import('./features/notification-campaigns/notification-campaigns.routes').then(m => m.NOTIFICATION_CAMPAIGN_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: ['notifications.view', 'notifications.create'], permissionMode: 'any' }
+        data: {
+          permissions: ['notifications.view', 'notifications.create'],
+          permissionMode: 'any',
+          roles: ['SuperAdmin', 'BranchAdmin', 'Teacher', 'Staff']
+        }
       },
       {
         path: 'communications',
@@ -201,7 +212,12 @@ export const routes: Routes = [
           import('./features/settings/pages/audit-logs/audit-log-list/audit-log-list.component').then(
             m => m.AuditLogListComponent
           ),
-        canActivate: [authGuard]
+        canActivate: [permissionGuard],
+        data: {
+          permissions: ['audit_logs.view', 'settings.view'],
+          permissionMode: 'any',
+          roles: ['SuperAdmin', 'BranchAdmin']
+        }
       },
       {
         // Full-width global people search (hideSidebar keeps the header but drops the sidebar)

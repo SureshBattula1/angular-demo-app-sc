@@ -117,11 +117,10 @@ export class ApiService {
     });
   }
 
-  private requestExtras(options?: ApiRequestOptions): { headers?: Record<string, string>; context?: HttpContext } {
-    const extras: { headers?: Record<string, string>; context?: HttpContext } = {};
-    if (options?.headers) {
-      extras.headers = options.headers;
-    }
+    private requestExtras(options?: ApiRequestOptions): { headers?: Record<string, string>; context?: HttpContext } {
+    const extras: { headers?: Record<string, string>; context?: HttpContext } = {
+      headers: { 'X-Client': 'web', ...(options?.headers ?? {}) },
+    };
     if (options?.loader !== undefined) {
       const loader: LoaderRequestOptions = options.loader === false ? { silent: true } : options.loader;
       extras.context = new HttpContext().set(GLOBAL_LOADER, loader);

@@ -472,7 +472,7 @@
         <button mat-button type="button" (click)="cancel()" [disabled]="saving">
           Cancel
         </button>
-        <button mat-raised-button color="primary" type="submit" [disabled]="saving" class="submit-btn">
+        <button mat-raised-button color="primary" type="submit" [disabled]="saving || form.invalid" class="submit-btn">
           <mat-spinner diameter="18" *ngIf="saving"></mat-spinner>
           <mat-icon *ngIf="!saving">{{ isEdit ? 'save' : 'add' }}</mat-icon>
           <span>{{ isEdit ? 'Update Book' : 'Create Book' }}</span>
@@ -608,7 +608,7 @@
           <button mat-button type="button" (click)="closeQuickAdd()" [disabled]="savingQuickAdd">
             Cancel
           </button>
-          <button mat-raised-button color="primary" type="submit" [disabled]="savingQuickAdd">
+          <button mat-raised-button color="primary" type="submit" [disabled]="savingQuickAdd || quickAddForm.invalid">
             <mat-spinner diameter="16" *ngIf="savingQuickAdd"></mat-spinner>
             <span *ngIf="!savingQuickAdd">Save & Select</span>
           </button>

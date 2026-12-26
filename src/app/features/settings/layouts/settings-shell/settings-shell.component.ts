@@ -155,7 +155,7 @@ export class SettingsShellComponent implements OnInit, OnDestroy {
   }
   
   onProfile(): void {
-    this.router.navigate(['/profile']);
+    void this.router.navigateByUrl('/profile');
   }
   
   onSettings(): void {

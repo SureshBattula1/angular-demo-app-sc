@@ -30,6 +30,10 @@ export class LoginComponent implements OnInit {
   errorMessage = '';
   hidePassword = true;
   currentYear = new Date().getFullYear();
+  captchaRequired = false;
+  captchaImage = '';
+  captchaId = '';
+  captchaCode = '';
 
   constructor(
     private fb: FormBuilder,
@@ -54,26 +58,39 @@ export class LoginComponent implements OnInit {
     if (this.loginForm.invalid) {
       return;
     }
+    if (this.captchaRequired && this.captchaCode.trim() === '') {
+      this.errorMessage = 'Enter the characters in the image before trying again.';
+      return;
+    }
 
     this.isLoading = true;
     this.errorMessage = '';
 
     const credentials: CompanyLoginCredentials = {
       email: this.loginForm.value.email,
-      password: this.loginForm.value.password
+      password: this.loginForm.value.password,
+      captcha_id: this.captchaId || undefined,
+      captcha_code: this.captchaCode || undefined
     };
 
     this.companyAuthService.login(credentials).subscribe({
       next: (response) => {
-        if (response.success) {
+        this.isLoading = false;
+        if (response.success && response.access_token) {
           this.router.navigate(['/company-portal/dashboard']);
-        } else {
-          this.errorMessage = response.message || 'Login failed';
-          this.isLoading = false;
+          return;
         }
+        this.errorMessage = response.message || 'Login failed';
       },
       error: (error) => {
-        this.errorMessage = error.error?.message || 'An error occurred during login';
+        const body = error.error ?? {};
+        this.errorMessage = body.message || 'An error occurred during login';
+        if (body.captcha_required) {
+          this.captchaRequired = true;
+          this.captchaImage = body.captcha_image || '';
+          this.captchaId = body.captcha_id || '';
+          this.captchaCode = '';
+        }
         this.isLoading = false;
       }
     });

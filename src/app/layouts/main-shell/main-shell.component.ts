@@ -950,7 +950,7 @@ export class MainShellComponent implements OnInit, OnDestroy {
    * Navigate to profile
    */
   onProfile(): void {
-    this.router.navigate(['/profile']);
+    void this.router.navigateByUrl('/profile');
   }
   
   /**

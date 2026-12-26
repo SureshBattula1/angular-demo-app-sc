@@ -28,13 +28,19 @@ export interface User {
 export interface LoginCredentials {
   email: string;
   password: string;
+  captcha_id?: string;
+  captcha_code?: string;
 }
 
 export interface LoginResponse extends ApiResponse<User> {
-  user: User;
-  access_token: string;
-  token_type: string;
-  expires_in: string;
+  user?: User;
+  access_token?: string;
+  token_type?: string;
+  expires_in?: string;
+  captcha_required?: boolean;
+  captcha_id?: string;
+  captcha_image?: string;
+  retry_after?: number;
 }
 
 export interface RegisterData {
@@ -142,7 +148,7 @@ export class AuthService {
     return this.apiService.post<User>('/login', credentials).pipe(
       map(response => response as unknown as LoginResponse),
       tap(response => {
-        if (response.success && response.access_token) {
+        if (response.success && response.access_token && response.user) {
           this.setSession(response);
           
           // Load user permissions and branches after successful login
@@ -227,8 +233,9 @@ export class AuthService {
   updateProfile(data: Partial<User>): Observable<ApiResponse<User>> {
     return this.apiService.put<User>('/profile', data).pipe(
       tap(response => {
-        if (response.success && response.user) {
-          this.updateCurrentUser(response.user);
+        const updated = (response.user || response.data) as User | undefined;
+        if (response.success && updated) {
+          this.updateCurrentUser(updated);
         }
       })
     );
@@ -277,7 +284,11 @@ export class AuthService {
     this.userPreferenceService.clearCache();
     this.academicYearContext.clearCache();
 
-    if (!window.location.pathname.startsWith('/company-portal')) {
+    const path = window.location.pathname;
+    const onGuestAuth = path.startsWith('/auth/login')
+      || path.startsWith('/auth/forgot-password')
+      || path.startsWith('/auth/reset-password');
+    if (!path.startsWith('/company-portal') && !onGuestAuth) {
       this.router.navigate(['/auth/login']);
     }
   }

@@ -18,6 +18,17 @@ export const settingsIndexGuard: CanActivateFn = (): UrlTree => {
 
   const user = authService.currentUser();
   const isSuperAdmin = user?.role === 'SuperAdmin';
+  const canEnter = isSuperAdmin || permissionService.hasAnyPermission([
+    'settings.view',
+    'roles.view',
+    'permissions.view',
+    'users.view',
+    'promotions.view',
+    'import.view'
+  ]);
+  if (!canEnter) {
+    return router.parseUrl('/dashboard');
+  }
 
   if (isSuperAdmin || permissionService.hasAnyPermission(['roles.view', 'roles.create', 'roles.edit', 'roles.update'])) {
     return router.parseUrl('/settings/roles');

@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
@@ -20,6 +21,11 @@ export class LoginComponent implements OnInit {
   hidePassword = true;
   returnUrl = '/dashboard';
   currentYear = new Date().getFullYear();
+  statusMessage = '';
+  captchaRequired = false;
+  captchaImage = '';
+  captchaId = '';
+  captchaCode = '';
 
   constructor(
     private fb: FormBuilder,
@@ -49,7 +55,7 @@ export class LoginComponent implements OnInit {
   private initForm(): void {
     this.loginForm = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
+      password: ['', [Validators.required]],
       rememberMe: [false]
     });
   }
@@ -59,31 +65,48 @@ export class LoginComponent implements OnInit {
       this.markFormGroupTouched(this.loginForm);
       return;
     }
+    if (this.captchaRequired && this.captchaCode.trim() === '') {
+      this.statusMessage = 'Enter the characters in the image before trying again.';
+      return;
+    }
 
     this.isLoading = true;
+    this.statusMessage = '';
     const { email, password } = this.loginForm.value;
 
-    this.authService.login({ email, password }).subscribe({
+    this.authService.login({
+      email,
+      password,
+      captcha_id: this.captchaId || undefined,
+      captcha_code: this.captchaCode || undefined
+    }).subscribe({
       next: (response) => {
         this.isLoading = false;
-        if (response.success) {
+        if (response.success && response.access_token) {
           this.errorHandler.showSuccess('Login successful! Welcome back.');
-
-          // Driver role lands directly on Passenger Boarding, others on role dashboard
           if (response.user?.role === 'Driver') {
             this.router.navigate(['/transport/boarding']);
           } else {
             this.router.navigate([this.returnUrl]);
           }
-        } else {
-          this.errorHandler.showError(response.message || 'Login failed');
+          return;
         }
+        this.statusMessage = response.message || 'Login failed';
       },
-      error: (error) => {
-        this.isLoading = false;
-        this.errorHandler.showError(error);
-      }
+      error: (error: HttpErrorResponse) => this.handleFailure(error)
     });
+  }
+
+  private handleFailure(error: HttpErrorResponse): void {
+    this.isLoading = false;
+    const body = error?.error ?? {};
+    this.statusMessage = body.message || 'Sign-in failed.';
+    if (body.captcha_required) {
+      this.captchaRequired = true;
+      this.captchaImage = body.captcha_image || this.captchaImage;
+      this.captchaId = body.captcha_id || this.captchaId;
+      this.captchaCode = '';
+    }
   }
 
   private markFormGroupTouched(formGroup: FormGroup): void {

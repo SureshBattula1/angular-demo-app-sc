@@ -53,6 +53,16 @@
         </mat-error>
       </mat-form-field>
 
+      <div *ngIf="captchaRequired" class="login-options">
+        <img *ngIf="captchaImage" [src]="captchaImage" alt="Characters to type before the next sign-in attempt" width="180" height="56">
+        <mat-form-field appearance="outline" class="w-100">
+          <mat-label>Characters in the image</mat-label>
+          <input matInput [value]="captchaCode" (input)="captchaCode = $any($event.target).value" autocomplete="off">
+        </mat-form-field>
+      </div>
+
+      <p *ngIf="statusMessage">{{ statusMessage }}</p>
+
       <!-- Remember Me & Forgot Password -->
       <div class="login-options">
         <mat-checkbox formControlName="rememberMe" color="primary">
@@ -74,7 +84,7 @@
         color="primary" 
         type="submit" 
         class="login-btn w-100"
-        [disabled]="isLoading"
+        [disabled]="isLoading || loginForm.invalid"
       >
         <mat-spinner *ngIf="isLoading" diameter="20" class="spinner-inline"></mat-spinner>
         <span *ngIf="!isLoading">Sign In</span>

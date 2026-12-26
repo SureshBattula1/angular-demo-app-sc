@@ -13,7 +13,15 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
   
   // Get current user
   const user = authService.currentUser();
-  
+  const storedRole = user?.role || readStoredUserRole();
+  const allowedRoles = route.data['roles'] as string[] | undefined;
+  if (Array.isArray(allowedRoles) && allowedRoles.length > 0 && storedRole && !allowedRoles.includes(storedRole)) {
+    router.navigate(['/dashboard'], {
+      queryParams: { error: 'permission_denied' }
+    });
+    return false;
+  }
+
   // SPECIAL CASE: Allow students to view their own profile
   // Check if this is a student trying to access /students/view/* with studentView=true
   const isStudentRole = user?.role === 'Student';
@@ -30,7 +38,6 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
   }
 
   // Driver Portal Access: Driver role or transport.view permission
-  const storedRole = user?.role || readStoredUserRole();
   const isDriverRole = user?.role === 'Driver' || storedRole === 'Driver';
   if (state.url.includes('/transport/driver-portal')) {
     if (isDriverRole || permissionService.hasPermission('transport.view')) {

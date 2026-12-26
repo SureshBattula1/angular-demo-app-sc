@@ -33,18 +33,37 @@ export class DriverFormComponent implements OnInit {
     this.form = this.fb.group({
       branch_id: [null, Validators.required],
       name: ['', [Validators.required, Validators.maxLength(255)]],
-      phone: ['', Validators.maxLength(20)],
-      email: ['', [Validators.email]],
-      password: [''],
+      phone: ['', [Validators.maxLength(20), Validators.pattern(/^[0-9+\-\s()]{8,20}$/)]],
+      email: ['', [Validators.required, Validators.email]],
+      password: ['', [Validators.required, Validators.minLength(8), Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/)]],
       create_account: [true],
       license_number: ['', Validators.maxLength(60)],
       license_expiry: [null],
       address: [''],
       is_active: [true]
     });
+    this.form.get('create_account')?.valueChanges.subscribe(() => this.applyLoginValidators());
     this.loadBranches();
     this.driverId = this.route.snapshot.paramMap.get('id');
     if (this.driverId) { this.isEdit = true; this.loadDriver(this.driverId); }
+    else { this.applyLoginValidators(); }
+  }
+
+  private applyLoginValidators(): void {
+    const login = !!this.form.get('create_account')?.value;
+    const email = this.form.get('email');
+    const password = this.form.get('password');
+    email?.setValidators(login ? [Validators.required, Validators.email] : [Validators.email]);
+    const passwordRules = [
+      Validators.minLength(8),
+      Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/)
+    ];
+    if (login && !this.hasExistingAccount) {
+      passwordRules.unshift(Validators.required);
+    }
+    password?.setValidators(login ? passwordRules : []);
+    email?.updateValueAndValidity({ emitEvent: false });
+    password?.updateValueAndValidity({ emitEvent: false });
   }
 
   generatePassword(): void {
@@ -81,6 +100,7 @@ export class DriverFormComponent implements OnInit {
             is_active: d.is_active
           });
           this.form.get('branch_id')?.disable();
+          this.applyLoginValidators();
         }
       }, error: (e) => this.errorHandler.showError(e)
     });

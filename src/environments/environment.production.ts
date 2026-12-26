@@ -3,7 +3,7 @@ export const environment = {
   environment: 'production',
   // apiUrl: 'https://demo.schools.api.techtrendstalks.com/api',
   // apiUrl: '/api',
-  apiUrl: '/api',
+  apiUrl: 'https://api.edu.bigbridz.com/api',
   appName: 'Education Management System',
   version: '1.0.0',
   enableDebugTools: false,  // Disable debug tools in production

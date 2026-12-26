@@ -1395,9 +1395,38 @@
     background: var(--soft-surface-color);
   }
 
+  .name-col {
+    width: 38%;
+  }
+
+  .date-col {
+    width: 92px;
+    white-space: nowrap;
+  }
+
   .age-col {
     width: 64px;
     text-align: right;
+  }
+
+  .mobile-birthday-meta {
+    display: none;
+  }
+
+  @include mobile-only {
+    .name-col {
+      width: auto;
+    }
+
+    .detail-col,
+    .date-col {
+      display: none;
+    }
+
+    .mobile-birthday-meta {
+      display: block;
+      white-space: normal;
+    }
   }
 }
 

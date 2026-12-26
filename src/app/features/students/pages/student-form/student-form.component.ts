@@ -225,8 +225,8 @@ export class StudentFormComponent implements OnInit {
       first_name: ['', [Validators.required, Validators.maxLength(255)]],
       last_name: ['', [Validators.required, Validators.maxLength(255)]],
       email: ['', [Validators.required, Validators.email]],
-      phone: [''],
-      password: ['', this.isEditMode ? [] : [Validators.required, Validators.minLength(8)]],
+      phone: ['', Validators.pattern(/^[0-9+\-\s()]{8,20}$/)],
+      password: ['', this.isEditMode ? [] : [Validators.required, Validators.minLength(8), Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/)]],
       
       // Admission
       branch_id: [null, Validators.required],
@@ -257,7 +257,7 @@ export class StudentFormComponent implements OnInit {
       
       // Father
       father_name: ['', Validators.required],
-      father_phone: ['', Validators.required],
+      father_phone: ['', [Validators.required, Validators.pattern(/^[0-9+\-\s()]{8,20}$/)]],
       father_email: [''],
       father_occupation: [''],
       
@@ -273,7 +273,7 @@ export class StudentFormComponent implements OnInit {
       
       // Emergency
       emergency_contact_name: ['', Validators.required],
-      emergency_contact_phone: ['', Validators.required],
+      emergency_contact_phone: ['', [Validators.required, Validators.pattern(/^[0-9+\-\s()]{8,20}$/)]],
       emergency_contact_relation: [''],
       
       // Previous Education
@@ -490,8 +490,10 @@ export class StudentFormComponent implements OnInit {
             });
           }
           
-          // Remove password requirement for edit
-          this.studentForm.get('password')?.clearValidators();
+          this.studentForm.get('password')?.setValidators([
+            Validators.minLength(8),
+            Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/)
+          ]);
           this.studentForm.get('password')?.updateValueAndValidity();
           this.isLoading = false;
         }
@@ -732,6 +734,14 @@ export class StudentFormComponent implements OnInit {
     
     if (control?.hasError('minlength')) {
       return `${this.getFieldLabel(fieldName)} must be at least ${control.errors?.['minlength'].requiredLength} characters`;
+    }
+
+    if (control?.hasError('pattern') && fieldName === 'password') {
+      return 'Password needs upper, lower, number, and symbol';
+    }
+
+    if (control?.hasError('pattern') && fieldName.includes('phone')) {
+      return `${this.getFieldLabel(fieldName)} must be 8 to 20 digits`;
     }
     
     if (control?.hasError('maxlength')) {

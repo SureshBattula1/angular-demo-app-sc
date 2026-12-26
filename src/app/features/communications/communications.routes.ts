@@ -4,13 +4,10 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 export const COMMUNICATIONS_ROUTES: Routes = [
   {
     path: '',
-    redirectTo: 'notifications',
-    pathMatch: 'full'
-  },
-  {
-    path: 'notifications',
-    redirectTo: '/notifications',
-    pathMatch: 'full'
+    loadComponent: () =>
+      import('./pages/notification-center/notification-center.component').then(
+        (m) => m.NotificationCenterComponent
+      )
   },
   {
     path: 'notifications/compose',

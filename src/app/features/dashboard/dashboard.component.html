@@ -290,10 +290,10 @@
         <mat-card-header>
           <mat-card-title>
             <mat-icon>cake</mat-icon>
-            Student Birthdays
+            {{ studentBirthdaysUpcoming ? 'Upcoming Student Birthdays' : 'Student Birthdays' }}
             <span class="birthday-count" *ngIf="studentBirthdays.length">{{ studentBirthdays.length }}</span>
           </mat-card-title>
-          <mat-card-subtitle>{{ birthdayDateLabel }}</mat-card-subtitle>
+          <mat-card-subtitle>{{ birthdayCardSubtitle(studentBirthdaysUpcoming) }}</mat-card-subtitle>
         </mat-card-header>
         <mat-card-content>
           <ng-container *ngIf="studentBirthdays.length; else noStudentBirthdays">
@@ -301,9 +301,10 @@
               <table class="birthday-table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Class</th>
-                    <th class="age-col">Age</th>
+                    <th class="name-col">Name</th>
+                    <th class="detail-col">Class</th>
+                    <th class="date-col" *ngIf="studentBirthdaysUpcoming">Date</th>
+                    <th class="age-col">{{ studentBirthdaysUpcoming ? 'Turns' : 'Age' }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -311,11 +312,18 @@
                     <td>
                       <div class="person-cell">
                         <span class="person-avatar" aria-hidden="true">{{ birthdayInitials(student.name) }}</span>
-                        <span class="person-name">{{ student.name }}</span>
+                        <span class="person-copy">
+                          <span class="person-name">{{ student.name }}</span>
+                          <span class="person-meta mobile-birthday-meta" *ngIf="studentBirthdaysUpcoming">
+                            {{ student.grade || '—' }}<span *ngIf="student.section"> · {{ student.section }}</span>
+                            <span *ngIf="student.date_label"> · {{ student.date_label }}</span>
+                          </span>
+                        </span>
                       </div>
                     </td>
-                    <td>{{ student.grade || '—' }}<span *ngIf="student.section"> · {{ student.section }}</span></td>
-                    <td class="age-col"><span class="age-pill">{{ student.age }}</span></td>
+                    <td class="detail-col">{{ student.grade || '—' }}<span *ngIf="student.section"> · {{ student.section }}</span></td>
+                    <td class="date-col" *ngIf="studentBirthdaysUpcoming">{{ student.date_label || student.date || '—' }}</td>
+                    <td class="age-col"><span class="age-pill">{{ birthdayAgeLabel(student, studentBirthdaysUpcoming) }}</span></td>
                   </tr>
                 </tbody>
               </table>
@@ -338,7 +346,7 @@
             <div class="birthday-empty">
               <mat-icon>cake</mat-icon>
               <p class="empty-title">No student birthdays today</p>
-              <p class="empty-hint">Students with a birthday today will show up here.</p>
+              <p class="empty-hint">Upcoming student birthdays will show up here.</p>
             </div>
           </ng-template>
         </mat-card-content>
@@ -348,10 +356,10 @@
         <mat-card-header>
           <mat-card-title>
             <mat-icon>cake</mat-icon>
-            Teacher Birthdays
+            {{ teacherBirthdaysUpcoming ? 'Upcoming Teacher Birthdays' : 'Teacher Birthdays' }}
             <span class="birthday-count" *ngIf="teacherBirthdays.length">{{ teacherBirthdays.length }}</span>
           </mat-card-title>
-          <mat-card-subtitle>{{ birthdayDateLabel }}</mat-card-subtitle>
+          <mat-card-subtitle>{{ birthdayCardSubtitle(teacherBirthdaysUpcoming) }}</mat-card-subtitle>
         </mat-card-header>
         <mat-card-content>
           <ng-container *ngIf="teacherBirthdays.length; else noTeacherBirthdays">
@@ -359,9 +367,10 @@
               <table class="birthday-table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Designation</th>
-                    <th class="age-col">Age</th>
+                    <th class="name-col">Name</th>
+                    <th class="detail-col">Designation</th>
+                    <th class="date-col" *ngIf="teacherBirthdaysUpcoming">Date</th>
+                    <th class="age-col">{{ teacherBirthdaysUpcoming ? 'Turns' : 'Age' }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -371,12 +380,17 @@
                         <span class="person-avatar" aria-hidden="true">{{ birthdayInitials(teacher.name) }}</span>
                         <span class="person-copy">
                           <span class="person-name">{{ teacher.name }}</span>
-                          <span class="person-meta" *ngIf="teacher.employee_id">{{ teacher.employee_id }}</span>
+                          <span class="person-meta" *ngIf="teacher.employee_id && !teacherBirthdaysUpcoming">{{ teacher.employee_id }}</span>
+                          <span class="person-meta mobile-birthday-meta" *ngIf="teacherBirthdaysUpcoming">
+                            {{ teacher.designation || teacher.employee_id || '—' }}
+                            <span *ngIf="teacher.date_label"> · {{ teacher.date_label }}</span>
+                          </span>
                         </span>
                       </div>
                     </td>
-                    <td>{{ teacher.designation || '—' }}</td>
-                    <td class="age-col"><span class="age-pill">{{ teacher.age }}</span></td>
+                    <td class="detail-col">{{ teacher.designation || '—' }}</td>
+                    <td class="date-col" *ngIf="teacherBirthdaysUpcoming">{{ teacher.date_label || teacher.date || '—' }}</td>
+                    <td class="age-col"><span class="age-pill">{{ birthdayAgeLabel(teacher, teacherBirthdaysUpcoming) }}</span></td>
                   </tr>
                 </tbody>
               </table>
@@ -399,7 +413,7 @@
             <div class="birthday-empty">
               <mat-icon>cake</mat-icon>
               <p class="empty-title">No teacher birthdays today</p>
-              <p class="empty-hint">Teachers with a birthday today will show up here.</p>
+              <p class="empty-hint">Upcoming teacher birthdays will show up here.</p>
             </div>
           </ng-template>
         </mat-card-content>

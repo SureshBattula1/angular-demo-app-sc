@@ -7,7 +7,7 @@ import { TeacherService } from '../../services/teacher.service';
 import { BranchService } from '../../../branches/services/branch.service';
 import { DepartmentService } from '../../../departments/services/department.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
-import { Teacher, TeacherFormData } from '../../../../core/models/teacher.model';
+import { Teacher } from '../../../../core/models/teacher.model';
 import { UniversalAttachmentsComponent } from '../../../../shared/components/universal-attachments/universal-attachments.component';
 import { FileUploadService } from '../../../../core/services/file-upload.service';
 import { environment } from '../../../../../environments/environment';
@@ -227,7 +227,7 @@ export class TeacherFormComponent implements OnInit {
       alternate_phone: [''],
       whatsapp_number: [''],
       landline_number: [''],
-      password: ['', this.isEditMode ? [] : [Validators.required, Validators.minLength(8)]],
+      password: ['', this.isEditMode ? [] : [Validators.required, Validators.minLength(8), Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/)]],
       branch_id: [null, Validators.required],
       
       // Teacher Specific
@@ -441,8 +441,10 @@ export class TeacherFormComponent implements OnInit {
             this.profilePicturePreview = teacher.profile_picture;
           }
           
-          // Remove password requirement for edit mode
-          this.teacherForm.get('password')?.clearValidators();
+          this.teacherForm.get('password')?.setValidators([
+            Validators.minLength(8),
+            Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/)
+          ]);
           this.teacherForm.get('password')?.updateValueAndValidity();
           this.isLoading = false;
         }
@@ -707,7 +709,7 @@ export class TeacherFormComponent implements OnInit {
           const updateData = { profile_picture: uploadResponse.data.file_path };
           
           this.teacherService.updateTeacher(teacherId, updateData).subscribe({
-            next: (updateResponse: any) => {
+            next: () => {
 
               
               // Upload any pending attachments
@@ -815,6 +817,9 @@ export class TeacherFormComponent implements OnInit {
     }
     
     if (control?.hasError('pattern')) {
+      if (fieldName === 'password') {
+        return 'Password needs upper, lower, number, and symbol';
+      }
       if (fieldName === 'pan_number') {
         return 'PAN must be in format ABCDE1234F (5 letters, 4 digits, 1 letter)';
       }
@@ -989,7 +994,7 @@ export class TeacherFormComponent implements OnInit {
 
           
           this.teacherService.updateTeacher(this.teacherId!, updateData).subscribe({
-            next: (updateResponse: any) => {
+            next: () => {
 
               this.errorHandler.showSuccess('Profile picture uploaded successfully');
             },

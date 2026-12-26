@@ -490,6 +490,11 @@ export class BookFormComponent implements OnInit, OnDestroy {
       return;
     }
     if (!this.quickAddType) return;
+    if (this.quickAddForm.invalid) {
+      this.quickAddForm.markAllAsTouched();
+      this.savingQuickAdd = false;
+      return;
+    }
 
     const raw = this.quickAddForm.getRawValue();
     this.savingQuickAdd = true;

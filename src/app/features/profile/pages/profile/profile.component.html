@@ -1,0 +1,220 @@
+<div class="profile-container">
+  <mat-card class="view-card">
+    <mat-card-header>
+      <mat-card-title>
+        <mat-icon class="header-icon">account_circle</mat-icon>
+        <div>My Profile</div>
+      </mat-card-title>
+      <mat-card-subtitle>
+        View and update your account details
+      </mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      <div *ngIf="isLoading" class="loading-overlay">
+        <mat-spinner diameter="50"></mat-spinner>
+        <p>Loading profile...</p>
+      </div>
+
+      <div *ngIf="!isLoading && user">
+        <div class="profile-hero">
+          <div class="avatar-circle" [class.has-image]="!!getAvatarUrl()">
+            <img *ngIf="getAvatarUrl()" [src]="getAvatarUrl()" [alt]="getFullName()" />
+            <span *ngIf="!getAvatarUrl()">{{ getInitials() }}</span>
+          </div>
+          <div class="hero-text">
+            <h2>{{ getFullName() }}</h2>
+            <p>{{ user.email }}</p>
+            <div class="hero-chips">
+              <mat-chip color="primary">
+                <mat-icon>shield</mat-icon>
+                {{ getRoleLabel() }}
+              </mat-chip>
+              <mat-chip [style.background-color]="user.is_active ? 'var(--success-color)' : 'var(--error-color)'" [style.color]="'white'">
+                <mat-icon>{{ user.is_active ? 'check_circle' : 'cancel' }}</mat-icon>
+                {{ user.is_active ? 'Active' : 'Inactive' }}
+              </mat-chip>
+            </div>
+          </div>
+          <div class="hero-actions" *ngIf="!isEditMode">
+            <button mat-stroked-button color="primary" type="button" (click)="enableEdit()">
+              <mat-icon>edit</mat-icon>
+              Edit Profile
+            </button>
+          </div>
+        </div>
+
+        <!-- View mode -->
+        <div class="view-section" *ngIf="!isEditMode">
+          <h3 class="section-title">
+            <mat-icon>badge</mat-icon>
+            Account Information
+          </h3>
+
+          <div class="info-grid">
+            <div class="info-card">
+              <div class="info-label">
+                <mat-icon>person</mat-icon>
+                Full Name
+              </div>
+              <div class="info-value">{{ getFullName() }}</div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-label">
+                <mat-icon>email</mat-icon>
+                Email
+              </div>
+              <div class="info-value">{{ user.email }}</div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-label">
+                <mat-icon>phone</mat-icon>
+                Phone
+              </div>
+              <div class="info-value">{{ user.phone || 'Not set' }}</div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-label">
+                <mat-icon>security</mat-icon>
+                Role
+              </div>
+              <div class="info-value">{{ getRoleLabel() }}</div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-label">
+                <mat-icon>business</mat-icon>
+                Branch
+              </div>
+              <div class="info-value">{{ getBranchName() }}</div>
+            </div>
+
+            <div class="info-card" *ngIf="user.last_login">
+              <div class="info-label">
+                <mat-icon>schedule</mat-icon>
+                Last Login
+              </div>
+              <div class="info-value">{{ user.last_login | date:'medium' }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Edit mode -->
+        <div class="view-section" *ngIf="isEditMode">
+          <h3 class="section-title">
+            <mat-icon>edit</mat-icon>
+            Edit Profile
+          </h3>
+
+          <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="profile-form">
+            <div class="form-row">
+              <mat-form-field appearance="outline" class="form-field-half">
+                <mat-label>First Name</mat-label>
+                <input matInput formControlName="first_name" autocomplete="given-name" />
+                <mat-icon matPrefix>badge</mat-icon>
+                <mat-error>{{ getProfileError('first_name') }}</mat-error>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="form-field-half">
+                <mat-label>Last Name</mat-label>
+                <input matInput formControlName="last_name" autocomplete="family-name" />
+                <mat-icon matPrefix>badge</mat-icon>
+                <mat-error>{{ getProfileError('last_name') }}</mat-error>
+              </mat-form-field>
+            </div>
+
+            <div class="form-row">
+              <mat-form-field appearance="outline" class="form-field-full">
+                <mat-label>Phone</mat-label>
+                <input matInput formControlName="phone" autocomplete="tel" />
+                <mat-icon matPrefix>phone</mat-icon>
+                <mat-error>{{ getProfileError('phone') }}</mat-error>
+              </mat-form-field>
+            </div>
+
+            <div class="form-hint">
+              <mat-icon>info</mat-icon>
+              Email and role cannot be changed from your profile.
+            </div>
+
+            <div class="form-actions">
+              <button mat-button type="button" (click)="cancelEdit()" [disabled]="isSavingProfile">
+                Cancel
+              </button>
+              <button mat-raised-button color="primary" type="submit" [disabled]="isSavingProfile || profileForm.invalid">
+                <mat-spinner *ngIf="isSavingProfile" diameter="18"></mat-spinner>
+                <mat-icon *ngIf="!isSavingProfile">save</mat-icon>
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Change password -->
+        <div class="view-section">
+          <h3 class="section-title">
+            <mat-icon>lock</mat-icon>
+            Change Password
+          </h3>
+
+          <form [formGroup]="passwordForm" (ngSubmit)="changePassword()" class="profile-form">
+            <div class="form-row">
+              <mat-form-field appearance="outline" class="form-field-full">
+                <mat-label>Current Password</mat-label>
+                <input matInput [type]="hideCurrentPassword ? 'password' : 'text'" formControlName="current_password" autocomplete="current-password" />
+                <mat-icon matPrefix>lock</mat-icon>
+                <button mat-icon-button matSuffix type="button" (click)="hideCurrentPassword = !hideCurrentPassword">
+                  <mat-icon>{{ hideCurrentPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+                </button>
+                <mat-error>{{ getPasswordError('current_password') }}</mat-error>
+              </mat-form-field>
+            </div>
+
+            <div class="form-row">
+              <mat-form-field appearance="outline" class="form-field-half">
+                <mat-label>New Password</mat-label>
+                <input matInput [type]="hideNewPassword ? 'password' : 'text'" formControlName="password" autocomplete="new-password" />
+                <mat-icon matPrefix>vpn_key</mat-icon>
+                <button mat-icon-button matSuffix type="button" (click)="hideNewPassword = !hideNewPassword">
+                  <mat-icon>{{ hideNewPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+                </button>
+                <mat-error>{{ getPasswordError('password') }}</mat-error>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="form-field-half">
+                <mat-label>Confirm Password</mat-label>
+                <input matInput [type]="hideConfirmPassword ? 'password' : 'text'" formControlName="password_confirmation" autocomplete="new-password" />
+                <mat-icon matPrefix>vpn_key</mat-icon>
+                <button mat-icon-button matSuffix type="button" (click)="hideConfirmPassword = !hideConfirmPassword">
+                  <mat-icon>{{ hideConfirmPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+                </button>
+                <mat-error>{{ getPasswordError('password_confirmation') }}</mat-error>
+              </mat-form-field>
+            </div>
+
+            <div class="form-hint">
+              <mat-icon>info</mat-icon>
+              Use at least 8 characters with uppercase, lowercase, a number, and a special character.
+            </div>
+
+            <div class="form-actions">
+              <button mat-raised-button color="accent" type="submit" [disabled]="isChangingPassword || passwordForm.invalid">
+                <mat-spinner *ngIf="isChangingPassword" diameter="18"></mat-spinner>
+                <mat-icon *ngIf="!isChangingPassword">lock_reset</mat-icon>
+                Update Password
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div *ngIf="!isLoading && !user" class="empty-state">
+        <mat-icon>person_off</mat-icon>
+        <p>Unable to load your profile. Please try logging in again.</p>
+      </div>
+    </mat-card-content>
+  </mat-card>
+</div>

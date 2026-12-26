@@ -324,6 +324,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return this.dashboardData?.birthdays?.teachers ?? [];
   }
 
+  get studentBirthdaysUpcoming(): boolean {
+    return !!this.dashboardData?.birthdays?.students_upcoming;
+  }
+
+  get teacherBirthdaysUpcoming(): boolean {
+    return !!this.dashboardData?.birthdays?.teachers_upcoming;
+  }
+
   get pagedStudentBirthdays(): any[] {
     return this.pageBirthdays(this.studentBirthdays, this.studentBirthdayPage);
   }
@@ -334,6 +342,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   get birthdayDateLabel(): string {
     return this.dashboardData?.birthdays?.label || 'Today';
+  }
+
+  birthdayCardSubtitle(upcoming: boolean): string {
+    if (!upcoming) {
+      return this.birthdayDateLabel;
+    }
+    const limit = this.dashboardData?.birthdays?.upcoming_limit || this.birthdayPageSize;
+    return `Next ${limit} birthdays`;
+  }
+
+  birthdayAgeLabel(person: any, upcoming: boolean): number | string {
+    if (upcoming && person?.turning_age != null) {
+      return person.turning_age;
+    }
+    return person?.age ?? '—';
   }
 
   birthdayPageCount(list: any[]): number {
