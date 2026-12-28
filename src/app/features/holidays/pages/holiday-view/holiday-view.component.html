@@ -29,7 +29,7 @@
           <div class="view-meta">
             <span>
               <mat-icon>label</mat-icon>
-              {{ holiday.type }}
+              {{ holiday.type === 'School' ? 'Campus' : holiday.type }}
             </span>
             <span>
               <mat-icon>calendar_today</mat-icon>
@@ -130,7 +130,7 @@
               <mat-icon>label</mat-icon>
               <span>Type</span>
             </div>
-            <div class="detail-value">{{ holiday.type }}</div>
+            <div class="detail-value">{{ holiday.type === 'School' ? 'Campus' : holiday.type }}</div>
           </div>
         </div>
       </mat-card-content>

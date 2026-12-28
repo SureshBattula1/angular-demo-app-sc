@@ -76,13 +76,6 @@ export class BranchListComponent implements OnInit {
         searchable: true
       },
       { 
-        key: 'branch_type', 
-        header: 'Type', 
-        sortable: true,
-        width: '140px',
-        cellClass: 'branch-type-cell'
-      },
-      { 
         key: 'city', 
         header: 'City', 
         sortable: true,
@@ -181,20 +174,6 @@ export class BranchListComponent implements OnInit {
         icon: 'qr_code',
         group: 'Basic Information'
       }, 
-      {
-        key: 'branch_type',
-        label: 'Branch Type',
-        type: 'select',
-        icon: 'category',
-        options: [
-          { value: 'HeadOffice', label: 'Head Office' },
-          { value: 'RegionalOffice', label: 'Regional Office' },
-          { value: 'School', label: 'School' },
-          { value: 'Campus', label: 'Campus' },
-          { value: 'SubBranch', label: 'Sub Branch' }
-        ],
-        group: 'Basic Information'
-      },
       {
         key: 'city',
         label: 'City',

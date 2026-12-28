@@ -3,11 +3,11 @@ import { Observable, tap, shareReplay } from 'rxjs';
 import { ApiService, ApiResponse } from './api.service';
 
 export interface School {
-  id: number;
-  company_id: number;
+  id: number | string;
+  company_id: number | string;
   name: string;
   code: string;
-  main_branch_id?: number;
+  main_branch_id?: number | string;
   status: 'Active' | 'Inactive' | 'Suspended' | 'UnderConstruction';
   settings?: Record<string, unknown>;
   created_at?: string;
@@ -15,12 +15,12 @@ export interface School {
   branches_count?: number;
   active_branches_count?: number;
   company?: {
-    id: number;
+    id: number | string;
     name: string;
     code: string;
   };
   main_branch?: {
-    id: number;
+    id: number | string;
     name: string;
     code: string;
   };
@@ -44,7 +44,7 @@ export class SchoolService {
   
   // Reactive state
   public accessibleSchools = signal<School[]>([]);
-  public currentSchoolId = signal<number | null>(null);
+  public currentSchoolId = signal<number | string | null>(null);
   public currentSchool = signal<School | null>(null);
   
   // Computed values
@@ -90,11 +90,11 @@ export class SchoolService {
   /**
    * Set current school
    */
-  setCurrentSchool(schoolId: number): void {
+  setCurrentSchool(schoolId: number | string): void {
     this.currentSchoolId.set(schoolId);
-    const school = this.accessibleSchools().find(s => s.id === schoolId);
+    const school = this.accessibleSchools().find(s => String(s.id) === String(schoolId));
     this.currentSchool.set(school || null);
-    localStorage.setItem(this.CURRENT_SCHOOL_KEY, schoolId.toString());
+    localStorage.setItem(this.CURRENT_SCHOOL_KEY, String(schoolId));
   }
 
   /**
@@ -107,7 +107,7 @@ export class SchoolService {
   /**
    * Get current school ID
    */
-  getCurrentSchoolId(): number | null {
+  getCurrentSchoolId(): number | string | null {
     return this.currentSchoolId();
   }
 
@@ -138,16 +138,16 @@ export class SchoolService {
       try {
         const data = JSON.parse(cached);
         this.accessibleSchools.set(data.schools || []);
-      } catch (e) {
+      } catch {
         // Ignore parse errors
       }
     }
 
     const currentSchoolId = localStorage.getItem(this.CURRENT_SCHOOL_KEY);
     if (currentSchoolId) {
-      const schoolId = parseInt(currentSchoolId, 10);
+      const schoolId = currentSchoolId;
       this.currentSchoolId.set(schoolId);
-      const school = this.accessibleSchools().find(s => s.id === schoolId);
+      const school = this.accessibleSchools().find(s => String(s.id) === String(schoolId));
       this.currentSchool.set(school || null);
     }
   }

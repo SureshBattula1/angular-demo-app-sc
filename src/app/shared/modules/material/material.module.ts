@@ -46,6 +46,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatSortModule } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
+import { DragDropModule } from '@angular/cdk/drag-drop';
 
 // Material Date
 import { MatNativeDateModule } from '@angular/material/core';
@@ -97,6 +98,7 @@ const MaterialComponents = [
   MatPaginatorModule,
   MatSortModule,
   MatTableModule,
+  DragDropModule,
   
   // Date
   MatNativeDateModule,

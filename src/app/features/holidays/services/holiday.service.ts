@@ -1,7 +1,9 @@
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { ApiService, ApiResponse } from '../../../core/services/api.service';
 import { Holiday, HolidayFormData } from '../../../core/models/holiday.model';
+import { EventService, Event as SchoolEvent } from '../../../features/events/services/event.service';
 
 @Injectable({
   providedIn: 'root'
@@ -9,7 +11,38 @@ import { Holiday, HolidayFormData } from '../../../core/models/holiday.model';
 export class HolidayService {
   private readonly ENDPOINT = '/holidays';
 
-  constructor(private apiService: ApiService) {}
+  constructor(
+    private apiService: ApiService,
+    private eventService: EventService
+  ) {}
+
+  mapEventToHoliday(event: SchoolEvent): Holiday {
+    const date = (event as any).event_date || event.start_date;
+    return {
+      id: `event-${event.id}`,
+      branch_id: event.branch_id,
+      title: event.title,
+      description: event.description,
+      start_date: date,
+      end_date: event.end_date || date,
+      type: 'Event',
+      color: '#16A085',
+      is_recurring: false,
+      is_active: event.is_active,
+      source: 'event',
+      branch: event.branch
+    };
+  }
+
+  withEvents(holidays: Holiday[], params?: Record<string, unknown>): Observable<Holiday[]> {
+    return this.eventService.getEvents({ per_page: 200, ...(params || {}) }).pipe(
+      map((response) => {
+        const events = Array.isArray(response.data) ? response.data : [];
+        return [...holidays, ...events.map((event) => this.mapEventToHoliday(event))];
+      }),
+      catchError(() => of(holidays))
+    );
+  }
 
   /**
    * Get all holidays

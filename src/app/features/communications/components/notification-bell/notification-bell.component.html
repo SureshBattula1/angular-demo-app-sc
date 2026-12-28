@@ -1,0 +1,103 @@
+<button
+  mat-icon-button
+  type="button"
+  aria-label="Notifications"
+  #menuTrigger="matMenuTrigger"
+  [matMenuTriggerFor]="notifMenu"
+  (menuOpened)="onMenuOpened()">
+  <mat-icon
+    [matBadge]="unreadCount > 0 ? unreadCount : null"
+    matBadgeColor="warn"
+    matBadgeSize="small"
+    [matBadgeHidden]="unreadCount <= 0">
+    notifications
+  </mat-icon>
+</button>
+
+<mat-menu #notifMenu="matMenu" class="notif-bell-menu-panel" xPosition="before">
+  <div class="notif-bell-shell" (click)="$event.stopPropagation()">
+    <header class="notif-bell-hero">
+      <div class="notif-bell-hero__shine" aria-hidden="true"></div>
+      <div class="notif-bell-hero__inner">
+        <div class="notif-bell-hero__top">
+          <div class="notif-bell-hero__brand">
+            <span class="notif-bell-hero__icon" aria-hidden="true">
+              <mat-icon>notifications</mat-icon>
+            </span>
+            <div class="notif-bell-hero__copy">
+              <h3>Notifications</h3>
+              <p *ngIf="unreadCount > 0">{{ unreadCount }} waiting for you</p>
+              <p *ngIf="unreadCount === 0">You’re all caught up</p>
+            </div>
+          </div>
+          <span class="notif-bell-hero__count" *ngIf="unreadCount > 0" aria-label="Unread count">
+            {{ unreadCount > 99 ? '99+' : unreadCount }}
+          </span>
+        </div>
+        <div class="notif-bell-hero__actions">
+          <button
+            *ngIf="unreadCount > 0"
+            mat-button
+            type="button"
+            class="hero-btn hero-btn--ghost"
+            (click)="markAllRead($event)">
+            <mat-icon>done_all</mat-icon>
+            Mark all read
+          </button>
+          <button mat-button type="button" class="hero-btn hero-btn--solid" (click)="viewAll(menuTrigger)">
+            Open inbox
+            <mat-icon>arrow_forward</mat-icon>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="notif-bell-scroll">
+      <div class="notif-bell-loading" *ngIf="loadingPreview">
+        <mat-spinner diameter="24"></mat-spinner>
+        <span>Loading…</span>
+      </div>
+
+      <div class="notif-bell-empty" *ngIf="!loadingPreview && preview.length === 0">
+        <div class="notif-bell-empty__icon">
+          <mat-icon>notifications_none</mat-icon>
+        </div>
+        <strong>No notifications yet</strong>
+        <span>Campus alerts and messages will show up here.</span>
+        <button mat-stroked-button type="button" class="empty-inbox-btn" (click)="viewAll(menuTrigger)">
+          Go to inbox
+        </button>
+      </div>
+
+      <ul class="notif-bell-list" *ngIf="!loadingPreview && preview.length > 0">
+        <li *ngFor="let item of preview; trackBy: trackById">
+          <button
+            type="button"
+            class="notif-bell-row"
+            [class.notif-bell-row--unread]="isUnread(item)"
+            (click)="openItem(item, menuTrigger)">
+            <span class="notif-bell-row__dot" *ngIf="isUnread(item)" aria-hidden="true"></span>
+            <span class="notif-bell-row__glyph" [attr.data-source]="item.source || 'info'">
+              <mat-icon>{{ sourceIcon(item) }}</mat-icon>
+            </span>
+            <span class="notif-bell-row__text">
+              <span class="notif-bell-row__line1">
+                <span class="notif-bell-row__title">{{ item.title }}</span>
+                <time class="notif-bell-row__time">{{ relativeTime(displayDate(item)) }}</time>
+              </span>
+              <span class="notif-bell-row__preview">{{ previewText(item) }}</span>
+              <span class="notif-bell-row__meta">{{ sourceLabel(item) }}</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <footer class="notif-bell-footer" *ngIf="!loadingPreview && preview.length > 0">
+      <button mat-button type="button" class="footer-link" (click)="viewAll(menuTrigger)">
+        <mat-icon>inbox</mat-icon>
+        View all in inbox
+      </button>
+    </footer>
+  </div>
+</mat-menu>

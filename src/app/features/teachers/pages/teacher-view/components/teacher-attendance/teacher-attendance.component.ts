@@ -5,6 +5,7 @@ import { MaterialModule } from '../../../../../../shared/modules/material/materi
 import { Teacher } from '../../../../../../core/models/teacher.model';
 import { AttendanceService } from '../../../../../attendance/services/attendance.service';
 import { ErrorHandlerService } from '../../../../../../core/services/error-handler.service';
+import { hasCompleteDateRange, isDateInInclusiveRange, toLocalDateParam } from '../../../../../../core/utils/local-date.util';
 
 @Component({
   selector: 'app-teacher-attendance',
@@ -29,8 +30,8 @@ export class TeacherAttendanceComponent implements OnInit {
   filteredAttendance: any[] = [];
   filterStartDate: Date;
   filterEndDate: Date;
-  filterPreset: string = 'this_month';
-  statusFilter: string = 'all';
+  filterPreset = 'this_month';
+  statusFilter = 'all';
 
   constructor(
     private attendanceService: AttendanceService,
@@ -52,15 +53,11 @@ export class TeacherAttendanceComponent implements OnInit {
     
     this.isLoading = true;
     
-    const toDate = new Date();
-    const fromDate = new Date();
-    fromDate.setDate(fromDate.getDate() - 90);
-    
     const userId = this.teacher.user_id || this.teacher.id;
     
     this.attendanceService.getTeacherAttendance(userId, {
-      from_date: fromDate.toISOString().split('T')[0],
-      to_date: toDate.toISOString().split('T')[0]
+      from_date: toLocalDateParam(this.filterStartDate),
+      to_date: toLocalDateParam(this.filterEndDate)
     }).subscribe({
       next: (response) => {
         if (response.success && response.data && Array.isArray(response.data)) {
@@ -115,10 +112,9 @@ export class TeacherAttendanceComponent implements OnInit {
       return;
     }
     
-    let filtered = this.recentAttendance.filter(record => {
-      const recordDate = new Date(record.date);
-      return recordDate >= this.filterStartDate && recordDate <= this.filterEndDate;
-    });
+    let filtered = this.recentAttendance.filter(record =>
+      isDateInInclusiveRange(record.date, this.filterStartDate, this.filterEndDate)
+    );
     
     if (this.statusFilter !== 'all') {
       filtered = filtered.filter(record => record.status === this.statusFilter);
@@ -159,12 +155,13 @@ export class TeacherAttendanceComponent implements OnInit {
     const now = new Date();
     
     switch(preset) {
-      case 'this_week':
+      case 'this_week': {
         const startOfWeek = new Date(now);
         startOfWeek.setDate(now.getDate() - now.getDay());
         this.filterStartDate = startOfWeek;
         this.filterEndDate = new Date();
         break;
+      }
         
       case 'this_month':
         this.filterStartDate = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -186,13 +183,15 @@ export class TeacherAttendanceComponent implements OnInit {
     }
     
     if (preset !== 'custom') {
-      this.applyDateFilter();
+      this.loadAttendanceData();
     }
   }
 
   onDateRangeChange(): void {
     this.filterPreset = 'custom';
-    this.applyDateFilter();
+    if (hasCompleteDateRange(this.filterStartDate, this.filterEndDate)) {
+      this.loadAttendanceData();
+    }
   }
 
   onStatusFilterChange(status: string): void {

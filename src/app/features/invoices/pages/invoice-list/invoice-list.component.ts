@@ -1,19 +1,34 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { DataTableComponent } from '../../../../shared/components/data-table/data-table.component';
 import { TableConfig } from '../../../../shared/components/data-table/data-table.interface';
 import { InvoiceService } from '../../services/invoice.service';
 import { Invoice, InvoiceStats } from '../../../../core/models/invoice.model';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
+import { BranchService } from '../../../branches/services/branch.service';
+import { BranchService as BranchAccessService } from '../../../../core/services/branch.service';
+import { matchBranchOptionValue } from '../../../../core/utils/branch-selection.util';
 
 @Component({
   selector: 'app-invoice-list',
   standalone: true,
-  imports: [CommonModule, MatCardModule, MatButtonModule, MatIconModule, DataTableComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    DataTableComponent
+  ],
   template: `
     <div class="invoice-list-container">
       <!-- Stats Cards -->
@@ -50,6 +65,13 @@ import { ErrorHandlerService } from '../../../../core/services/error-handler.ser
 
       <!-- Action Buttons -->
       <div class="action-buttons">
+        <mat-form-field appearance="outline" class="branch-filter" *ngIf="showBranchSelector">
+          <mat-label>Campus</mat-label>
+          <mat-select [(ngModel)]="selectedBranch" (selectionChange)="onBranchChange()">
+            <mat-option value="">All campuses</mat-option>
+            <mat-option *ngFor="let branch of branches" [value]="branch.id">{{ branch.name }}</mat-option>
+          </mat-select>
+        </mat-form-field>
         <button mat-raised-button color="accent" (click)="generateFromTransactions()">
           <mat-icon>auto_awesome</mat-icon>
           Generate from Transactions
@@ -129,6 +151,12 @@ import { ErrorHandlerService } from '../../../../core/services/error-handler.ser
       display: flex;
       gap: var(--spacing-md);
       margin-bottom: var(--spacing-lg);
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .branch-filter {
+      min-width: 220px;
     }
 
     @media (max-width: $breakpoint-sm) {
@@ -141,6 +169,9 @@ export class InvoiceListComponent implements OnInit {
   invoices: Invoice[] = [];
   stats: InvoiceStats | null = null;
   loading = false;
+  branches: any[] = [];
+  showBranchSelector = false;
+  selectedBranch: string | number | '' = '';
 
   tableConfig: TableConfig = {
     columns: [
@@ -163,17 +194,58 @@ export class InvoiceListComponent implements OnInit {
   constructor(
     private invoiceService: InvoiceService,
     private router: Router,
-    private errorHandler: ErrorHandlerService
+    private errorHandler: ErrorHandlerService,
+    private branchService: BranchService,
+    private branchAccess: BranchAccessService
   ) {}
 
   ngOnInit(): void {
+    this.loadBranches();
+  }
+
+  loadBranches(): void {
+    this.branchService.getBranches({ is_active: true }).subscribe({
+      next: (response: any) => {
+        this.branches = Array.isArray(response.data) ? response.data : (response.data?.data || []);
+        this.applyLockedBranchFilters();
+      },
+      error: () => this.applyLockedBranchFilters()
+    });
+  }
+
+  private applyLockedBranchFilters(): void {
+    this.branchAccess.getAccessibleBranches().subscribe(response => {
+      this.showBranchSelector = response?.can_select_branch === true;
+      if (!this.showBranchSelector) {
+        const locked = matchBranchOptionValue(
+          (response?.user_branch_id as string | number | null | undefined) ?? this.branchAccess.getUserBranchId(),
+          this.branches.map((branch: { id: string | number }) => ({ value: branch.id }))
+        );
+        if (locked !== null && locked !== undefined && locked !== '') {
+          this.selectedBranch = locked as string | number;
+        }
+      }
+      this.loadInvoices();
+      this.loadStats();
+    });
+  }
+
+  onBranchChange(): void {
     this.loadInvoices();
     this.loadStats();
   }
 
+  private campusFilters(): Record<string, unknown> {
+    const filters: Record<string, unknown> = {};
+    if (this.selectedBranch !== null && this.selectedBranch !== undefined && this.selectedBranch !== '') {
+      filters['branch_id'] = this.selectedBranch;
+    }
+    return filters;
+  }
+
   loadInvoices(): void {
     this.loading = true;
-    this.invoiceService.getInvoices().subscribe({
+    this.invoiceService.getInvoices(this.campusFilters()).subscribe({
       next: (response) => {
         if (response.success) this.invoices = response.data || [];
         this.loading = false;
@@ -183,7 +255,7 @@ export class InvoiceListComponent implements OnInit {
   }
 
   loadStats(): void {
-    this.invoiceService.getStats({}).subscribe({
+    this.invoiceService.getStats(this.campusFilters()).subscribe({
       next: (response) => {
         if (response.success) this.stats = response.data || null;
       }
@@ -206,4 +278,3 @@ export class InvoiceListComponent implements OnInit {
     if (event.action === 'add') this.createManual();
   }
 }
-

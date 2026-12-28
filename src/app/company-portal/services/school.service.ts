@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { CompanyApiService, ApiResponse } from './company-api.service';
-import { School } from '../../core/models/school.model';
+import { BranchPermissionAccess, BranchPermissionRow, School } from '../../core/models/school.model';
 
 @Injectable({
   providedIn: 'root'
@@ -107,6 +107,25 @@ export class CompanySchoolService {
    */
   getSchoolUsers(schoolId: string | number, params?: { role?: string }): Observable<ApiResponse<any[]>> {
     return this.companyApiService.get<any[]>(`/schools/${schoolId}/users`, params);
+  }
+
+  getBranchPermissionRows(): Observable<ApiResponse<BranchPermissionRow[]>> {
+    return this.companyApiService.get<BranchPermissionRow[]>('/branch-permissions');
+  }
+
+  getBranchPermissions(schoolId: string | number, branchId: string | number): Observable<ApiResponse<BranchPermissionAccess>> {
+    return this.companyApiService.get<BranchPermissionAccess>(`/schools/${schoolId}/branches/${branchId}/permissions`);
+  }
+
+  updateBranchPermissions(
+    schoolId: string | number,
+    branchId: string | number,
+    permissions: Record<string, boolean>
+  ): Observable<ApiResponse<BranchPermissionAccess>> {
+    return this.companyApiService.put<BranchPermissionAccess>(
+      `/schools/${schoolId}/branches/${branchId}/permissions`,
+      { permissions }
+    );
   }
 }
 

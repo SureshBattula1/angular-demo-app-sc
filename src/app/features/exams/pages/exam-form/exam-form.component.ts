@@ -3,10 +3,11 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
-import { ExamService, Exam } from '../../services/exam.service';
+import { ExamService } from '../../services/exam.service';
 import { ExamTermService, ExamTerm } from '../../services/exam-term.service';
 import { BranchService } from '../../../branches/services/branch.service';
 import { AcademicYearService, AcademicYear } from '../../../settings/services/academic-year.service';
+import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 
 @Component({
@@ -33,6 +34,7 @@ export class ExamFormComponent implements OnInit {
     private examTermService: ExamTermService,
     private branchService: BranchService,
     private academicYearService: AcademicYearService,
+    private academicYearContext: AcademicYearContextService,
     private errorHandler: ErrorHandlerService,
     private router: Router,
     private route: ActivatedRoute
@@ -110,10 +112,13 @@ export class ExamFormComponent implements OnInit {
   }
 
   loadBranches(): void {
-    this.branchService.getBranches().subscribe({
+    this.branchService.getBranchesForEdit(this.examForm?.get('branch_id')?.value).subscribe({
       next: (response) => {
         if (response.success) {
           this.branches = response.data || [];
+          if (!this.examId && this.branches.length === 1 && !this.examForm.get('branch_id')?.value) {
+            this.examForm.patchValue({ branch_id: this.branches[0].id }, { emitEvent: false });
+          }
         }
       },
       error: (error) => this.errorHandler.showError(error)
@@ -125,7 +130,11 @@ export class ExamFormComponent implements OnInit {
     this.academicYearService.getList({ include_past: 1, per_page: 100 }).subscribe({
       next: (response) => {
         this.academicYears = (response.success && response.data) ? response.data : [];
-        const current = this.academicYears.find(y => y.is_current) || this.academicYears.find(y => y.is_active);
+        const contextId = this.academicYearContext.effectiveYearId();
+        const fromContext = contextId != null
+          ? this.academicYears.find(y => String(y.id) === String(contextId))
+          : null;
+        const current = fromContext || this.academicYears.find(y => y.is_current) || this.academicYears.find(y => y.is_active);
         if (current && !this.examId) {
           this.examForm.patchValue({ academic_year: current.name }, { emitEvent: false });
         }
@@ -157,6 +166,8 @@ export class ExamFormComponent implements OnInit {
         if (response.success && response.data) {
           const data = response.data;
           this.examForm.patchValue(data);
+          this.loadBranches();
+          this.examForm.get('branch_id')?.disable({ emitEvent: false });
           // When editing, disable academic year if exam is linked to a term
           if (data.exam_term_id) {
             this.examForm.get('academic_year')?.disable({ emitEvent: false });

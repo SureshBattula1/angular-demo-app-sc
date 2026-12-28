@@ -5,7 +5,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
 import { StudentCrudService } from '../../services/student-crud.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
-import { PermissionService } from '../../../../core/services/permission.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { Student } from '../../../../core/models/student.model';
 import { AttendanceService } from '../../../attendance/services/attendance.service';
@@ -15,7 +14,7 @@ import { ExamScheduleService } from '../../../exams/services/exam-schedule.servi
 import { ApiService } from '../../../../core/services/api.service';
 import { FeeService } from '../../../fees/services/fee.service';
 import { LibraryService } from '../../../library/services/library.service';
-import { environment } from '../../../../../environments/environment';
+import { MediaUrlService } from '../../../../core/services/media-url.service';
 // Import child components
 import { StudentHeaderComponent } from './components/student-header/student-header.component';
 import { StudentInfoComponent } from './components/student-info/student-info.component';
@@ -23,6 +22,7 @@ import { StudentAttendanceComponent } from './components/student-attendance/stud
 import { StudentLeavesComponent } from './components/student-leaves/student-leaves.component';
 import { StudentExamsComponent } from './components/student-exams/student-exams.component';
 import { StudentFeesComponent } from './components/student-fees/student-fees.component';
+import { hasCompleteDateRange, isDateInInclusiveRange, toLocalDateParam } from '../../../../core/utils/local-date.util';
 
 @Component({
   selector: 'app-student-view',
@@ -75,10 +75,10 @@ export class StudentViewComponent implements OnInit {
   // Date filters
   filterStartDate: Date;
   filterEndDate: Date;
-  filterPreset: string = 'this_month';
+  filterPreset = 'this_month';
   
   // Status filter
-  statusFilter: string = 'all'; // Default to show all statuses
+  statusFilter = 'all'; // Default to show all statuses
   
   // View mode for attendance records
   viewMode: 'list' | 'grid' = 'list';
@@ -119,7 +119,8 @@ export class StudentViewComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private errorHandler: ErrorHandlerService,
-    private authService: AuthService
+    private authService: AuthService,
+    private mediaUrl: MediaUrlService
   ) {
     // Initialize date filters to current month
     const now = new Date();
@@ -128,6 +129,7 @@ export class StudentViewComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.isStudent = this.authService.currentUser()?.role === 'Student';
     this.route.params.subscribe(params => {
       if (params['id']) {
         this.studentId = params['id'];
@@ -185,6 +187,15 @@ export class StudentViewComponent implements OnInit {
       next: (response) => {
         if (response.success && response.data) {
           this.student = response.data;
+          if (this.isStudent) {
+            const ownUserId = String(this.authService.currentUser()?.id ?? '');
+            const recordUserId = String(this.student.user_id ?? this.student.user?.id ?? '');
+            if (ownUserId && recordUserId && ownUserId !== recordUserId) {
+              this.errorHandler.showError('You can only open your own profile.');
+              this.router.navigate(['/dashboard']);
+              return;
+            }
+          }
           
           // Initialize profile picture
           const imageCandidate =
@@ -193,7 +204,7 @@ export class StudentViewComponent implements OnInit {
             response.data.user?.avatar_url ||
             response.data.user?.avatar ||
             '';
-          this.profilePictureUrl = this.getFullImageUrl(imageCandidate);
+          this.profilePictureUrl = this.mediaUrl.resolve(imageCandidate);
           this.showProfilePicture = !!this.profilePictureUrl;
           
           this.isLoading = false;
@@ -208,34 +219,6 @@ export class StudentViewComponent implements OnInit {
         this.router.navigate(['/students']);
       }
     });
-  }
-
-  /**
-   * Convert backend image path to full URL.
-   * Supports full URLs, /storage/*, storage/* and raw relative upload paths.
-   */
-  private getFullImageUrl(imagePath: string): string {
-    if (!imagePath) {
-      return '';
-    }
-
-    const normalizedPath = imagePath.trim();
-    if (!normalizedPath) {
-      return '';
-    }
-
-    if (normalizedPath.startsWith('http://') || normalizedPath.startsWith('https://')) {
-      return normalizedPath;
-    }
-
-    const baseUrl = environment.apiUrl.replace('/api', '').replace(/\/$/, '');
-    const cleanPath = normalizedPath.replace(/^\/+/, '');
-
-    if (cleanPath.startsWith('storage/')) {
-      return `${baseUrl}/${cleanPath}`;
-    }
-
-    return `${baseUrl}/storage/${cleanPath}`;
   }
 
   getGradeLabel(): string {
@@ -302,21 +285,11 @@ export class StudentViewComponent implements OnInit {
     
     this.attendanceLoading = true;
     
-    // Calculate date range for last 90 days
-    const toDate = new Date();
-    const fromDate = new Date();
-    fromDate.setDate(fromDate.getDate() - 90);
-    
-    // IMPORTANT: Use user_id, not student table id
-    // student_attendance.student_id references users.id, not students.id
     const userId = this.student.user_id || this.student.id;
     
-
-    
-    // Call real API to fetch student attendance
     this.attendanceService.getStudentAttendance(userId, {
-      from_date: fromDate.toISOString().split('T')[0],
-      to_date: toDate.toISOString().split('T')[0]
+      from_date: toLocalDateParam(this.filterStartDate),
+      to_date: toLocalDateParam(this.filterEndDate)
     }).subscribe({
       next: (response) => {
         // Backend returns: { success: true, data: [...], summary: {...} }
@@ -381,10 +354,9 @@ export class StudentViewComponent implements OnInit {
     if (!this.recentAttendance.length) return;
     
     // First filter by date range
-    let filtered = this.recentAttendance.filter(record => {
-      const recordDate = new Date(record.date);
-      return recordDate >= this.filterStartDate && recordDate <= this.filterEndDate;
-    });
+    let filtered = this.recentAttendance.filter(record =>
+      isDateInInclusiveRange(record.date, this.filterStartDate, this.filterEndDate)
+    );
     
     // Then filter by status if not 'all'
     if (this.statusFilter !== 'all') {
@@ -452,12 +424,13 @@ export class StudentViewComponent implements OnInit {
     const now = new Date();
     
     switch(preset) {
-      case 'this_week':
+      case 'this_week': {
         const startOfWeek = new Date(now);
         startOfWeek.setDate(now.getDate() - now.getDay());
         this.filterStartDate = startOfWeek;
         this.filterEndDate = new Date();
         break;
+      }
         
       case 'this_month':
         this.filterStartDate = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -480,13 +453,15 @@ export class StudentViewComponent implements OnInit {
     }
     
     if (preset !== 'custom') {
-      this.applyDateFilter();
+      this.loadAttendanceData();
     }
   }
   
   onDateRangeChange(): void {
     this.filterPreset = 'custom';
-    this.applyDateFilter();
+    if (hasCompleteDateRange(this.filterStartDate, this.filterEndDate)) {
+      this.loadAttendanceData();
+    }
   }
   
   onStatusFilterChange(status: string): void {
@@ -517,7 +492,7 @@ export class StudentViewComponent implements OnInit {
   canEdit(): boolean {
     // Add your permission logic here
     // For now, return true for demonstration
-    return true;
+    return !this.isStudent;
   }
   
   // Generate monthly calendars from attendance data
@@ -770,13 +745,13 @@ export class StudentViewComponent implements OnInit {
    * Load fees data for the student
    */
   loadFeesData(): void {
-    if (!this.student || !this.student.id) {
+    if (!this.student?.user_id) {
       return;
     }
     
     this.feesLoading = true;
     
-    this.feeService.getStudentFees(this.student.id).subscribe({
+    this.feeService.getStudentFees(this.student.user_id).subscribe({
       next: (response) => {
         if (response.success && response.data) {
           this.feePayments = response.data.payments || [];
@@ -811,7 +786,7 @@ export class StudentViewComponent implements OnInit {
     
     this.libraryLoading = true;
     
-    this.libraryService.getStudentIssues(this.student.id).subscribe({
+    this.libraryService.getStudentIssues(this.student.user_id || this.student.id).subscribe({
       next: (response) => {
         if (response.success && response.data) {
           this.bookIssues = response.data || [];
@@ -886,19 +861,10 @@ export class StudentViewComponent implements OnInit {
     return 'score-fail';
   }
 
-  /**
-   * Handle image load success
-   */
-  onImageLoad(): void {
-    this.showProfilePicture = true;
-  }
+  /** Header handles avatar fallback; keep URL for retry after save. */
+  onImageLoad(): void {}
 
-  /**
-   * Handle image load error
-   */
-  onImageError(): void {
-    this.showProfilePicture = false;
-  }
+  onImageError(): void {}
 
   /**
    * Get percentage

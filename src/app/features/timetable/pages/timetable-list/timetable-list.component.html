@@ -1,0 +1,16 @@
+<app-data-table
+  #dataTable
+  [data]="rows"
+  [config]="tableConfig"
+  [advancedSearchConfig]="advancedSearchConfig"
+  [title]="'Timetables'"
+  [loading]="loading"
+  (actionClicked)="onAction($event)"
+  (rowClicked)="onRowClick($event)"
+  (exportClicked)="onExport($event)"
+  (paginationChanged)="onPaginationChange($event)"
+  (sortChanged)="onSortChange($event)"
+  (searchFieldChanged)="onSearchFieldChanged($event)"
+  (advancedSearchChanged)="onAdvancedSearchChange($event)"
+  (searchResetEvent)="onSearchReset()">
+</app-data-table>

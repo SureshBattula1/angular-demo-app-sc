@@ -49,7 +49,7 @@ export class BookIssuesComponent implements OnInit {
       actions: [
         { icon: 'assignment_returned', label: 'Return', color: 'primary', action: (row) => this.returnBook(row), permission: 'library.return' }
       ],
-      selectable: false,
+      selectable: true,
       pagination: true,
       searchable: false,
       responsive: true,

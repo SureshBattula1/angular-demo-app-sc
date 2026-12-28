@@ -7,15 +7,19 @@ import { CompanySchoolService } from '../../../services/school.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { School } from '../../../../core/models/school.model';
 import { SchoolUserSelectionComponent, SchoolUserSelectionData } from '../school-user-selection/school-user-selection.component';
+import { AppLoaderComponent } from '../../../../shared/components/app-loader/app-loader.component';
+import { GlobalLoadingService } from '../../../../core/services/global-loading.service';
+import { inject } from '@angular/core';
 
 @Component({
   selector: 'app-school-view',
   standalone: true,
-  imports: [CommonModule, MaterialModule],
+  imports: [CommonModule, MaterialModule, AppLoaderComponent],
   templateUrl: './school-view.component.html',
   styleUrl: './school-view.component.scss'
 })
 export class SchoolViewComponent implements OnInit {
+  protected readonly globalLoading = inject(GlobalLoadingService);
   school?: School;
   stats?: any;
   isLoading = true;
@@ -76,11 +80,11 @@ export class SchoolViewComponent implements OnInit {
   }
 
   onDelete(): void {
-    if (confirm(`Are you sure you want to delete school "${this.school?.name}"? This action cannot be undone.`)) {
+    if (confirm(`Are you sure you want to delete campus "${this.school?.name}"? This action cannot be undone.`)) {
       this.schoolService.deleteSchool(this.schoolId).subscribe({
         next: (response) => {
           if (response.success) {
-            this.errorHandler.showSuccess('School deleted successfully');
+            this.errorHandler.showSuccess('Campus deleted successfully');
             this.router.navigate(['/company-portal/schools']);
           }
         },
@@ -100,7 +104,7 @@ export class SchoolViewComponent implements OnInit {
       this.schoolService.deactivateSchool(this.schoolId).subscribe({
         next: (response) => {
           if (response.success) {
-            this.errorHandler.showSuccess('School deactivated');
+            this.errorHandler.showSuccess('Campus deactivated');
             this.loadSchool();
           }
         },
@@ -112,7 +116,7 @@ export class SchoolViewComponent implements OnInit {
       this.schoolService.activateSchool(this.schoolId).subscribe({
         next: (response) => {
           if (response.success) {
-            this.errorHandler.showSuccess('School activated');
+            this.errorHandler.showSuccess('Campus activated');
             this.loadSchool();
           }
         },

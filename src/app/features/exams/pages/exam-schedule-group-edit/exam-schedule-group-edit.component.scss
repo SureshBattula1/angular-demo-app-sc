@@ -1,0 +1,17 @@
+@use '../exam-schedule-group-form/exam-schedule-group-form.component.scss';
+
+.loading-overlay {
+  display: flex;
+  justify-content: center;
+  padding: 48px;
+}
+
+.schedule-row {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--gray-200);
+
+  h4 {
+    margin: 0 0 12px;
+  }
+}

@@ -205,8 +205,8 @@ export class AccountCategoryListComponent implements OnInit {
     this.selectedCategories = selected;
   }
   
-  onExport(format: string): void {
-    // Implement export logic when needed
+  onExport(_format: string): void {
+    // DataTable downloads the selected rows when no server export is used.
   }
   
   onPaginationChange(event: PaginationEvent): void {

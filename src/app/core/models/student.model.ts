@@ -111,12 +111,14 @@ export interface Student {
   pickup_time?: string | null;
   drop_time?: string | null;
   transport_fee?: number;
+  transport_due_date?: string | Date | null;
   
   // Hostel
   hostel_required?: boolean;
   hostel_name?: string | null;
   hostel_room_number?: string | null;
   hostel_fee?: number;
+  hostel_due_date?: string | Date | null;
   
   // Library
   library_card_number?: string | null;
@@ -185,7 +187,8 @@ export interface Student {
   };
   
   // Status
-  student_status: 'Active' | 'Graduated' | 'Left' | 'Suspended' | 'Expelled';
+  student_status: 'Active' | 'Graduated' | 'Left' | 'Suspended' | 'Expelled' | 'Promoted';
+  enrollment_status?: string | null;
   admission_type?: string | null;
   admission_status?: string;
   leaving_date?: string | null;
@@ -284,4 +287,34 @@ export interface StudentFormData {
   
   remarks?: string | null;
 }
+
+export interface StudentListRequest {
+  pagination?: {
+    page: number;
+    pageSize: number;
+  };
+  sort?: {
+    field: string;
+    direction: 'asc' | 'desc';
+  };
+  search?: {
+    query?: string;
+    filters?: Record<string, any>;
+  } | string;
+  [key: string]: any;
+}
+
+export interface StudentListResponse {
+  data: Student[];
+  total: number;
+  page?: number;
+  pageSize?: number;
+  totalPages?: number;
+  hasNext?: boolean;
+  hasPrevious?: boolean;
+  success?: boolean;
+  meta?: any;
+  [key: string]: any;
+}
+
 

@@ -19,10 +19,10 @@ type SearchRow = GlobalSearchResult & {
 };
 
 /** Advanced-search filters merged into every request. */
-type SearchFilters = {
+interface SearchFilters {
   filter_branch_id?: string;
   category?: GlobalSearchResult['category'];
-};
+}
 
 @Component({
   selector: 'app-search-results',
@@ -52,7 +52,7 @@ export class SearchResultsComponent implements OnInit, OnDestroy, AfterViewInit 
       { key: 'phone', header: 'Phone', width: '160px' },
       { key: 'email', header: 'Email' }
     ],
-    selectable: false,
+    selectable: true,
     pagination: true,
     searchable: false,        // no basic in-table search box
     advancedSearch: true,

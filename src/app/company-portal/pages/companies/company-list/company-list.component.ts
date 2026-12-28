@@ -70,14 +70,14 @@ export class CompanyListComponent implements OnInit {
       },
       {
         key: 'schools_count',
-        header: 'Schools',
+        header: 'Campuses',
         type: 'number',
         align: 'center',
         width: '120px'
       },
       {
         key: 'active_schools_count',
-        header: 'Active Schools',
+        header: 'Active Campuses',
         type: 'number',
         align: 'center',
         width: '120px'

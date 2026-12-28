@@ -164,6 +164,17 @@
   animation: fadeIn 0.3s ease-in-out;
 }
 
+.recipient-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th, td {
+    text-align: left;
+    padding: 8px;
+    border-bottom: 1px solid var(--gray-200);
+  }
+}
+
 .dashboard-stats {
   padding: var(--spacing-xl);
 

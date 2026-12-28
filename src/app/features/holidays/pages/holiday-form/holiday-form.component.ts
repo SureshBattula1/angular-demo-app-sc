@@ -13,12 +13,13 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { HolidayService } from '../../services/holiday.service';
+import { EventService } from '../../../events/services/event.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 import { AcademicYearService, AcademicYear } from '../../../settings/services/academic-year.service';
-import { ApiService } from '../../../../core/services/api.service';
-import { Holiday, HolidayFormData } from '../../../../core/models/holiday.model';
+import { BranchService } from '../../../branches/services/branch.service';
+import { HolidayFormData } from '../../../../core/models/holiday.model';
 
 @Component({
   selector: 'app-holiday-form',
@@ -44,6 +45,8 @@ export class HolidayFormComponent implements OnInit {
   holidayForm!: FormGroup;
   isEditMode = false;
   holidayId: string | null = null;
+  isEventRecord = false;
+  eventRecordId: string | null = null;
   loading = false;
   submitting = false;
   branches: any[] = [];
@@ -54,16 +57,18 @@ export class HolidayFormComponent implements OnInit {
   holidayTypes = [
     { value: 'National', label: 'National Holiday', color: '#FF5733' },
     { value: 'State', label: 'State Holiday', color: '#FFA500' },
-    { value: 'School', label: 'School Holiday', color: '#3498DB' },
+    { value: 'School', label: 'Campus Holiday', color: '#3498DB' },
     { value: 'Optional', label: 'Optional Holiday', color: '#9B59B6' },
-    { value: 'Restricted', label: 'Restricted Holiday', color: '#95A5A6' }
+    { value: 'Restricted', label: 'Restricted Holiday', color: '#95A5A6' },
+    { value: 'Event', label: 'Event', color: '#16A085' }
   ];
 
   constructor(
     private fb: FormBuilder,
     private holidayService: HolidayService,
+    private eventService: EventService,
     private authService: AuthService,
-    private apiService: ApiService,
+    private branchService: BranchService,
     private academicYearService: AcademicYearService,
     private router: Router,
     private route: ActivatedRoute,
@@ -158,14 +163,14 @@ export class HolidayFormComponent implements OnInit {
    */
   loadBranches(): void {
     this.loadingBranches = true;
-    this.apiService.get('/branches').subscribe({
-      next: (response: any) => {
+    this.branchService.getBranchesForEdit(this.holidayForm?.get('branch_id')?.value).subscribe({
+      next: (response) => {
         if (response.success && response.data) {
           this.branches = response.data;
         }
         this.loadingBranches = false;
       },
-      error: (error: any) => {
+      error: () => {
         this.loadingBranches = false;
       }
     });
@@ -176,8 +181,42 @@ export class HolidayFormComponent implements OnInit {
    */
   loadHoliday(): void {
     if (!this.holidayId) return;
-    
+
     this.loading = true;
+    const rawId = String(this.holidayId);
+    if (rawId.startsWith('event-')) {
+      this.isEventRecord = true;
+      this.eventRecordId = rawId.replace(/^event-/, '');
+      this.eventService.getEvent(this.eventRecordId).subscribe({
+        next: (response) => {
+          if (response.success && response.data) {
+            const event = response.data;
+            const date = (event as any).event_date || event.start_date;
+            this.holidayForm.patchValue({
+              branch_id: event.branch_id,
+              title: event.title,
+              description: event.description,
+              start_date: date ? new Date(date) : '',
+              end_date: event.end_date ? new Date(event.end_date) : (date ? new Date(date) : ''),
+              type: 'Event',
+              color: '#16A085',
+              is_recurring: false,
+              is_active: event.is_active
+            });
+            this.holidayForm.get('type')?.disable({ emitEvent: false });
+            this.loadBranches();
+            this.holidayForm.get('branch_id')?.disable({ emitEvent: false });
+          }
+          this.loading = false;
+        },
+        error: () => {
+          this.errorHandler.showError('Failed to load event');
+          this.loading = false;
+        }
+      });
+      return;
+    }
+
     this.holidayService.getHoliday(this.holidayId).subscribe({
       next: (response) => {
         if (response.success && response.data) {
@@ -194,10 +233,12 @@ export class HolidayFormComponent implements OnInit {
             academic_year_id: holiday.academic_year_id ?? null,
             is_active: holiday.is_active
           });
+          this.loadBranches();
+          this.holidayForm.get('branch_id')?.disable({ emitEvent: false });
         }
         this.loading = false;
       },
-      error: (error) => {
+      error: () => {
         this.errorHandler.showError('Failed to load holiday');
         this.loading = false;
       }
@@ -216,6 +257,28 @@ export class HolidayFormComponent implements OnInit {
     this.submitting = true;
     const formData = this.prepareFormData();
 
+    if (this.isEventRecord && this.eventRecordId) {
+      this.eventService.updateEvent(this.eventRecordId, {
+        title: formData.title,
+        description: formData.description,
+        event_date: formData.start_date,
+        is_active: formData.is_active
+      }).subscribe({
+        next: (response) => {
+          if (response.success) {
+            this.errorHandler.showSuccess('Event updated successfully');
+            this.router.navigate(['/holidays/calendar']);
+          }
+          this.submitting = false;
+        },
+        error: () => {
+          this.errorHandler.showError('Failed to save event');
+          this.submitting = false;
+        }
+      });
+      return;
+    }
+
     const request = this.isEditMode && this.holidayId
       ? this.holidayService.updateHoliday(this.holidayId, formData)
       : this.holidayService.createHoliday(formData);
@@ -231,7 +294,7 @@ export class HolidayFormComponent implements OnInit {
         }
         this.submitting = false;
       },
-      error: (error) => {
+      error: () => {
         this.errorHandler.showError('Failed to save holiday');
         this.submitting = false;
       }

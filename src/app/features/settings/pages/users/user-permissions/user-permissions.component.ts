@@ -5,6 +5,7 @@ import { MaterialModule } from '../../../../../shared/modules/material/material.
 import { UserService } from '../../../services/user.service';
 import { ErrorHandlerService } from '../../../../../core/services/error-handler.service';
 import { FormsModule } from '@angular/forms';
+import { isUnusedSchoolModule } from '../../../../../core/config/unused-school-modules';
 
 interface PermissionItem {
   id: number;
@@ -45,7 +46,7 @@ export class UserPermissionsComponent implements OnInit {
   isSaving = false;
   searchTerm = '';
   filterMode: 'all' | 'granted' | 'denied' | 'overridden' = 'all';
-  expandedModules: Set<string> = new Set();
+  expandedModules = new Set<string>();
 
   constructor(
     private route: ActivatedRoute,
@@ -77,7 +78,10 @@ export class UserPermissionsComponent implements OnInit {
             ...p,
             modified: false
           }));
-          this.groupedPermissions = response.data.grouped_permissions;
+          // Invoice module is unused in the current school app. Fees and Accounts cover finance.
+          this.groupedPermissions = (response.data.grouped_permissions || []).filter(
+            (group: GroupedPermissions) => !isUnusedSchoolModule(group.module_slug) && !isUnusedSchoolModule(group.module_name)
+          );
           
           // Expand all modules by default
           this.groupedPermissions.forEach(group => {
@@ -251,7 +255,7 @@ export class UserPermissionsComponent implements OnInit {
   }
 
   getActionColor(action: string): string {
-    const colorMap: { [key: string]: string } = {
+    const colorMap: Record<string, string> = {
       'view': 'primary',
       'create': 'accent',
       'edit': 'warn',

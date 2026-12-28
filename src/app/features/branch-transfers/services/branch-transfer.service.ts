@@ -3,10 +3,16 @@ import { Observable } from 'rxjs';
 import { ApiService, ApiResponse } from '../../../core/services/api.service';
 
 export interface BranchTransfer {
-  id: number;
-  student_id: number;
-  from_branch_id: number;
-  to_branch_id: number;
+  id: number | string;
+  user_id?: number | string;
+  from_branch_id: number | string;
+  to_branch_id: number | string;
+  transfer_type?: 'Student' | 'Teacher' | 'Staff';
+  student_id?: number | string;
+  student_grade?: string | null;
+  student_section?: string | null;
+  requires_destination_class?: boolean;
+  effective_date?: string;
   transfer_date: string;
   reason: string;
   status: 'Pending' | 'Approved' | 'Rejected' | 'Completed' | 'Cancelled';
@@ -17,8 +23,11 @@ export interface BranchTransfer {
   created_at?: string;
   updated_at?: string;
   student?: any;
+  user?: { first_name?: string; last_name?: string; email?: string };
   fromBranch?: any;
   toBranch?: any;
+  from_branch?: any;
+  to_branch?: any;
   approver?: any;
 }
 
@@ -56,7 +65,7 @@ export class BranchTransferService {
   /**
    * Get transfer by ID
    */
-  getTransfer(id: number): Observable<ApiResponse<BranchTransfer>> {
+  getTransfer(id: number | string): Observable<ApiResponse<BranchTransfer>> {
     return this.apiService.get<BranchTransfer>(`${this.ENDPOINT}/${id}`);
   }
 
@@ -70,28 +79,31 @@ export class BranchTransferService {
   /**
    * Approve transfer
    */
-  approveTransfer(id: number, remarks?: string): Observable<ApiResponse<BranchTransfer>> {
+  approveTransfer(id: number | string, remarks?: string): Observable<ApiResponse<BranchTransfer>> {
     return this.apiService.post<BranchTransfer>(`${this.ENDPOINT}/${id}/approve`, { remarks });
   }
 
   /**
    * Reject transfer
    */
-  rejectTransfer(id: number, remarks?: string): Observable<ApiResponse<BranchTransfer>> {
+  rejectTransfer(id: number | string, remarks?: string): Observable<ApiResponse<BranchTransfer>> {
     return this.apiService.post<BranchTransfer>(`${this.ENDPOINT}/${id}/reject`, { remarks });
   }
 
   /**
    * Complete transfer
    */
-  completeTransfer(id: number, remarks?: string): Observable<ApiResponse<BranchTransfer>> {
-    return this.apiService.post<BranchTransfer>(`${this.ENDPOINT}/${id}/complete`, { remarks });
+  completeTransfer(
+    id: number | string,
+    payload?: { remarks?: string; destination_grade?: string; destination_section?: string }
+  ): Observable<ApiResponse<BranchTransfer>> {
+    return this.apiService.post<BranchTransfer>(`${this.ENDPOINT}/${id}/complete`, payload || {});
   }
 
   /**
    * Cancel transfer
    */
-  cancelTransfer(id: number, remarks?: string): Observable<ApiResponse<BranchTransfer>> {
+  cancelTransfer(id: number | string, remarks?: string): Observable<ApiResponse<BranchTransfer>> {
     return this.apiService.post<BranchTransfer>(`${this.ENDPOINT}/${id}/cancel`, { remarks });
   }
 }

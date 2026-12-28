@@ -248,8 +248,8 @@ export class SchoolFormComponent implements OnInit {
         this.isLoading = false;
         if (response.success) {
           const message = this.isEditMode
-            ? 'School updated successfully'
-            : 'School created successfully with Super Admin and Branch Admin';
+            ? 'Campus updated successfully'
+            : 'Campus created successfully with Super Admin and Branch Admin';
           this.errorHandler.showSuccess(message);
           this.router.navigate(['/company-portal/schools']);
         }
@@ -323,8 +323,8 @@ export class SchoolFormComponent implements OnInit {
   private getFieldLabel(fieldName: string): string {
     const labels: Record<string, string> = {
       company_id: 'Company',
-      name: 'School Name',
-      code: 'School Code',
+      name: 'Campus Name',
+      code: 'Campus Code',
       status: 'Status',
       'branch.name': 'Branch Name',
       'branch.code': 'Branch Code',

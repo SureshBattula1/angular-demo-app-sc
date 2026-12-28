@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { AcademicYearContextService } from '../../../core/services/academic-year-context.service';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import {
@@ -15,6 +16,7 @@ import { ApiResponse } from '../../../core/services/api.service';
 })
 export class FeeService {
   private http = inject(HttpClient);
+  private academicYearContext = inject(AcademicYearContextService);
   private apiUrl = `${environment.apiUrl}`;
 
   // Fee Structure APIs
@@ -142,6 +144,69 @@ export class FeeService {
         responseType: 'blob'
       }
     );
+  }
+
+  downloadStudentFeeStatement(
+    userId: string | number,
+    options?: {
+      scopeAll?: boolean;
+      feeStructureId?: string | number;
+      feeDueId?: string;
+      paymentId?: string | number;
+    }
+  ): Observable<Blob> {
+    let params = new HttpParams();
+    const yearId = this.academicYearContext.effectiveYearId();
+    if (yearId !== null && yearId !== undefined && yearId !== '') {
+      params = params.set('academic_year_id', String(yearId));
+    }
+    if (options?.scopeAll) {
+      params = params.set('scope', 'all');
+    }
+    if (options?.feeStructureId) {
+      params = params.set('fee_structure_id', String(options.feeStructureId));
+    }
+    if (options?.feeDueId) {
+      params = params.set('fee_due_id', options.feeDueId);
+    }
+    if (options?.paymentId) {
+      params = params.set('payment_id', String(options.paymentId));
+    }
+
+    let headers = new HttpHeaders();
+    if (yearId !== null && yearId !== undefined && yearId !== '') {
+      headers = headers.set('X-Academic-Year-Id', String(yearId));
+    }
+
+    return this.http.get(`${this.apiUrl}/students/${userId}/fee-statement.pdf`, {
+      params,
+      headers,
+      responseType: 'blob',
+    });
+  }
+
+  getFeeReport(
+    report: 'dues' | 'collection' | 'overdue' | 'aging-analysis',
+    filters?: Record<string, unknown>
+  ): Observable<ApiResponse<any>> {
+    let params = new HttpParams();
+    if (filters) {
+      Object.keys(filters).forEach(key => {
+        const value = filters[key];
+        if (value !== undefined && value !== null && value !== '') {
+          params = params.set(key, String(value));
+        }
+      });
+    }
+    return this.http.get<ApiResponse<any>>(`${this.apiUrl}/fee-reports/${report}`, { params });
+  }
+
+  updateDue(dueId: string | number, data: { amount: number; due_date?: string | null }): Observable<ApiResponse<any>> {
+    return this.http.put<ApiResponse<any>>(`${this.apiUrl}/fee-dues/${dueId}/inline-update`, data);
+  }
+
+  revertDue(dueId: string | number, reason?: string): Observable<ApiResponse<any>> {
+    return this.http.post<ApiResponse<any>>(`${this.apiUrl}/fee-dues/${dueId}/revert`, { reason: reason || 'Reverted from fee dues module' });
   }
 }
 

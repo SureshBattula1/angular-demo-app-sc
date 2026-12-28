@@ -16,7 +16,10 @@ import { Student } from '../../../../core/models/student.model';
 import { Grade } from '../../../../core/models/grade.model';
 import { Section } from '../../../../core/models/section.model';
 import { UniversalAttachmentsComponent } from '../../../../shared/components/universal-attachments/universal-attachments.component';
-import { environment } from '../../../../../environments/environment';
+import { MediaUrlService } from '../../../../core/services/media-url.service';
+import { ImagePreviewService } from '../../../../shared/services/image-preview.service';
+import { TransportService } from '../../../transport/services/transport.service';
+import { TransportRoute, RouteStop, Vehicle } from '../../../../core/models/transport.model';
 
 @Component({
   selector: 'app-student-form',
@@ -45,6 +48,8 @@ export class StudentFormComponent implements OnInit {
   // Profile picture
   profilePicturePreview: string | null = null;
   profilePictureFile: File | null = null;
+  profilePictureLoaded = false;
+  profilePictureFailed = false;
   
   // For attachments - will be set after student is created/updated
   attachmentModuleId: number | null = null;
@@ -57,6 +62,16 @@ export class StudentFormComponent implements OnInit {
   showAdditionalInfo = false;
   showSiblingInfo = false;
   showScholarshipInfo = false;
+
+  // Transport master data & dynamic autocomplete lists
+  transportRoutes: TransportRoute[] = [];
+  routeStops: RouteStop[] = [];
+  vehicles: Vehicle[] = [];
+  filteredRoutes: TransportRoute[] = [];
+  filteredPickupStops: RouteStop[] = [];
+  filteredDropStops: RouteStop[] = [];
+  filteredVehicles: Vehicle[] = [];
+  loadingTransport = false;
 
   hidePassword = true;
   
@@ -110,13 +125,17 @@ export class StudentFormComponent implements OnInit {
     private router: Router,
     private route: ActivatedRoute,
     private errorHandler: ErrorHandlerService,
-    private fileUploadService: FileUploadService
+    private fileUploadService: FileUploadService,
+    private mediaUrl: MediaUrlService,
+    private imagePreview: ImagePreviewService,
+    private transportService: TransportService
   ) {}
 
   ngOnInit(): void {
     this.initForm();
     this.loadBranches();
     this.loadAcademicYears();
+    this.setupTransportListeners();
 
     // Default academic year from global context (create mode only)
     this.academicYearContext.selectedYear$.pipe(take(1)).subscribe(y => {
@@ -206,8 +225,8 @@ export class StudentFormComponent implements OnInit {
       first_name: ['', [Validators.required, Validators.maxLength(255)]],
       last_name: ['', [Validators.required, Validators.maxLength(255)]],
       email: ['', [Validators.required, Validators.email]],
-      phone: [''],
-      password: ['', this.isEditMode ? [] : [Validators.required, Validators.minLength(8)]],
+      phone: ['', Validators.pattern(/^[0-9+\-\s()]{8,20}$/)],
+      password: ['', this.isEditMode ? [] : [Validators.required, Validators.minLength(8), Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/)]],
       
       // Admission
       branch_id: [null, Validators.required],
@@ -238,7 +257,7 @@ export class StudentFormComponent implements OnInit {
       
       // Father
       father_name: ['', Validators.required],
-      father_phone: ['', Validators.required],
+      father_phone: ['', [Validators.required, Validators.pattern(/^[0-9+\-\s()]{8,20}$/)]],
       father_email: [''],
       father_occupation: [''],
       
@@ -254,7 +273,7 @@ export class StudentFormComponent implements OnInit {
       
       // Emergency
       emergency_contact_name: ['', Validators.required],
-      emergency_contact_phone: ['', Validators.required],
+      emergency_contact_phone: ['', [Validators.required, Validators.pattern(/^[0-9+\-\s()]{8,20}$/)]],
       emergency_contact_relation: [''],
       
       // Previous Education
@@ -338,12 +357,14 @@ export class StudentFormComponent implements OnInit {
       pickup_time: [''],
       drop_time: [''],
       transport_fee: [0, [Validators.min(0)]],
+      transport_due_date: [null],
       
       // Hostel Details
       hostel_required: [false],
       hostel_name: [''],
       hostel_room_number: [''],
       hostel_fee: [0, [Validators.min(0)]],
+      hostel_due_date: [null],
       
       // Library
       library_card_number: [''],
@@ -427,20 +448,42 @@ export class StudentFormComponent implements OnInit {
               admission_date: this.parseToDate((student as any).admission_date),
               date_of_birth: this.parseToDate((student as any).date_of_birth),
               passport_expiry: this.parseToDate((student as any).passport_expiry),
+              transport_due_date: this.parseToDate((student as any).transport_due_date),
+              hostel_due_date: this.parseToDate((student as any).hostel_due_date),
             },
             { emitEvent: false }
           );
+
+          // Auto-expand sections if enabled
+          if (student.transport_required) {
+            this.showTransportDetails = true;
+          }
+          if (student.hostel_required) {
+            this.showHostelDetails = true;
+          }
+          if (student.fee_concession_applicable) {
+            this.showScholarshipInfo = true;
+          }
           
           // Load profile picture preview if exists - convert path to full URL
           if (student.profile_picture) {
-            this.profilePicturePreview = this.getFullImageUrl(student.profile_picture);
+            this.setProfilePicturePreview(this.mediaUrl.resolve(student.profile_picture));
           }
 
-          // Hydrate branch-scoped grade/section dropdowns for edit mode
+          // Hydrate branch-scoped grade/section & transport dropdowns for edit mode
           const branchId = (student as any).branch_id as number | null | undefined;
           const grade = (student as any).grade as string | null | undefined;
           const section = (student as any).section as string | null | undefined;
+          if (this.isEditMode) {
+            this.loadBranches(branchId);
+            this.studentForm.get('branch_id')?.disable({ emitEvent: false });
+          }
           if (branchId) {
+            this.loadTransportMasterData(branchId, () => {
+              if (student.transport_route) {
+                this.loadStopsForRoute(student.transport_route);
+              }
+            });
             this.loadGradesForBranch(branchId, () => {
               this.studentForm.patchValue({ grade: grade || '' }, { emitEvent: false });
               if (grade) {
@@ -451,8 +494,10 @@ export class StudentFormComponent implements OnInit {
             });
           }
           
-          // Remove password requirement for edit
-          this.studentForm.get('password')?.clearValidators();
+          this.studentForm.get('password')?.setValidators([
+            Validators.minLength(8),
+            Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/)
+          ]);
           this.studentForm.get('password')?.updateValueAndValidity();
           this.isLoading = false;
         }
@@ -465,8 +510,8 @@ export class StudentFormComponent implements OnInit {
     });
   }
 
-  private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+  private loadBranches(includeBranchId?: string | number | null): void {
+    this.branchService.getBranchesForEdit(includeBranchId).subscribe({
       next: (response) => {
         if (response.success) {
           this.branches = response.data || [];
@@ -496,7 +541,7 @@ export class StudentFormComponent implements OnInit {
         this.loadingGrades = false;
         done?.();
       },
-      error: (error) => {
+      error: () => {
         this.errorHandler.showError('Failed to load grades');
         this.grades = [];
         this.loadingGrades = false;
@@ -524,7 +569,7 @@ export class StudentFormComponent implements OnInit {
         this.loadingSections = false;
         done?.();
       },
-      error: (error) => {
+      error: () => {
         this.sections = [];
         this.loadingSections = false;
         done?.();
@@ -540,12 +585,14 @@ export class StudentFormComponent implements OnInit {
     }
 
     this.isLoading = true;
-    const formData: any = { ...this.studentForm.value };
+    const formData: any = { ...this.studentForm.getRawValue() };
 
     // Datepickers: Date -> YYYY-MM-DD (API expects strings)
     formData.admission_date = this.formatDate(formData.admission_date);
     formData.date_of_birth = this.formatDate(formData.date_of_birth);
     formData.passport_expiry = this.formatDate(formData.passport_expiry);
+    formData.transport_due_date = this.formatDate(formData.transport_due_date);
+    formData.hostel_due_date = this.formatDate(formData.hostel_due_date);
     
     // Remove password if empty in edit mode
     if (this.isEditMode && !formData.password) {
@@ -557,12 +604,18 @@ export class StudentFormComponent implements OnInit {
       delete formData.profile_picture;
     }
 
+    this.clearServerErrors();
     const request = this.isEditMode && this.studentId
       ? this.studentCrudService.updateStudent(this.studentId, formData)
       : this.studentCrudService.createStudent(formData);
 
     request.subscribe({
       next: (response) => {
+        if (!response.success) {
+          this.isLoading = false;
+          this.applyServerErrors(response);
+          return;
+        }
         if (response.success) {
           // Get the student ID from response (backend returns student_id for create, id for update)
           const responseData = response.data as any;
@@ -612,9 +665,49 @@ export class StudentFormComponent implements OnInit {
       },
       error: (error) => {
         this.isLoading = false;
-        this.errorHandler.showError(error);
+        this.applyServerErrors(error);
       }
     });
+  }
+
+  private clearServerErrors(): void {
+    Object.values(this.studentForm.controls).forEach(control => {
+      if (!control.hasError('server')) {
+        return;
+      }
+      const rest = { ...(control.errors || {}) };
+      delete rest['server'];
+      control.setErrors(Object.keys(rest).length ? rest : null);
+    });
+  }
+
+  private applyServerErrors(error: any): void {
+    const body = error?.error && typeof error.error === 'object' ? error.error : error;
+    const errors = body?.errors;
+    if (!errors || typeof errors !== 'object') {
+      this.errorHandler.showError(error?.status ? error : (body?.message || 'Failed to save student'));
+      return;
+    }
+
+    const messages: string[] = [];
+    Object.keys(errors).forEach(key => {
+      const list = Array.isArray(errors[key]) ? errors[key] : [String(errors[key])];
+      const text = list.filter(Boolean).join(' ');
+      if (!text) {
+        return;
+      }
+      messages.push(text);
+      const control = this.studentForm.get(key);
+      if (control) {
+        control.setErrors({ ...(control.errors || {}), server: text });
+        control.markAsTouched();
+        control.markAsDirty();
+      }
+    });
+
+    const firstInvalid = document.querySelector('.mat-form-field-invalid');
+    firstInvalid?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    this.errorHandler.showError(messages.join(', ') || body?.message || 'Validation failed');
   }
 
   onCancel(): void {
@@ -631,6 +724,10 @@ export class StudentFormComponent implements OnInit {
   getErrorMessage(fieldName: string): string {
     const control = this.studentForm.get(fieldName);
     
+    if (control?.hasError('server')) {
+      return String(control.getError('server'));
+    }
+
     if (control?.hasError('required')) {
       return `${this.getFieldLabel(fieldName)} is required`;
     }
@@ -641,6 +738,14 @@ export class StudentFormComponent implements OnInit {
     
     if (control?.hasError('minlength')) {
       return `${this.getFieldLabel(fieldName)} must be at least ${control.errors?.['minlength'].requiredLength} characters`;
+    }
+
+    if (control?.hasError('pattern') && fieldName === 'password') {
+      return 'Password needs upper, lower, number, and symbol';
+    }
+
+    if (control?.hasError('pattern') && fieldName.includes('phone')) {
+      return `${this.getFieldLabel(fieldName)} must be 8 to 20 digits`;
     }
     
     if (control?.hasError('maxlength')) {
@@ -723,7 +828,7 @@ export class StudentFormComponent implements OnInit {
     // Show preview immediately
     const reader = new FileReader();
     reader.onload = (e: any) => {
-      this.profilePicturePreview = e.target.result;
+      this.setProfilePicturePreview(e.target.result);
     };
     reader.readAsDataURL(file);
     
@@ -750,13 +855,15 @@ export class StudentFormComponent implements OnInit {
           // Store the file path in the form
           this.studentForm.get('profile_picture')?.setValue(uploadResponse.data.file_path);
           // Use the file_url from the upload response for preview
-          this.profilePicturePreview = uploadResponse.data.file_url || this.getFullImageUrl(uploadResponse.data.file_path);
+          this.setProfilePicturePreview(this.mediaUrl.resolve(
+            uploadResponse.data.file_url || uploadResponse.data.file_path
+          ));
           
           // Update student record with the new path
           const updateData: any = { profile_picture: uploadResponse.data.file_path };
           
           this.studentCrudService.updateStudent(this.studentId!, updateData).subscribe({
-            next: (updateResponse: any) => {
+            next: () => {
               this.errorHandler.showSuccess('Profile picture uploaded successfully');
             },
             error: (error: any) => {
@@ -798,7 +905,7 @@ export class StudentFormComponent implements OnInit {
           const updateData: any = { profile_picture: uploadResponse.data.file_path };
           
           this.studentCrudService.updateStudent(studentId, updateData).subscribe({
-            next: (updateResponse: any) => {
+            next: () => {
               this.isLoading = false;
               
               // Upload any pending attachments after profile picture is saved
@@ -862,8 +969,7 @@ export class StudentFormComponent implements OnInit {
   }
 
   removeProfilePicture(): void {
-    // Clear preview
-    this.profilePicturePreview = null;
+    this.setProfilePicturePreview(null);
     
     // Clear form value (set to null to delete the image from database)
     this.studentForm.get('profile_picture')?.setValue(null);
@@ -888,36 +994,26 @@ export class StudentFormComponent implements OnInit {
   /**
    * Get full URL for image display
    */
-  getFullImageUrl(imagePath: string): string {
-    if (!imagePath) {
-      return '';
+  openProfilePicturePreview(): void {
+    if (this.profilePicturePreview && !this.profilePictureFailed) {
+      this.imagePreview.openImage('Profile photo', this.profilePicturePreview);
     }
-    
-    // If already a full URL, return as is
-    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
-      return imagePath;
-    }
-    
-    // If it's a data URL (base64), return as is
-    if (imagePath.startsWith('data:')) {
-      return imagePath;
-    }
-    
-    // Remove storage/ prefix if it exists (we'll add it back)
-    imagePath = imagePath.replace(/^storage\//, '');
-    
-    // Construct full URL - remove /api from base URL
-    const baseUrl = environment.apiUrl.replace('/api', '');
-    const fullUrl = `${baseUrl}/storage/${imagePath}`;
-    
-    return fullUrl;
   }
 
-  /**
-   * Handle image preview error
-   */
+  onProfilePictureLoad(): void {
+    this.profilePictureLoaded = true;
+    this.profilePictureFailed = false;
+  }
+
   onProfilePictureError(): void {
-    this.profilePicturePreview = null;
+    this.profilePictureLoaded = false;
+    this.profilePictureFailed = true;
+  }
+
+  private setProfilePicturePreview(url: string | null): void {
+    this.profilePicturePreview = url;
+    this.profilePictureLoaded = false;
+    this.profilePictureFailed = false;
   }
 
   /**
@@ -1011,6 +1107,215 @@ export class StudentFormComponent implements OnInit {
     const currentSports = this.studentForm.get('sports_participation')?.value || [];
     const updated = currentSports.filter((s: string) => s !== sport);
     this.studentForm.get('sports_participation')?.setValue(updated);
+  }
+
+  // =========================================================================
+  // DYNAMIC TRANSPORT AUTOCOMPLETE & REVERT METHODS
+  // =========================================================================
+
+  private setupTransportListeners(): void {
+    // When branch changes, reload transport master data
+    this.studentForm.get('branch_id')?.valueChanges.subscribe((branchId: number | null) => {
+      if (branchId) {
+        this.loadTransportMasterData(branchId);
+      }
+    });
+
+    // Route filter listener
+    this.studentForm.get('transport_route')?.valueChanges.subscribe((val: string | null) => {
+      const query = (val || '').toLowerCase().trim();
+      this.filteredRoutes = query
+        ? this.transportRoutes.filter(r => 
+            (r.route_name && r.route_name.toLowerCase().includes(query)) ||
+            (r.route_number && r.route_number.toLowerCase().includes(query))
+          )
+        : [...this.transportRoutes];
+    });
+
+    // Pickup point filter listener
+    this.studentForm.get('pickup_point')?.valueChanges.subscribe((val: string | null) => {
+      const query = (val || '').toLowerCase().trim();
+      this.filteredPickupStops = query
+        ? this.routeStops.filter(s => s.stop_name && s.stop_name.toLowerCase().includes(query))
+        : [...this.routeStops];
+    });
+
+    // Drop point filter listener
+    this.studentForm.get('drop_point')?.valueChanges.subscribe((val: string | null) => {
+      const query = (val || '').toLowerCase().trim();
+      this.filteredDropStops = query
+        ? this.routeStops.filter(s => s.stop_name && s.stop_name.toLowerCase().includes(query))
+        : [...this.routeStops];
+    });
+
+    // Vehicle number filter listener
+    this.studentForm.get('vehicle_number')?.valueChanges.subscribe((val: string | null) => {
+      const query = (val || '').toLowerCase().trim();
+      this.filteredVehicles = query
+        ? this.vehicles.filter(v => v.vehicle_number && v.vehicle_number.toLowerCase().includes(query))
+        : [...this.vehicles];
+    });
+  }
+
+  loadTransportMasterData(branchId?: number | string | null, done?: () => void): void {
+    const bId = branchId || this.studentForm.get('branch_id')?.value;
+    const params: Record<string, unknown> = { per_page: 500 };
+    if (bId) {
+      params['branch_id'] = bId;
+    }
+
+    this.loadingTransport = true;
+    this.transportService.getRoutes(params).subscribe({
+      next: (res) => {
+        if (res.success && res.data) {
+          this.transportRoutes = res.data;
+          this.filteredRoutes = [...this.transportRoutes];
+        }
+        this.loadingTransport = false;
+        done?.();
+      },
+      error: () => {
+        this.loadingTransport = false;
+        done?.();
+      }
+    });
+
+    this.transportService.getVehicles(params).subscribe({
+      next: (res) => {
+        if (res.success && res.data) {
+          this.vehicles = res.data;
+          this.filteredVehicles = [...this.vehicles];
+        }
+      }
+    });
+  }
+
+  onRouteSelected(routeInput: TransportRoute | string): void {
+    const routeName = typeof routeInput === 'string' ? routeInput : (routeInput.route_name || routeInput.route_number);
+    this.studentForm.get('transport_route')?.setValue(routeName);
+
+    const matchedRoute = typeof routeInput === 'object' 
+      ? routeInput 
+      : this.transportRoutes.find(r => r.route_name === routeName || r.route_number === routeName);
+
+    if (matchedRoute) {
+      // Auto-set route fare if current fee is 0 or empty
+      const currentFee = this.studentForm.get('transport_fee')?.value;
+      if (!currentFee && matchedRoute.fare) {
+        this.studentForm.get('transport_fee')?.setValue(matchedRoute.fare);
+      }
+
+      // Filter vehicles for this route if assigned
+      const routeVehicles = this.vehicles.filter(v => v.route_id === matchedRoute.id);
+      if (routeVehicles.length > 0) {
+        this.filteredVehicles = routeVehicles;
+        if (!this.studentForm.get('vehicle_number')?.value) {
+          this.studentForm.get('vehicle_number')?.setValue(routeVehicles[0].vehicle_number);
+        }
+      } else {
+        this.filteredVehicles = [...this.vehicles];
+      }
+
+      // Load stops for this route
+      this.loadStopsForRoute(matchedRoute);
+    }
+  }
+
+  private loadStopsForRoute(route: TransportRoute | string): void {
+    const matchedRoute = typeof route === 'object'
+      ? route
+      : this.transportRoutes.find(r => r.route_name === route || r.route_number === route);
+
+    if (matchedRoute && matchedRoute.id) {
+      this.transportService.getRouteStops(matchedRoute.id).subscribe({
+        next: (res) => {
+          if (res.success && res.data) {
+            this.routeStops = res.data;
+            this.filteredPickupStops = [...this.routeStops];
+            this.filteredDropStops = [...this.routeStops];
+          }
+        }
+      });
+    }
+  }
+
+  onPickupStopSelected(stopInput: RouteStop | string): void {
+    const stopName = typeof stopInput === 'string' ? stopInput : stopInput.stop_name;
+    this.studentForm.get('pickup_point')?.setValue(stopName);
+
+    const matchedStop = typeof stopInput === 'object'
+      ? stopInput
+      : this.routeStops.find(s => s.stop_name === stopName);
+
+    if (matchedStop) {
+      if (matchedStop.pickup_time) {
+        this.studentForm.get('pickup_time')?.setValue(matchedStop.pickup_time);
+      }
+      if (matchedStop.fare && Number(matchedStop.fare) > 0) {
+        this.studentForm.get('transport_fee')?.setValue(matchedStop.fare);
+      }
+    }
+  }
+
+  onDropStopSelected(stopInput: RouteStop | string): void {
+    const stopName = typeof stopInput === 'string' ? stopInput : stopInput.stop_name;
+    this.studentForm.get('drop_point')?.setValue(stopName);
+
+    const matchedStop = typeof stopInput === 'object'
+      ? stopInput
+      : this.routeStops.find(s => s.stop_name === stopName);
+
+    if (matchedStop && matchedStop.drop_time) {
+      this.studentForm.get('drop_time')?.setValue(matchedStop.drop_time);
+    }
+  }
+
+  onVehicleSelected(vehicleInput: Vehicle | string): void {
+    const vehicleNo = typeof vehicleInput === 'string' ? vehicleInput : vehicleInput.vehicle_number;
+    this.studentForm.get('vehicle_number')?.setValue(vehicleNo);
+  }
+
+  onRevertTransport(): void {
+    if (confirm('Are you sure you want to revert and unassign transport details? All transport fees and stops will be cleared upon saving.')) {
+      this.studentForm.patchValue({
+        transport_required: false,
+        transport_route: '',
+        pickup_point: '',
+        drop_point: '',
+        vehicle_number: '',
+        pickup_time: '',
+        drop_time: '',
+        transport_fee: 0,
+        transport_due_date: null
+      });
+      this.errorHandler.showInfo('Transport details reverted. Click Save Student to apply changes to ledger.');
+    }
+  }
+
+  onRevertHostel(): void {
+    if (confirm('Are you sure you want to revert and unassign hostel details? All hostel fees and room details will be cleared upon saving.')) {
+      this.studentForm.patchValue({
+        hostel_required: false,
+        hostel_name: '',
+        hostel_room_number: '',
+        hostel_fee: 0,
+        hostel_due_date: null
+      });
+      this.errorHandler.showInfo('Hostel details reverted. Click Save Student to apply changes to ledger.');
+    }
+  }
+
+  onRevertConcession(): void {
+    if (confirm('Are you sure you want to revert fee concession & scholarship? Normal full tuition fee will be restored upon saving.')) {
+      this.studentForm.patchValue({
+        fee_concession_applicable: false,
+        concession_type: '',
+        concession_percentage: 0,
+        scholarship_name: '',
+        scholarship_details: ''
+      });
+      this.errorHandler.showInfo('Fee concession reverted. Click Save Student to restore standard fee dues.');
+    }
   }
 }
 

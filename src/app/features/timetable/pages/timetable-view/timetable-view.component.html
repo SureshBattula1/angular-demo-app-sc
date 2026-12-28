@@ -1,0 +1,394 @@
+<div class="view-container">
+  <!-- Sections-style Top Action Bar -->
+  <div class="view-action-bar">
+    <button mat-button routerLink="/timetable">
+      <mat-icon>arrow_back</mat-icon>
+      Back to List
+    </button>
+
+    <div class="action-buttons" *ngIf="canEditSchedule()">
+      <button
+        mat-stroked-button
+        color="primary"
+        type="button"
+        (click)="openDailyOverrideForDate()">
+        <mat-icon>event_note</mat-icon>
+        Day-to-Day Override
+      </button>
+      <button
+        mat-raised-button
+        color="primary"
+        type="button"
+        (click)="openWeeklyBuilder()">
+        <mat-icon>edit</mat-icon>
+        Edit Timetable
+      </button>
+    </div>
+  </div>
+
+  <!-- ONE Unified Reference Calendar Card -->
+  <mat-card class="calendar-card">
+    <!-- Card Top Header -->
+    <div class="cal-top-header">
+      <div class="cal-title-block">
+        <h1 class="cal-title">{{ formatClassTitle() }} Timetable</h1>
+        <p class="cal-subtitle">
+          Stay Organized and On Track with Your Class Schedule
+          <span class="meta-dot" *ngIf="branchName">· {{ branchName }}</span>
+          <span class="meta-dot" *ngIf="academicYearLabel">· {{ academicYearLabel }}</span>
+        </p>
+      </div>
+
+      <div class="cal-top-actions">
+        <div class="cal-search-box">
+          <mat-icon>search</mat-icon>
+          <input
+            type="text"
+            placeholder="Search.."
+            [(ngModel)]="searchQuery"
+            (ngModelChange)="onFilterChanged()" />
+          <button
+            *ngIf="searchQuery"
+            type="button"
+            class="clear-search-btn"
+            (click)="searchQuery = ''; onFilterChanged()">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="cal-outline-btn"
+          [class.active]="showFilterPanel || activeFilterCount > 0"
+          (click)="showFilterPanel = !showFilterPanel">
+          <mat-icon>filter_alt</mat-icon>
+          <span>Filter</span>
+          <span class="filter-badge" *ngIf="activeFilterCount > 0">{{ activeFilterCount }}</span>
+        </button>
+
+        <button
+          *ngIf="canEditSchedule()"
+          type="button"
+          class="cal-primary-btn"
+          (click)="openWeeklyBuilder()">
+          <mat-icon>add</mat-icon>
+          <span>New</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Schedule Mode Sub-Tabs (matches reference image tab strip) -->
+    <div class="cal-tabs-bar">
+      <button
+        type="button"
+        class="cal-tab"
+        [class.active]="scheduleTab === 'all'"
+        (click)="setScheduleTab('all')">
+        <mat-icon>calendar_month</mat-icon>
+        <span>All Scheduled</span>
+      </button>
+      <button
+        type="button"
+        class="cal-tab"
+        [class.active]="scheduleTab === 'weekly'"
+        (click)="setScheduleTab('weekly')">
+        <mat-icon>event_repeat</mat-icon>
+        <span>Default Weekly</span>
+      </button>
+      <button
+        type="button"
+        class="cal-tab"
+        [class.active]="scheduleTab === 'daily'"
+        (click)="setScheduleTab('daily')">
+        <mat-icon>published_with_changes</mat-icon>
+        <span>Day-to-Day Overrides</span>
+      </button>
+    </div>
+
+    <!-- Collapsible Inline Filter Strip -->
+    <div class="cal-filter-drawer" *ngIf="showFilterPanel">
+      <div class="drawer-field" *ngIf="branches.length > 1">
+        <label>Branch</label>
+        <select [(ngModel)]="branchId" (ngModelChange)="onClassScopeChange()">
+          <option *ngFor="let b of branches" [ngValue]="b.value">{{ b.label }}</option>
+        </select>
+      </div>
+
+      <div class="drawer-field">
+        <label>Class (Grade)</label>
+        <select [(ngModel)]="grade" (ngModelChange)="onGradeScopeChange()">
+          <option *ngFor="let g of grades" [value]="g.value">{{ g.label }}</option>
+        </select>
+      </div>
+
+      <div class="drawer-field">
+        <label>Section</label>
+        <select [(ngModel)]="section" (ngModelChange)="onClassScopeChange()">
+          <option *ngFor="let s of sections" [value]="s.value">{{ s.label }}</option>
+        </select>
+      </div>
+
+      <div class="drawer-field">
+        <label>Subject</label>
+        <select [(ngModel)]="selectedSubjectFilter" (ngModelChange)="onFilterChanged()">
+          <option value="">All Subjects</option>
+          <option *ngFor="let sub of subjectFilterOptions" [value]="sub.value">{{ sub.label }}</option>
+        </select>
+      </div>
+
+      <div class="drawer-field">
+        <label>Teacher</label>
+        <select [(ngModel)]="selectedTeacherFilter" (ngModelChange)="onFilterChanged()">
+          <option value="">All Teachers</option>
+          <option *ngFor="let t of teacherFilterOptions" [value]="t.value">{{ t.label }}</option>
+        </select>
+      </div>
+
+      <div class="drawer-actions">
+        <button mat-button type="button" (click)="resetInlineFilters()">Reset</button>
+      </div>
+    </div>
+
+    <!-- Date / Month / Year / View / Custom Date Toolbar -->
+    <div class="cal-toolbar">
+      <div class="cal-toolbar-left">
+        <div class="month-year-selectors">
+          <select
+            class="clean-period-select month-select"
+            [(ngModel)]="selectedMonth"
+            (ngModelChange)="onMonthOrYearSelect()"
+            aria-label="Select Month">
+            <option *ngFor="let m of months" [ngValue]="m.value">{{ m.label }}</option>
+          </select>
+
+          <select
+            class="clean-period-select year-select"
+            [(ngModel)]="selectedYear"
+            (ngModelChange)="onMonthOrYearSelect()"
+            aria-label="Select Year">
+            <option *ngFor="let y of years" [ngValue]="y">{{ y }}</option>
+          </select>
+        </div>
+
+        <button type="button" class="today-btn" (click)="goToToday()">
+          Today
+        </button>
+      </div>
+
+      <div class="cal-toolbar-right">
+        <div class="view-segmented" role="tablist" aria-label="Calendar View Mode">
+          <button
+            type="button"
+            [class.active]="viewMode === 'day'"
+            (click)="setViewMode('day')">
+            Day
+          </button>
+          <button
+            type="button"
+            [class.active]="viewMode === 'week'"
+            (click)="setViewMode('week')">
+            Week
+          </button>
+          <button
+            type="button"
+            [class.active]="viewMode === 'month'"
+            (click)="setViewMode('month')">
+            Month
+          </button>
+        </div>
+
+        <label class="date-range-picker-pill" matTooltip="Click to jump to a custom date">
+          <mat-icon>calendar_today</mat-icon>
+          <span>{{ rangeBadgeLabel }}</span>
+          <input
+            type="date"
+            class="hidden-date-input"
+            [(ngModel)]="customDateIso"
+            (ngModelChange)="onCustomDatePicked()" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div class="cal-loading" *ngIf="loading">
+      <mat-spinner diameter="42"></mat-spinner>
+      <p>Loading class calendar...</p>
+    </div>
+
+    <!-- ================= WEEK & DAY TIME-GRID VIEW ================= -->
+    <div class="cal-grid-shell" *ngIf="!loading && (viewMode === 'week' || viewMode === 'day')">
+      <!-- Column Header Row -->
+      <div
+        class="cal-grid-header"
+        [class.single-day-mode]="viewMode === 'day'">
+        <div class="time-gutter-header">
+          <button
+            type="button"
+            class="nav-arrow-btn"
+            (click)="navigatePeriod(-1)"
+            matTooltip="Previous">
+            <mat-icon>west</mat-icon>
+          </button>
+          <button
+            type="button"
+            class="nav-arrow-btn"
+            (click)="navigatePeriod(1)"
+            matTooltip="Next">
+            <mat-icon>east</mat-icon>
+          </button>
+        </div>
+
+        <ng-container *ngIf="viewMode === 'week'">
+          <div
+            *ngFor="let col of weekColumns"
+            class="day-col-header"
+            [class.is-today]="col.isToday"
+            [class.is-selected]="col.isSelected"
+            [class.is-off]="!col.isActiveWeekday && !col.hasDailyOverride"
+            (click)="selectCalendarDay(col)"
+            (dblclick)="selectCalendarDay(col, true)">
+            <span class="day-header-text">{{ col.shortDay }} {{ col.dayNum }}</span>
+            <span class="override-dot" *ngIf="col.hasDailyOverride" matTooltip="Day-to-Day Override Active"></span>
+          </div>
+        </ng-container>
+
+        <ng-container *ngIf="viewMode === 'day' && dayColumn">
+          <div
+            class="day-col-header single"
+            [class.is-today]="dayColumn.isToday">
+            <span class="day-header-text">
+              {{ dayColumn.weekdayName | uppercase }} {{ dayColumn.dayNum }} · {{ dayColumn.isoDate }}
+            </span>
+            <span class="override-pill" *ngIf="dayColumn.hasDailyOverride">Day-to-Day Override</span>
+          </div>
+        </ng-container>
+      </div>
+
+      <!-- Scrollable Hourly Time Grid -->
+      <div class="cal-time-body">
+        <div
+          class="cal-time-canvas"
+          [class.single-day-mode]="viewMode === 'day'"
+          [style.height.px]="totalGridHeightPx">
+          <!-- Left Time Labels -->
+          <div class="time-axis-col">
+            <div
+              *ngFor="let tick of hourTicks; let idx = index"
+              class="time-tick-label"
+              [style.top.px]="idx * hourHeightPx">
+              {{ tick.label }}
+            </div>
+
+            <div
+              class="now-axis-pill"
+              *ngIf="nowTopPx !== null"
+              [style.top.px]="nowTopPx">
+              {{ nowTimeLabel }}
+            </div>
+          </div>
+
+          <!-- Day Columns (Week = 7 columns, Day = 1 column) -->
+          <div
+            *ngFor="let col of (viewMode === 'week' ? weekColumns : (dayColumn ? [dayColumn] : []))"
+            class="day-events-col"
+            [class.is-today-col]="col.isToday"
+            [class.is-off-col]="!col.isActiveWeekday && !col.hasDailyOverride">
+            <!-- Horizontal Hour Gridlines -->
+            <div
+              *ngFor="let tick of hourTicks; let idx = index"
+              class="hour-gridline"
+              [style.top.px]="idx * hourHeightPx">
+            </div>
+
+            <!-- Live Current Time Line on Today's Column -->
+            <div
+              class="now-indicator-line"
+              *ngIf="col.isToday && nowTopPx !== null"
+              [style.top.px]="nowTopPx">
+              <span class="now-cap-left"></span>
+              <span class="now-cap-right"></span>
+            </div>
+
+            <!-- Positioned Pastel Period Cards -->
+            <div
+              *ngFor="let ev of col.events"
+              class="cal-event-block"
+              [ngClass]="ev.paletteClass"
+              [class.clickable]="canEditSchedule()"
+              [style.top.px]="ev.topPx"
+              [style.height.px]="ev.heightPx"
+              (click)="onEventCardClick(ev, $event)"
+              [matTooltip]="
+                'Period #' + ev.slot.period_number + ' · ' + ev.subjectLabel +
+                ' (' + ev.timeRangeLabel + ')' +
+                (ev.teacherLabel ? ' · ' + ev.teacherLabel : '') +
+                (ev.roomLabel ? ' · Room ' + ev.roomLabel : '')
+              ">
+              <div class="ev-time-strip">
+                <span>{{ ev.timeRangeLabel }}</span>
+                <span class="ev-daily-tag" *ngIf="ev.isDailyOverride">Daily</span>
+              </div>
+              <div class="ev-body">
+                <div class="ev-subject">{{ ev.subjectLabel }}</div>
+                <div class="ev-meta" *ngIf="ev.heightPx >= 64 && (ev.teacherLabel || ev.roomLabel)">
+                  <span *ngIf="ev.teacherLabel">{{ ev.teacherLabel }}</span>
+                  <span *ngIf="ev.teacherLabel && ev.roomLabel"> · </span>
+                  <span *ngIf="ev.roomLabel">Rm {{ ev.roomLabel }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= MONTH CALENDAR VIEW ================= -->
+    <div class="cal-month-shell" *ngIf="!loading && viewMode === 'month'">
+      <div class="month-nav-header">
+        <div class="month-arrows">
+          <button type="button" class="nav-arrow-btn" (click)="navigatePeriod(-1)">
+            <mat-icon>west</mat-icon>
+          </button>
+          <button type="button" class="nav-arrow-btn" (click)="navigatePeriod(1)">
+            <mat-icon>east</mat-icon>
+          </button>
+        </div>
+        <div class="month-weekday-names">
+          <span *ngFor="let wd of ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']">
+            {{ wd }}
+          </span>
+        </div>
+      </div>
+
+      <div class="month-grid">
+        <ng-container *ngFor="let week of monthWeeks">
+          <div
+            *ngFor="let cell of week"
+            class="month-cell"
+            [class.outside-month]="!cell.isCurrentMonth"
+            [class.is-today]="cell.isToday"
+            [class.is-selected]="cell.isSelected"
+            (click)="selectCalendarDay(cell, true)">
+            <div class="month-cell-top">
+              <span class="month-day-num">{{ cell.dayNum }}</span>
+              <span class="month-override-chip" *ngIf="cell.hasDailyOverride">Override</span>
+            </div>
+
+            <div class="month-events-list">
+              <div
+                *ngFor="let ev of cell.events | slice:0:3"
+                class="month-event-pill"
+                [ngClass]="ev.paletteClass">
+                <span class="pill-time">{{ (ev.slot.start_time || '').slice(0, 5) }}</span>
+                <span class="pill-subj">{{ ev.subjectLabel }}</span>
+              </div>
+              <div class="month-more-count" *ngIf="cell.events.length > 3">
+                +{{ cell.events.length - 3 }} more periods
+              </div>
+            </div>
+          </div>
+        </ng-container>
+      </div>
+    </div>
+  </mat-card>
+</div>

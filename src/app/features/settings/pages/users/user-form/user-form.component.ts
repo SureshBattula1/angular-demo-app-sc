@@ -6,7 +6,6 @@ import { MaterialModule } from '../../../../../shared/modules/material/material.
 import { UserService } from '../../../services/user.service';
 import { RoleService } from '../../../services/role.service';
 import { BranchService } from '../../../../branches/services/branch.service';
-import { User } from '../../../../../core/models/user.model';
 import { ErrorHandlerService } from '../../../../../core/services/error-handler.service';
 
 interface PermissionItem {
@@ -86,7 +85,11 @@ export class UserFormComponent implements OnInit {
       this.userId = id;
     } else {
       // Password required for create
-      this.userForm.get('password')?.setValidators([Validators.required, Validators.minLength(8)]);
+      this.userForm.get('password')?.setValidators([
+        Validators.required,
+        Validators.minLength(8),
+        Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/)
+      ]);
       this.userForm.get('password_confirmation')?.setValidators([Validators.required]);
     }
     
@@ -99,7 +102,7 @@ export class UserFormComponent implements OnInit {
     this.roleService.getAllRoles().subscribe({
       next: (response) => {
         if (response.success) {
-          this.roles = response.data;
+          this.roles = (response.data || []).filter((role: { name?: string }) => String(role?.name || '').toLowerCase() !== 'parent');
           // Load user after roles are loaded (for edit mode)
           if (this.isEditMode && this.userId) {
             this.loadUser();
@@ -119,7 +122,7 @@ export class UserFormComponent implements OnInit {
           this.branches = response.data || [];
         }
       },
-      error: (error) => {
+      error: () => {
       }
     });
   }
@@ -142,7 +145,6 @@ export class UserFormComponent implements OnInit {
               'BranchAdmin': 'Branch Admin',
               'Teacher': 'Teacher',
               'Student': 'Student',
-              'Parent': 'Parent',
               'Staff': 'Staff',
               'Accountant': 'Accountant'
             };

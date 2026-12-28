@@ -33,7 +33,7 @@ export class CompanyApiService {
     const httpParams = this.buildParams(params);
     const headers = this.getHeaders();
 
-    return this.http.get<ApiResponse<T>>(url, { headers, params: httpParams });
+    return this.http.get<ApiResponse<T>>(url, { headers, params: httpParams, withCredentials: true });
   }
 
   /**
@@ -43,7 +43,7 @@ export class CompanyApiService {
     const url = `${this.baseUrl}${endpoint}`;
     const headers = this.getHeaders();
 
-    return this.http.post<ApiResponse<T>>(url, body, { headers });
+    return this.http.post<ApiResponse<T>>(url, body, { headers, withCredentials: true });
   }
 
   /**
@@ -53,7 +53,7 @@ export class CompanyApiService {
     const url = `${this.baseUrl}${endpoint}`;
     const headers = this.getHeaders();
 
-    return this.http.put<ApiResponse<T>>(url, body, { headers });
+    return this.http.put<ApiResponse<T>>(url, body, { headers, withCredentials: true });
   }
 
   /**
@@ -63,7 +63,7 @@ export class CompanyApiService {
     const url = `${this.baseUrl}${endpoint}`;
     const headers = this.getHeaders();
 
-    return this.http.delete<ApiResponse<T>>(url, { headers });
+    return this.http.delete<ApiResponse<T>>(url, { headers, withCredentials: true });
   }
 
   /**
@@ -73,7 +73,7 @@ export class CompanyApiService {
     const url = `${this.baseUrl}${endpoint}`;
     const headers = this.getHeaders();
 
-    return this.http.patch<ApiResponse<T>>(url, body, { headers });
+    return this.http.patch<ApiResponse<T>>(url, body, { headers, withCredentials: true });
   }
 
   /**
@@ -83,7 +83,7 @@ export class CompanyApiService {
     const url = `${this.baseUrl}${endpoint}`;
     const headers = this.getHeaders(true); // Don't set Content-Type for FormData
 
-    return this.http.post<ApiResponse<T>>(url, formData, { headers });
+    return this.http.post<ApiResponse<T>>(url, formData, { headers, withCredentials: true });
   }
 
   /**

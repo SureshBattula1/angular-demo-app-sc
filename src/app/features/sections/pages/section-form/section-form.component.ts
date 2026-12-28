@@ -87,6 +87,7 @@ export class SectionFormComponent implements OnInit {
         if (response.success && response.data) {
           this.currentSection = response.data;
           this.sectionForm.patchValue(response.data);
+          this.loadBranches();
           // Ensure grades are loaded for this section's branch (edit mode)
           if (response.data.branch_id) {
             this.loadGradesForBranch(response.data.branch_id);
@@ -106,13 +107,13 @@ export class SectionFormComponent implements OnInit {
   }
 
   private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit(this.sectionForm?.get('branch_id')?.value).subscribe({
       next: (response) => {
         if (response.success) {
           this.branches = response.data;
         }
       },
-      error: (error) => {
+      error: () => {
       }
     });
   }
@@ -131,7 +132,7 @@ export class SectionFormComponent implements OnInit {
         }
         this.loadingGrades = false;
       },
-      error: (error) => {
+      error: () => {
         this.errorHandler.showError('Failed to load grades');
         this.loadingGrades = false;
       }
@@ -146,7 +147,7 @@ export class SectionFormComponent implements OnInit {
     }
 
     this.isLoading = true;
-    const formData = this.sectionForm.value;
+    const formData = this.sectionForm.getRawValue();
 
     const request = this.isEditMode && this.sectionId
       ? this.sectionService.updateSection(this.sectionId, formData)

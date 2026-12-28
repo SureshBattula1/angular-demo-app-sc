@@ -80,23 +80,29 @@ export class RoleListComponent implements OnInit {
         label: 'View',
         icon: 'visibility',
         action: (row: Role) => this.viewRole(row.id),
-        color: 'primary'
+        color: 'primary',
+        permission: 'roles.view'
       },
       {
         label: 'Edit',
         icon: 'edit',
         action: (row: Role) => this.editRole(row.id),
         color: 'info',
-        show: (row: Role) => !row.is_system_role
+        show: (row: Role) => !row.is_system_role,
+        permission: ['roles.edit', 'roles.update'],
+        permissionMode: 'any'
       },
       {
         label: 'Delete',
         icon: 'delete',
         action: (row: Role) => this.deleteRole(row),
         color: 'warn',
-        show: (row: Role) => !row.is_system_role
+        show: (row: Role) => !row.is_system_role,
+        permission: 'roles.delete'
       }
     ],
+    showAddButton: true,
+    addButtonPermission: 'roles.create',
     serverSide: true,
     pagination: true,
     defaultPageSize: 10,
@@ -106,7 +112,7 @@ export class RoleListComponent implements OnInit {
     advancedSearch: true,
     filterable: true,
     exportable: true,
-    selectable: false,
+    selectable: true,
     responsive: true
   };
 
@@ -127,8 +133,7 @@ export class RoleListComponent implements OnInit {
           { value: '2', label: 'Level 2 (Branch Admin)' },
           { value: '3', label: 'Level 3 (Teacher)' },
           { value: '4', label: 'Level 4 (Staff/Accountant)' },
-          { value: '5', label: 'Level 5 (Student)' },
-          { value: '6', label: 'Level 6 (Parent)' }
+          { value: '5', label: 'Level 5 (Student)' }
         ]
       },
       {

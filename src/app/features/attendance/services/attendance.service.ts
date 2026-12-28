@@ -41,16 +41,21 @@ export class AttendanceService {
   /**
    * Get attendance by ID
    */
-  getAttendanceById(id: string | number): Observable<ApiResponse<StudentAttendance | TeacherAttendance>> {
+  getAttendanceById(id: string | number, type?: 'student' | 'teacher'): Observable<ApiResponse<StudentAttendance | TeacherAttendance>> {
+    let params = new HttpParams();
+    if (type) {
+      params = params.set('type', type);
+    }
     return this.http.get<ApiResponse<StudentAttendance | TeacherAttendance>>(
-      `${this.apiUrl}/${id}`
+      `${this.apiUrl}/${id}`,
+      { params }
     );
   }
 
   /**
    * Update attendance record
    */
-  updateAttendance(id: string | number, data: Partial<StudentAttendance | TeacherAttendance>): Observable<ApiResponse<StudentAttendance | TeacherAttendance>> {
+  updateAttendance(id: string | number, data: Partial<StudentAttendance | TeacherAttendance> & { type?: 'student' | 'teacher' }): Observable<ApiResponse<StudentAttendance | TeacherAttendance>> {
     return this.http.put<ApiResponse<StudentAttendance | TeacherAttendance>>(
       `${this.apiUrl}/${id}`,
       data
@@ -92,13 +97,13 @@ export class AttendanceService {
       academic_year_id?: number | null;
       academic_year_name?: string | null;
     };
-    by_month: Array<{
+    by_month: {
       month: string;
       month_label: string;
       absent: number;
       present: number;
       total_days: number;
-    }>;
+    }[];
   }>> {
     return this.http.get<ApiResponse<{
       current_year: {
@@ -109,13 +114,13 @@ export class AttendanceService {
         academic_year_id?: number | null;
         academic_year_name?: string | null;
       };
-      by_month: Array<{
+      by_month: {
         month: string;
         month_label: string;
         absent: number;
         present: number;
         total_days: number;
-      }>;
+      }[];
     }>>(`${this.apiUrl}/student/${studentId}/overview`);
   }
 

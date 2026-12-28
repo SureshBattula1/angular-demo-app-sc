@@ -1,12 +1,13 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { ExportSelectionService } from './export-selection.service';
 
 export interface ExportOptions {
   format: 'excel' | 'pdf' | 'csv';
   columns?: string[];
   filters?: Record<string, any>;
+  skipSelection?: boolean;
 }
 
 export interface ExportConfig {
@@ -26,7 +27,10 @@ export interface ExportConfig {
 export class ExportService {
   private readonly API_URL = environment.apiUrl;
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private exportSelection: ExportSelectionService
+  ) {}
 
   /**
    * Export data with specified format and filters
@@ -34,6 +38,30 @@ export class ExportService {
    * @param config - Export configuration (endpoint, filename)
    * @param options - Export options (format, columns, filters)
    */
+  /**
+   * Strip pagination/sort params so exports match the current list filters only.
+   */
+  buildExportFilters(filters?: Record<string, unknown>): Record<string, unknown> {
+    if (!filters) {
+      return {};
+    }
+
+    const skip = new Set(['page', 'per_page', 'sort_by', 'sort_direction']);
+    const exportFilters: Record<string, unknown> = {};
+
+    Object.keys(filters).forEach((key) => {
+      if (skip.has(key)) {
+        return;
+      }
+      const value = filters[key];
+      if (value !== null && value !== undefined && value !== '') {
+        exportFilters[key] = value;
+      }
+    });
+
+    return exportFilters;
+  }
+
   export(config: ExportConfig, options: ExportOptions): void {
     const url = `${this.API_URL}${config.endpoint}`;
     
@@ -42,19 +70,24 @@ export class ExportService {
     params = params.set('format', options.format);
     
     // Add filters to params
-    if (options.filters) {
-      Object.keys(options.filters).forEach(key => {
-        const value = options.filters![key];
-        if (value !== null && value !== undefined && value !== '') {
-          params = params.set(key, value.toString());
-        }
-      });
-    }
+    const filters = this.buildExportFilters(options.filters);
+    Object.keys(filters).forEach(key => {
+      params = params.set(key, filters[key]!.toString());
+    });
     
     // Add columns if specified
     if (options.columns && options.columns.length > 0) {
       options.columns.forEach((col, index) => {
         params = params.append(`columns[${index}]`, col);
+      });
+    }
+
+    // When the table has a partial selection, export only those rows.
+    // Select-all-matching and empty selection keep the full filtered export.
+    const pending = this.exportSelection.takePending();
+    if (!options.skipSelection && pending && !pending.allMatchingSelected && pending.ids.length > 0) {
+      pending.ids.forEach((id, index) => {
+        params = params.append(`ids[${index}]`, String(id));
       });
     }
 
@@ -93,14 +126,14 @@ export class ExportService {
         }
 
         // Create blob and download
-        const blob = new Blob([response.body], { type: response.body.type });
+        const blob = new Blob([response.body], { type: response.body.type || 'application/octet-stream' });
         const downloadUrl = window.URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = downloadUrl;
         link.download = downloadFilename;
+        document.body.appendChild(link);
         link.click();
-        
-        // Cleanup
+        document.body.removeChild(link);
         window.URL.revokeObjectURL(downloadUrl);
       },
       error: (error) => {

@@ -5,6 +5,7 @@ import { MaterialModule } from '../../../../shared/modules/material/material.mod
 import { AttendanceService } from '../../services/attendance.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { StudentAttendance, TeacherAttendance } from '../../../../core/models/attendance.model';
+import { toLocalDateParam } from '../../../../core/utils/local-date.util';
 
 @Component({
   selector: 'app-attendance-view',
@@ -66,7 +67,7 @@ export class AttendanceViewComponent implements OnInit {
     
     this.loading = true;
     
-    this.attendanceService.getAttendanceById(this.attendanceId).subscribe({
+    this.attendanceService.getAttendanceById(this.attendanceId, this.returnTab).subscribe({
       next: (response) => {
         if (response.success && response.data) {
           this.attendance = response.data;
@@ -92,8 +93,8 @@ export class AttendanceViewComponent implements OnInit {
     const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     
     this.attendanceService.getStudentAttendance(this.studentId, {
-      from_date: firstDayOfMonth.toISOString().split('T')[0],
-      to_date: now.toISOString().split('T')[0]
+      from_date: toLocalDateParam(firstDayOfMonth),
+      to_date: toLocalDateParam(now)
     }).subscribe({
       next: (response: any) => {
         
@@ -141,8 +142,8 @@ export class AttendanceViewComponent implements OnInit {
     const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     
     this.attendanceService.getTeacherAttendance(this.teacherId, {
-      from_date: firstDayOfMonth.toISOString().split('T')[0],
-      to_date: now.toISOString().split('T')[0]
+      from_date: toLocalDateParam(firstDayOfMonth),
+      to_date: toLocalDateParam(now)
     }).subscribe({
       next: (response: any) => {
         

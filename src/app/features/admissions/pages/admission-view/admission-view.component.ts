@@ -6,6 +6,7 @@ import { AdmissionService, AdmissionApplication } from '../../services/admission
 import { BranchService } from '../../../branches/services/branch.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { MatDialog } from '@angular/material/dialog';
+import { AdmissionStatusDialogComponent } from '../../components/admission-status-dialog/admission-status-dialog.component';
 
 @Component({
   selector: 'app-admission-view',
@@ -119,33 +120,19 @@ export class AdmissionViewComponent implements OnInit {
       return;
     }
 
-    // Show dialog to select new status
-    const currentStatus = this.application.application_status;
-    const statusOptions = ['Applied', 'Shortlisted', 'Rejected', 'Admitted', 'Waitlisted'];
-    const selectedStatus = prompt(
-      `Current Status: ${currentStatus}\n\nSelect new status:\n1. Applied\n2. Shortlisted\n3. Rejected\n4. Admitted\n5. Waitlisted\n\nEnter status name:`,
-      'Admitted'
-    );
+    const dialogRef = this.dialog.open(AdmissionStatusDialogComponent, {
+      width: '420px',
+      data: { currentStatus: this.application.application_status }
+    });
 
-    if (!selectedStatus) {
-      return; // User cancelled
-    }
+    dialogRef.afterClosed().subscribe((result) => {
+      if (!result?.status) {
+        return;
+      }
 
-    const newStatus = selectedStatus.trim();
-    if (!statusOptions.includes(newStatus)) {
-      this.errorHandler.showWarning(`Invalid status. Please select one of: ${statusOptions.join(', ')}`);
-      return;
-    }
+      const newStatus = result.status;
+      const remarks = result.remarks || '';
 
-    if (newStatus === currentStatus) {
-      this.errorHandler.showSuccess('Status is already set to ' + currentStatus);
-      return;
-    }
-
-    // Get remarks
-    const remarks = prompt('Enter remarks (optional):', '') || '';
-
-    // Update status
     this.isLoading = true;
     this.admissionService.updateStatus(this.applicationId, newStatus, remarks).subscribe({
       next: (response) => {
@@ -172,12 +159,13 @@ export class AdmissionViewComponent implements OnInit {
         this.errorHandler.showWarning(errorMessage);
       }
     });
+    });
   }
 
   private updateAdmissionDecision(): void {
     // Update admission_decision to Approved
     const updateData: Partial<AdmissionApplication> = {
-      admission_decision: 'Approved' as 'Approved',
+      admission_decision: 'Approved' as const,
       admission_decision_date: new Date().toISOString().split('T')[0]
     };
 
@@ -246,6 +234,16 @@ export class AdmissionViewComponent implements OnInit {
       this.errorHandler.showWarning('Registration fee must be paid before converting to student.');
       return;
     }
+
+    if (!this.application.applying_for_grade?.trim()) {
+      this.errorHandler.showWarning('Application must have a class (grade) before converting to student.');
+      return;
+    }
+
+    if (!this.application.applying_for_section?.trim()) {
+      this.errorHandler.showWarning('Application must have a section before converting to student.');
+      return;
+    }
     
     if (confirm('Are you sure you want to convert this application to a student? This action cannot be undone.')) {
       this.isLoading = true;
@@ -259,7 +257,10 @@ export class AdmissionViewComponent implements OnInit {
           if (response && response.success) {
             const data = response.data || {};
             const gradeSection = (data.grade || data.section) ? ` (Class ${data.grade || ''}${data.section ? '-' + data.section : ''})` : '';
-            this.errorHandler.showSuccess(`Application converted to student successfully! User account created with Student role.${gradeSection}`);
+            const login = data.login_email || data.email;
+            const password = data.temporary_password;
+            const credentials = login && password ? ` Login: ${login} / Temporary password: ${password}` : '';
+            this.errorHandler.showSuccess(`Application converted to student successfully! User account created with Student role.${gradeSection}${credentials}`);
             // Reload application to get updated data
             this.loadApplication();
             // Navigate to student view
@@ -305,8 +306,9 @@ export class AdmissionViewComponent implements OnInit {
     // Already converted
     if (this.application.student_id) return false;
     
-    // Class (grade) is required for conversion
+    // Class (grade) and section are required for conversion
     if (!this.application.applying_for_grade?.trim()) return false;
+    if (!this.application.applying_for_section?.trim()) return false;
     
     // Status check
     if (this.application.application_status !== 'Admitted' && this.application.admission_decision !== 'Approved') {

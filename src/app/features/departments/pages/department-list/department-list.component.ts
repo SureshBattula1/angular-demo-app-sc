@@ -7,7 +7,6 @@ import { AdvancedSearchConfig } from '../../../../shared/components/advanced-sea
 import { DepartmentService } from '../../services/department.service';
 import { BranchService } from '../../../branches/services/branch.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
-import { PermissionService } from '../../../../core/services/permission.service';
 import { Department } from '../../../../core/models/department.model';
 
 @Component({
@@ -147,7 +146,7 @@ export class DepartmentListComponent implements OnInit {
           }
         }
       },
-      error: (error) => {
+      error: () => {
       }
     });
   }
@@ -266,8 +265,8 @@ export class DepartmentListComponent implements OnInit {
     }
   }
   
-  onExport(format: string): void {
-    this.errorHandler.showInfo(`Export as ${format} - Feature coming soon`);
+  onExport(_format: string): void {
+    // DataTable downloads the selected rows when no server export is used.
   }
 }
 

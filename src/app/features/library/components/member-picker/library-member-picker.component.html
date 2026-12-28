@@ -1,0 +1,89 @@
+<div class="member-picker" [class.compact]="compact">
+  <div class="filter-row" *ngIf="isStudent && !member">
+    <div class="field">
+      <label [for]="pickerId + '-grade'">Class</label>
+      <select [id]="pickerId + '-grade'" [(ngModel)]="filters.grade" (change)="onGradeChange()" class="input-ctrl" [disabled]="gradesLoading">
+        <option value="">{{ gradesLoading ? 'Loading classes...' : 'All classes' }}</option>
+        <option *ngFor="let g of gradeOptions" [value]="g.value">{{ g.label }}</option>
+      </select>
+    </div>
+    <div class="field">
+      <label [for]="pickerId + '-section'">Section</label>
+      <select [id]="pickerId + '-section'" [(ngModel)]="filters.section" (change)="onSectionChange()" class="input-ctrl"
+        [disabled]="!filters.grade || sectionsLoading">
+        <option value="">{{ !filters.grade ? 'Select class first' : (sectionsLoading ? 'Loading sections...' : 'All sections') }}</option>
+        <option *ngFor="let s of sectionOptions" [value]="s.value">{{ s.label }}</option>
+      </select>
+    </div>
+  </div>
+
+  <label class="search-label" [for]="pickerId + '-search'" *ngIf="!member">
+    {{ isStudent ? 'Search Student (Name, Admission # or Roll #)' : 'Search Teacher / Staff (Name or Employee ID)' }} *
+  </label>
+
+  <div class="selected-member-card" *ngIf="member; else searchBox">
+    <div class="member-avatar" [class.staff]="!isStudent">{{ initials(member) }}</div>
+    <div class="member-info">
+      <div class="member-name">{{ member.first_name }} {{ member.last_name }}</div>
+      <div class="member-meta">{{ subtitle(member) }}</div>
+      <div class="member-stats">
+        <span class="stat-pill">{{ member.active_loans_count || 0 }} active loans</span>
+        <span class="stat-pill warn" *ngIf="member.overdue_loans_count">{{ member.overdue_loans_count }} overdue</span>
+        <span class="stat-pill danger" *ngIf="member.pending_fines">₹{{ member.pending_fines }} pending fine</span>
+      </div>
+    </div>
+    <button mat-stroked-button type="button" (click)="clear()">
+      <mat-icon>swap_horiz</mat-icon> Change
+    </button>
+  </div>
+
+  <ng-template #searchBox>
+    <div class="suggest-wrapper">
+      <div class="search-input-shell">
+        <mat-icon>{{ isStudent ? 'school' : 'badge' }}</mat-icon>
+        <input
+          [id]="pickerId + '-search'"
+          [(ngModel)]="searchTerm"
+          (ngModelChange)="onSearchInput()"
+          (focus)="onFocus()"
+          (blur)="closeDropdown()"
+          (keydown)="onKeydown($event)"
+          [placeholder]="placeholder"
+          autocomplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          [attr.aria-controls]="pickerId + '-list'"
+          [attr.aria-expanded]="dropdownOpen" />
+        <mat-icon class="spin" *ngIf="loading">autorenew</mat-icon>
+      </div>
+      <div class="suggest-hint" *ngIf="!dropdownOpen && !loading">
+        {{ isStudent ? 'Pick a class / section to browse, or type at least 2 characters.' : 'Type at least 2 characters of the name or employee ID.' }}
+      </div>
+
+      <div class="suggest-panel" [id]="pickerId + '-list'" *ngIf="dropdownOpen" role="listbox">
+        <button
+          type="button"
+          class="suggest-row"
+          *ngFor="let m of results; let i = index"
+          [class.active]="i === activeIndex"
+          (mousedown)="$event.preventDefault(); select(m)"
+          role="option"
+          [attr.aria-selected]="i === activeIndex">
+          <div class="member-avatar sm" [class.staff]="!isStudent">{{ initials(m) }}</div>
+          <div class="row-main">
+            <div class="row-title">{{ m.first_name }} {{ m.last_name }}</div>
+            <div class="row-sub">{{ subtitle(m) }}</div>
+          </div>
+          <div class="row-side">
+            <span class="stat-pill" *ngIf="m.active_loans_count">{{ m.active_loans_count }} loans</span>
+            <span class="stat-pill warn" *ngIf="m.overdue_loans_count">{{ m.overdue_loans_count }} overdue</span>
+          </div>
+        </button>
+        <div class="suggest-empty" *ngIf="!results.length">No matching {{ isStudent ? 'students' : 'teachers / staff' }} found.</div>
+        <div class="suggest-footer" *ngIf="total > results.length">
+          Showing {{ results.length }} of {{ total }} — refine your search
+        </div>
+      </div>
+    </div>
+  </ng-template>
+</div>

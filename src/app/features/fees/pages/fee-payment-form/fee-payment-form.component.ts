@@ -153,7 +153,7 @@ export class FeePaymentFormComponent implements OnInit {
   }
   
   loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit().subscribe({
       next: (response: any) => {
         if (response.success && response.data) {
           this.branches = response.data;
@@ -356,9 +356,6 @@ export class FeePaymentFormComponent implements OnInit {
   }
   
   calculateTotal(): void {
-    const amountPaid = this.paymentForm.get('amount_paid')?.value || 0;
-    const lateFee = this.paymentForm.get('late_fee')?.value || 0;
-    const total = amountPaid + lateFee;
     // Currently used via getTotalAmount() for UI only
   }
   
@@ -498,7 +495,8 @@ export class FeePaymentFormComponent implements OnInit {
     if (this.isAmountExceedsMax()) {
       ctrl.setErrors({ ...ctrl.errors, overAmount: true });
     } else if (ctrl.hasError('overAmount')) {
-      const { overAmount, ...rest } = ctrl.errors || {};
+      const rest = { ...(ctrl.errors || {}) };
+      delete rest['overAmount'];
       ctrl.setErrors(Object.keys(rest).length ? rest : null);
     }
   }

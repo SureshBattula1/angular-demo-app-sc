@@ -32,11 +32,11 @@ export interface School {
     principal_contact?: string;
     principal_email?: string;
   };
-  branches?: Array<{
+  branches?: {
     id: string;
     name: string;
     code: string;
-  }>;
+  }[];
   admin_user?: {
     id: string;
     first_name: string;
@@ -59,6 +59,42 @@ export interface School {
   active_branches_count?: number;
   total_students?: number;
   total_teachers?: number;
+}
+
+export interface BranchPermissionRow {
+  id: string;
+  school_id: string;
+  branch_id: string;
+  campus_name: string;
+  campus_code: string;
+  company_name?: string;
+  branch_name: string;
+  branch_code: string;
+  enabled_count: number;
+  disabled_count: number;
+  total_count: number;
+  status?: string;
+}
+
+export interface BranchPermissionItem {
+  id: string | number;
+  name: string;
+  slug: string;
+  action?: string;
+  description?: string;
+  module?: string;
+  module_name?: string;
+  module_icon?: string;
+  enabled: boolean;
+}
+
+export interface BranchPermissionAccess {
+  school?: { id: string; name: string; code: string };
+  branch: { id: string; name: string; code: string; school_id?: string; status?: string };
+  company?: { id: string; name: string; code: string };
+  permissions: BranchPermissionItem[];
+  enabled_permissions: Record<string, boolean>;
+  enabled_features: Record<string, boolean>;
 }
 
 export interface Company {

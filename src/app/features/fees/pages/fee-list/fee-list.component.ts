@@ -11,6 +11,9 @@ import { AdvancedSearchConfig } from '../../../../shared/components/advanced-sea
 import { FeeService } from '../../services/fee.service';
 import { FeeTypeService } from '../../services/fee-type.service';
 import { BranchService } from '../../../branches/services/branch.service';
+import { BranchService as BranchAccessService } from '../../../../core/services/branch.service';
+import { matchBranchOptionValue } from '../../../../core/utils/branch-selection.util';
+import { hasCompleteDateRange, toLocalDateParam } from '../../../../core/utils/local-date.util';
 import { GradeService } from '../../../grades/services/grade.service';
 import { SectionService } from '../../../sections/services/section.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
@@ -22,6 +25,9 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { IndianCurrencyPipe } from '../../../../shared/pipes/indian-currency.pipe';
 import { jsPDF } from 'jspdf';
+import { ExportService } from '../../../../shared/services/export.service';
+import { PermissionService } from '../../../../core/services/permission.service';
+import { FeeReportsComponent } from '../fee-reports/fee-reports.component';
 
 @Component({
   selector: 'app-fee-list',
@@ -34,7 +40,8 @@ import { jsPDF } from 'jspdf';
     MatDatepickerModule,
     MatNativeDateModule,
     MatButtonToggleModule,
-    IndianCurrencyPipe
+    IndianCurrencyPipe,
+    FeeReportsComponent
   ],
   templateUrl: './fee-list.component.html',
   styleUrls: ['./fee-list.component.scss']
@@ -45,7 +52,7 @@ export class FeeListComponent implements OnInit, OnDestroy {
   @ViewChild('feeTypesTable') feeTypesTable!: DataTableComponent;
   
   loading = false;
-  activeTab: 'today' | 'structures' | 'payments' | 'types' = 'today'; // Default to today's payments
+  activeTab: 'today' | 'structures' | 'payments' | 'types' | 'reports' = 'today'; // Default to today's payments
   
   // Track which tabs have been loaded for lazy loading
   private loadedTabs = new Set<string>();
@@ -70,6 +77,7 @@ export class FeeListComponent implements OnInit, OnDestroy {
   paymentFilters: Record<string, unknown> = {};
   feeTypeFilters: Record<string, unknown> = {};
   branches: any[] = [];
+  showBranchSelector = false;
   grades: any[] = [];
   sections: any[] = [];
   selectedBranch: string | number | null = null;
@@ -344,14 +352,21 @@ export class FeeListComponent implements OnInit, OnDestroy {
     private feeService: FeeService,
     private feeTypeService: FeeTypeService,
     private branchService: BranchService,
+    private branchAccess: BranchAccessService,
     private gradeService: GradeService,
     private sectionService: SectionService,
     private academicYearService: AcademicYearService,
     private errorHandler: ErrorHandlerService,
     private router: Router,
     private route: ActivatedRoute,
-    private academicYearContext: AcademicYearContextService
+    private academicYearContext: AcademicYearContextService,
+    private exportService: ExportService,
+    private permissionService: PermissionService
   ) {}
+
+  canViewReports(): boolean {
+    return this.permissionService.hasPermission('fees.report');
+  }
   
   ngOnInit(): void {
     this.loadBranches();
@@ -364,7 +379,7 @@ export class FeeListComponent implements OnInit, OnDestroy {
     // Check query parameters to restore active tab
     this.route.queryParams.subscribe(params => {
       // Check for returnTab first (when coming back from view/edit), then tab
-      const targetTab = params['returnTab'] || params['tab'];
+      const targetTab = params['returnTab'] || params['tab'] || (this.router.url.includes('/fees/reports') ? 'reports' : null);
       
       if (targetTab === 'today') {
         this.activeTab = 'today';
@@ -374,6 +389,10 @@ export class FeeListComponent implements OnInit, OnDestroy {
         this.activeTab = 'types';
       } else if (targetTab === 'structures') {
         this.activeTab = 'structures';
+      } else if (targetTab === 'reports' && this.canViewReports()) {
+        this.activeTab = 'reports';
+      } else if (!this.permissionService.hasPermission('fees.view') && this.canViewReports()) {
+        this.activeTab = 'reports';
       } else {
         this.activeTab = 'today'; // Default to today's payments
       }
@@ -403,7 +422,10 @@ export class FeeListComponent implements OnInit, OnDestroy {
   }
 
   // Tab switching method
-  switchTab(tab: 'today' | 'structures' | 'payments' | 'types'): void {
+  switchTab(tab: 'today' | 'structures' | 'payments' | 'types' | 'reports'): void {
+    if (tab === 'reports' && !this.canViewReports()) {
+      return;
+    }
     this.activeTab = tab;
     
     // Mark tab as loaded for lazy loading
@@ -496,10 +518,10 @@ export class FeeListComponent implements OnInit, OnDestroy {
     // Add custom date range if selected
     if (this.selectedPeriod.value === 'custom') {
       if (this.customFromDate.value) {
-        dateFilters['from_date'] = this.formatDate(this.customFromDate.value);
+        dateFilters['from_date'] = toLocalDateParam(this.customFromDate.value);
       }
       if (this.customToDate.value) {
-        dateFilters['to_date'] = this.formatDate(this.customToDate.value);
+        dateFilters['to_date'] = toLocalDateParam(this.customToDate.value);
       }
     }
     
@@ -743,9 +765,11 @@ export class FeeListComponent implements OnInit, OnDestroy {
           if (feeTypeBranchField) {
             feeTypeBranchField.options = branchOptions;
           }
+
+          this.applyLockedBranchFilters();
         }
       },
-      error: (error: any) => {
+      error: () => {
       }
     });
   }
@@ -799,6 +823,29 @@ export class FeeListComponent implements OnInit, OnDestroy {
     if (todaySectionField) {
       todaySectionField.options = sectionOptions;
     }
+  }
+
+  private applyLockedBranchFilters(): void {
+    this.branchAccess.getAccessibleBranches().subscribe(response => {
+      this.showBranchSelector = response?.can_select_branch === true;
+      if (this.showBranchSelector || !this.branches.length) {
+        return;
+      }
+
+      const locked = matchBranchOptionValue(
+        (response?.user_branch_id as string | number | null | undefined) ?? this.branchAccess.getUserBranchId(),
+        this.branches.map((branch: { id: string | number }) => ({ value: branch.id }))
+      );
+      if (locked === null || locked === undefined || locked === '') {
+        return;
+      }
+
+      this.selectedBranch = locked as string | number;
+      if (!this.sfBranch) {
+        this.sfBranch = locked as string | number;
+        this.onSfBranchChange();
+      }
+    });
   }
 
   // ---- Grade & Section — Student Fee Details ----
@@ -895,7 +942,7 @@ export class FeeListComponent implements OnInit, OnDestroy {
           }
         }
       },
-      error: (error) => {
+      error: () => {
       }
     });
   }
@@ -927,7 +974,7 @@ export class FeeListComponent implements OnInit, OnDestroy {
    */
   onStructuresSearchFieldChanged(event: { field: string; value: any }): void {
     if (event.field === 'branch_id' && event.value) {
-      const branchId = Number(event.value);
+      const branchId = event.value;
       // Load grades for selected branch
       this.gradeService.getGrades({ branch_id: branchId }).subscribe({
         next: (response: any) => {
@@ -1132,12 +1179,12 @@ export class FeeListComponent implements OnInit, OnDestroy {
     this.selectedRecords = selected;
   }
   
-  onStructureExport(format: string): void {
-    this.errorHandler.showInfo(`Exporting fee structures as ${format.toUpperCase()}...`);
+  onStructureExport(_format: string): void {
+    // DataTable downloads the selected rows when no server export is used.
   }
   
-  onPaymentExport(format: string): void {
-    this.errorHandler.showInfo(`Exporting fee payments as ${format.toUpperCase()}...`);
+  onPaymentExport(_format: string): void {
+    // DataTable downloads the selected rows when no server export is used.
   }
   
   onSearchChange(query: string): void {
@@ -1206,7 +1253,7 @@ export class FeeListComponent implements OnInit, OnDestroy {
    * Handle custom date range change
    */
   onCustomRangeChange(): void {
-    if (this.customFromDate.value && this.customToDate.value) {
+    if (hasCompleteDateRange(this.customFromDate.value, this.customToDate.value)) {
       this.loadTodayPayments();
     }
   }
@@ -1215,12 +1262,7 @@ export class FeeListComponent implements OnInit, OnDestroy {
    * Format date to YYYY-MM-DD format
    */
   formatDate(date: Date | null): string {
-    if (!date) return '';
-    const d = new Date(date);
-    const year = d.getFullYear();
-    const month = ('0' + (d.getMonth() + 1)).slice(-2);
-    const day = ('0' + d.getDate()).slice(-2);
-    return `${year}-${month}-${day}`;
+    return toLocalDateParam(date);
   }
   
   // Pagination handlers
@@ -1267,8 +1309,8 @@ export class FeeListComponent implements OnInit, OnDestroy {
     });
   }
 
-  onFeeTypeExport(format: string): void {
-    this.errorHandler.showInfo(`Exporting fee types as ${format.toUpperCase()}...`);
+  onFeeTypeExport(_format: string): void {
+    // DataTable downloads the selected rows when no server export is used.
   }
 
   // Fee Type Actions
@@ -1313,6 +1355,23 @@ export class FeeListComponent implements OnInit, OnDestroy {
         }
       });
     }
+  }
+
+  exportDuesReport(format: 'excel' | 'pdf' | 'csv' = 'excel'): void {
+    const filters: Record<string, unknown> = {};
+    const campusId = this.selectedBranch || this.sfBranch;
+    if (campusId !== null && campusId !== undefined && campusId !== '') {
+      filters['branch_id'] = campusId;
+    }
+    const academicYearId = this.academicYearContext.selectedYearId;
+    if (academicYearId != null) {
+      filters['academic_year_id'] = academicYearId;
+    }
+    this.exportService.export(
+      { endpoint: '/fee-dues/export', filename: 'fee-dues' },
+      { format, filters, skipSelection: true }
+    );
+    this.errorHandler.showSuccess('Fee dues export started');
   }
 
   /** Normalize API boolean-like values: true/1/'1'/'true' => true */

@@ -1,6 +1,6 @@
 <div class="view-container" *ngIf="!isLoading && student">
   <!-- Action Bar - Hide for students viewing their own profile -->
-  <div class="view-action-bar" *ngIf="!isStudentView">
+  <div class="view-action-bar" *ngIf="!isStudentView && !isStudent">
     <button mat-button (click)="onBack()">
       <mat-icon>arrow_back</mat-icon>
       Back to List
@@ -593,7 +593,7 @@
                       <span class="fee-grade">Grade {{ fee.grade || 'N/A' }}</span>
                     </div>
                     <div class="fee-amount">
-                      <span class="amount">{{ fee.amount | currency:'INR':'symbol':'1.0-0' }}</span>
+                      <span class="amount">{{ (fee.remaining_amount ?? fee.amount) | currency:'INR':'symbol':'1.0-0' }}</span>
                       <span class="overdue-badge" *ngIf="isOverdue(fee)">OVERDUE</span>
                     </div>
                   </div>

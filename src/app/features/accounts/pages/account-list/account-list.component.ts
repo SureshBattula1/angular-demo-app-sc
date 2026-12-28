@@ -18,6 +18,7 @@ import { AccountCategory, Transaction } from '../../../../core/models/account.mo
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
 import { takeUntil, skip } from 'rxjs/operators';
+import { hasCompleteDateRange, toLocalDateParam } from '../../../../core/utils/local-date.util';
 
 @Component({
   selector: 'app-account-list',
@@ -417,7 +418,7 @@ export class AccountListComponent implements OnInit, OnDestroy {
             this.cdr.markForCheck();
           }
         },
-        error: (error) => {
+        error: () => {
           this.loadingInProgress.delete('branches');
         }
       });
@@ -429,7 +430,7 @@ export class AccountListComponent implements OnInit, OnDestroy {
   }
 
   onDashboardCustomRangeChange(): void {
-    if (this.dashboardCustomFrom.value && this.dashboardCustomTo.value) {
+    if (hasCompleteDateRange(this.dashboardCustomFrom.value, this.dashboardCustomTo.value)) {
       this.onDashboardFilterChange();
     }
   }
@@ -437,10 +438,10 @@ export class AccountListComponent implements OnInit, OnDestroy {
   private getDashboardDateRange(): { from_date?: string; to_date?: string } {
     const period = this.dashboardPeriod.value || 'month';
     if (period === 'custom') {
-      if (this.dashboardCustomFrom.value && this.dashboardCustomTo.value) {
+      if (hasCompleteDateRange(this.dashboardCustomFrom.value, this.dashboardCustomTo.value)) {
         return {
-          from_date: this.formatDashboardDate(this.dashboardCustomFrom.value),
-          to_date: this.formatDashboardDate(this.dashboardCustomTo.value)
+          from_date: toLocalDateParam(this.dashboardCustomFrom.value),
+          to_date: toLocalDateParam(this.dashboardCustomTo.value)
         };
       }
       return {};
@@ -461,18 +462,13 @@ export class AccountListComponent implements OnInit, OnDestroy {
       to = new Date(now);
     }
     return {
-      from_date: this.formatDashboardDate(from),
-      to_date: this.formatDashboardDate(to)
+      from_date: toLocalDateParam(from),
+      to_date: toLocalDateParam(to)
     };
   }
 
   private formatDashboardDate(date: Date | null): string {
-    if (!date) return '';
-    const d = new Date(date);
-    const y = d.getFullYear();
-    const m = ('0' + (d.getMonth() + 1)).slice(-2);
-    const day = ('0' + d.getDate()).slice(-2);
-    return `${y}-${m}-${day}`;
+    return toLocalDateParam(date);
   }
 
   loadDashboardStats(): void {
@@ -867,8 +863,8 @@ export class AccountListComponent implements OnInit, OnDestroy {
     this.loadCategories();
   }
   
-  onExport(format: string): void {
-    // Implement export logic when needed
+  onExport(_format: string): void {
+    // DataTable downloads the selected rows when no server export is used.
   }
 
   // TrackBy functions for better performance

@@ -20,12 +20,12 @@ export class GradeFormComponent implements OnInit {
   isLoading = false;
   gradeValue?: string;
   currentGrade?: Grade;
-  branchId?: number;
+  branchId?: string | number;
   
   // Predefined grade options
   gradeValueOptions = [
     // Pre-Primary
-    { value: 'PlaySchool', label: 'Play School', category: 'Pre-Primary', order: 1 },
+    { value: 'PlaySchool', label: 'Play Group', category: 'Pre-Primary', order: 1 },
     { value: 'Nursery', label: 'Nursery', category: 'Pre-Primary', order: 2 },
     { value: 'LKG', label: 'Lower Kindergarten (LKG)', category: 'Pre-Primary', order: 3 },
     { value: 'UKG', label: 'Upper Kindergarten (UKG)', category: 'Pre-Primary', order: 4 },
@@ -76,7 +76,7 @@ export class GradeFormComponent implements OnInit {
 
     this.route.queryParamMap.subscribe(qp => {
       const raw = qp.get('branch_id');
-      this.branchId = raw ? Number(raw) : undefined;
+      this.branchId = raw || undefined;
     });
     
     // Check if edit mode

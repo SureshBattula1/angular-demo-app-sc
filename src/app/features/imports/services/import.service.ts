@@ -9,6 +9,7 @@ import {
   ValidationResult,
   ImportPreview,
   ImportHistory,
+  ImportHistoryFilters,
   ImportCommitOptions,
   ImportResult
 } from '../../../core/models/import.model';
@@ -62,6 +63,9 @@ export class ImportService {
     if (context.academic_year) {
       formData.append('academic_year', context.academic_year);
     }
+    if (context.academic_year_id) {
+      formData.append('academic_year_id', context.academic_year_id.toString());
+    }
     if (context.section && context.section.trim() !== '') {
       formData.append('section', context.section);
     }
@@ -81,7 +85,7 @@ export class ImportService {
   /**
    * Get preview of validation results
    */
-  getPreview(entity: string, batchId: string, page: number = 1, perPage: number = 25, status?: 'valid' | 'invalid' | 'all'): Observable<ImportPreview> {
+  getPreview(entity: string, batchId: string, page = 1, perPage = 25, status?: 'valid' | 'invalid' | 'all'): Observable<ImportPreview> {
     let params = new HttpParams()
       .set('page', page.toString())
       .set('per_page', perPage.toString());
@@ -103,11 +107,70 @@ export class ImportService {
   }
 
   /**
+   * Assign role to entire import batch
+   */
+  setBatchRole(entity: string, batchId: string, roleId: number | string, roleName?: string): Observable<any> {
+    return this.http.post<{success: boolean; message: string; data: any}>(
+      `${this.baseUrl}/${entity}/batch/${batchId}/set-role`,
+      { role_id: roleId, role_name: roleName }
+    );
+  }
+
+  /**
    * Commit import to production
    */
   commitImport(entity: string, batchId: string, options: ImportCommitOptions): Observable<ImportResult> {
     return this.http.post<{success: boolean; data: ImportResult}>(`${this.baseUrl}/${entity}/commit/${batchId}`, options)
       .pipe(map(response => response.data));
+  }
+
+  /**
+   * Revert a committed import batch back to staging
+   */
+  revertImport(entity: string, batchId: string): Observable<{success: boolean; message: string; data: any; requires_approval?: boolean}> {
+    return this.http.post<{success: boolean; message: string; data: any; requires_approval?: boolean}>(
+      `${this.baseUrl}/${entity}/revert/${batchId}`,
+      {}
+    );
+  }
+
+  /**
+   * Submit revert approval request (for batches older than 30 days)
+   */
+  requestRevertApproval(batchId: string, reason: string): Observable<{success: boolean; message: string; data: any}> {
+    return this.http.post<{success: boolean; message: string; data: any}>(
+      `${this.baseUrl}/revert-requests/${batchId}/request`,
+      { reason }
+    );
+  }
+
+  /**
+   * Get pending revert approval requests (Super Admin)
+   */
+  getPendingRevertRequests(): Observable<{success: boolean; data: ImportHistory[]}> {
+    return this.http.get<{success: boolean; data: ImportHistory[]}>(
+      `${this.baseUrl}/revert-requests/pending`
+    );
+  }
+
+  /**
+   * Approve revert request (Super Admin)
+   */
+  approveRevertRequest(batchId: string, remarks?: string): Observable<{success: boolean; message: string; data: any}> {
+    return this.http.post<{success: boolean; message: string; data: any}>(
+      `${this.baseUrl}/revert-requests/${batchId}/approve`,
+      { remarks }
+    );
+  }
+
+  /**
+   * Reject revert request (Super Admin)
+   */
+  rejectRevertRequest(batchId: string, reason: string): Observable<{success: boolean; message: string; data: any}> {
+    return this.http.post<{success: boolean; message: string; data: any}>(
+      `${this.baseUrl}/revert-requests/${batchId}/reject`,
+      { reason }
+    );
   }
 
   /**
@@ -118,18 +181,35 @@ export class ImportService {
   }
 
   /**
-   * Get import history
+   * Get import history with advanced filters
    */
-  getHistory(page: number = 1, perPage: number = 25, entityType?: string, status?: string): Observable<{data: ImportHistory[]; meta: any}> {
+  getHistory(page = 1, perPage = 25, filters?: ImportHistoryFilters): Observable<{data: ImportHistory[]; meta: any}> {
     let params = new HttpParams()
       .set('page', page.toString())
       .set('per_page', perPage.toString());
 
-    if (entityType) {
-      params = params.set('entity_type', entityType);
-    }
-    if (status) {
-      params = params.set('status', status);
+    if (filters) {
+      if (filters.search) {
+        params = params.set('search', filters.search);
+      }
+      if (filters.branch_id !== undefined && filters.branch_id !== null && filters.branch_id !== '') {
+        params = params.set('branch_id', filters.branch_id.toString());
+      }
+      if (filters.entity_type && filters.entity_type !== 'all') {
+        params = params.set('entity_type', filters.entity_type);
+      }
+      if (filters.status && filters.status !== 'all') {
+        params = params.set('status', filters.status);
+      }
+      if (filters.date_from) {
+        params = params.set('date_from', filters.date_from);
+      }
+      if (filters.date_to) {
+        params = params.set('date_to', filters.date_to);
+      }
+      if (filters.days) {
+        params = params.set('days', filters.days.toString());
+      }
     }
 
     return this.http.get<{success: boolean; data: ImportHistory[]; meta: any}>(`${this.baseUrl}/history`, { params })
@@ -140,10 +220,35 @@ export class ImportService {
   }
 
   /**
+   * Get single import batch details
+   */
+  getBatchDetails(batchId: string): Observable<ImportHistory> {
+    return this.http.get<{success: boolean; data: ImportHistory}>(`${this.baseUrl}/batch/${batchId}`)
+      .pipe(map(response => response.data));
+  }
+
+  /**
    * Download template
    */
   downloadTemplate(entity: string): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/template/${entity}`, { responseType: 'blob' });
+  }
+
+  /**
+   * Download failed rows as Excel
+   */
+  downloadFailedRows(entity: string, batchId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${entity}/failed-export/${batchId}`, { responseType: 'blob' });
+  }
+
+  /**
+   * Update an individual staging record
+   */
+  updateRecord(entity: string, recordId: number, data: any): Observable<{success: boolean; data: any; summary: any; message: string}> {
+    return this.http.patch<{success: boolean; data: any; summary: any; message: string}>(
+      `${this.baseUrl}/${entity}/record/${recordId}`,
+      data
+    );
   }
 
   /**

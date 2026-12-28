@@ -10,6 +10,7 @@ import { BranchService } from '../../../branches/services/branch.service';
 import { GradeService } from '../../../grades/services/grade.service';
 import { SectionService } from '../../../sections/services/section.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
+import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 import { AttendanceStudent, BulkAttendanceRequest } from '../../../../core/models/attendance.model';
 import { Grade } from '../../../../core/models/grade.model';
 import { Section } from '../../../../core/models/section.model';
@@ -39,7 +40,12 @@ export class AttendanceFormComponent implements OnInit {
   grades: Grade[] = [];
   sections: Section[] = [];
   students: AttendanceStudent[] = [];
+  filteredStudents: AttendanceStudent[] = [];
+  studentSearchQuery = '';
+
   teachers: any[] = [];
+  filteredTeachers: any[] = [];
+  teacherSearchQuery = '';
   
   // IDs are opaque hashid strings once HASHIDS_ENABLED is on (API returns string ids).
   // Keep number for backwards-compatibility when encryption is off.
@@ -74,12 +80,23 @@ export class AttendanceFormComponent implements OnInit {
     private branchService: BranchService,
     private gradeService: GradeService,
     private sectionService: SectionService,
+    private academicYearContext: AcademicYearContextService,
     private errorHandler: ErrorHandlerService,
     private router: Router,
     private route: ActivatedRoute
   ) {}
   
   ngOnInit(): void {
+    const selectedYear = this.academicYearContext.selectedYear;
+    if (selectedYear?.name) {
+      this.academicYear = selectedYear.name;
+    }
+    this.academicYearContext.selectedYear$.subscribe(y => {
+      if (y?.name) {
+        this.academicYear = y.name;
+      }
+    });
+
     // Get attendance type from query parameters
     this.route.queryParams.subscribe(params => {
       const typeFromQuery = params['type'];
@@ -95,11 +112,14 @@ export class AttendanceFormComponent implements OnInit {
   
   loadBranches(): void {
     this.loadingBranches = true;
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit().subscribe({
       next: (response: any) => {
         if (response.success) {
-          this.branches = response.data;
-
+          this.branches = response.data || [];
+          if (this.branches.length === 1 && !this.selectedBranch) {
+            this.selectedBranch = this.branches[0].id;
+            this.onBranchChange();
+          }
         }
         this.loadingBranches = false;
       },
@@ -197,7 +217,9 @@ export class AttendanceFormComponent implements OnInit {
     this.studentService.getStudents({
       branch_id: this.selectedBranch,
       grade: this.selectedGrade,
-      section: this.selectedSection
+      section: this.selectedSection,
+      status: 'Active',
+      per_page: 500
     }).subscribe({
       next: (response: any) => {
         if (response.success && response.data) {
@@ -233,11 +255,10 @@ export class AttendanceFormComponent implements OnInit {
           
           if (this.students.length === 0) {
             this.errorHandler.showWarning('No students found for selected class');
-          } else {
-
           }
           
           this.studentsLoaded = true;
+          this.applyStudentFilter();
           
           // Check for existing attendance after loading students
           this.loadExistingAttendance();
@@ -246,6 +267,8 @@ export class AttendanceFormComponent implements OnInit {
       },
       error: (error: any) => {
         this.errorHandler.showError(error);
+        this.students = [];
+        this.filteredStudents = [];
         this.loading = false;
       }
     });
@@ -274,8 +297,7 @@ export class AttendanceFormComponent implements OnInit {
           this.teachers = response.data.map((teacher: any) => {
             const userId = teacher.user_id || teacher.id;
             
-            if (!userId) {
-            }
+
             
             // Get name from teacher or user object
             const firstName = teacher.first_name || teacher.user?.first_name || '';
@@ -306,11 +328,10 @@ export class AttendanceFormComponent implements OnInit {
           
           if (this.teachers.length === 0) {
             this.errorHandler.showWarning('No teachers found for selected branch');
-          } else {
-
           }
           
           this.teachersLoaded = true;
+          this.applyTeacherFilter();
           
           // Check for existing attendance after loading teachers
           this.loadExistingAttendance();
@@ -319,6 +340,8 @@ export class AttendanceFormComponent implements OnInit {
       },
       error: (error) => {
         this.errorHandler.showError(error);
+        this.teachers = [];
+        this.filteredTeachers = [];
         this.loading = false;
       }
     });
@@ -329,6 +352,10 @@ export class AttendanceFormComponent implements OnInit {
     this.teachersLoaded = false;
     this.students = [];
     this.teachers = [];
+    this.filteredStudents = [];
+    this.filteredTeachers = [];
+    this.studentSearchQuery = '';
+    this.teacherSearchQuery = '';
     this.isUpdateMode = false;
     this.existingAttendanceLoaded = false;
     this.touchedRows.clear();
@@ -339,6 +366,57 @@ export class AttendanceFormComponent implements OnInit {
     this.selectedGrade = null;
     this.selectedSection = null;
     this.sections = [];
+  }
+
+  applyStudentFilter(): void {
+    const q = (this.studentSearchQuery || '').trim().toLowerCase();
+    if (!q) {
+      this.filteredStudents = [...this.students];
+      return;
+    }
+    this.filteredStudents = this.students.filter(s => {
+      const fullName = this.getStudentFullName(s).toLowerCase();
+      const roll = (s.roll_number || '').toLowerCase();
+      const adm = (s.admission_number || '').toLowerCase();
+      return fullName.includes(q) || roll.includes(q) || adm.includes(q);
+    });
+  }
+
+  onStudentSearchSelect(student: AttendanceStudent): void {
+    if (student) {
+      this.studentSearchQuery = this.getStudentFullName(student);
+      this.applyStudentFilter();
+    }
+  }
+
+  clearStudentSearch(): void {
+    this.studentSearchQuery = '';
+    this.applyStudentFilter();
+  }
+
+  applyTeacherFilter(): void {
+    const q = (this.teacherSearchQuery || '').trim().toLowerCase();
+    if (!q) {
+      this.filteredTeachers = [...this.teachers];
+      return;
+    }
+    this.filteredTeachers = this.teachers.filter(t => {
+      const fullName = this.getTeacherFullName(t).toLowerCase();
+      const empId = (t.employee_id || '').toLowerCase();
+      return fullName.includes(q) || empId.includes(q);
+    });
+  }
+
+  onTeacherSearchSelect(teacher: any): void {
+    if (teacher) {
+      this.teacherSearchQuery = this.getTeacherFullName(teacher);
+      this.applyTeacherFilter();
+    }
+  }
+
+  clearTeacherSearch(): void {
+    this.teacherSearchQuery = '';
+    this.applyTeacherFilter();
   }
   
   loadAttendance(): void {
@@ -406,9 +484,17 @@ export class AttendanceFormComponent implements OnInit {
   /**
    * Check if a row has validation errors
    */
-  hasRowError(index: number): boolean {
+  hasRowError(index: number, item?: any): boolean {
     if (!this.showValidation) return false;
     
+    if (item) {
+      const targetIndex = this.attendanceType === 'student'
+        ? this.students.indexOf(item)
+        : this.teachers.indexOf(item);
+      if (targetIndex !== -1 && !this.touchedRows.has(targetIndex)) return true;
+      return !item.status || item.status.trim() === '';
+    }
+
     // Check if row is not touched OR has empty status
     if (!this.touchedRows.has(index)) return true;
     
@@ -428,16 +514,14 @@ export class AttendanceFormComponent implements OnInit {
   validateRows(): boolean {
     if (this.attendanceType === 'student') {
       // Check each student has a valid status
-      for (let i = 0; i < this.students.length; i++) {
-        const student = this.students[i];
+      for (const student of this.students) {
         if (!student.status || student.status.trim() === '') {
           return false;
         }
       }
     } else {
       // Check each teacher has a valid status
-      for (let i = 0; i < this.teachers.length; i++) {
-        const teacher = this.teachers[i];
+      for (const teacher of this.teachers) {
         if (!teacher.status || teacher.status.trim() === '') {
           return false;
         }
@@ -454,15 +538,13 @@ export class AttendanceFormComponent implements OnInit {
     let untouched = 0;
     
     if (this.attendanceType === 'student') {
-      for (let i = 0; i < this.students.length; i++) {
-        const student = this.students[i];
+      for (const student of this.students) {
         if (!student.status || student.status.trim() === '') {
           untouched++;
         }
       }
     } else {
-      for (let i = 0; i < this.teachers.length; i++) {
-        const teacher = this.teachers[i];
+      for (const teacher of this.teachers) {
         if (!teacher.status || teacher.status.trim() === '') {
           untouched++;
         }
@@ -526,9 +608,7 @@ export class AttendanceFormComponent implements OnInit {
       academic_year: this.academicYear,
       attendance: this.attendanceType === 'student' 
         ? this.students.map(student => {
-            // Ensure id exists
-            if (!student.id) {
-            }
+
             return {
               id: student.id,
               status: student.status || 'Present',
@@ -538,9 +618,7 @@ export class AttendanceFormComponent implements OnInit {
             };
           })
         : this.teachers.map(teacher => {
-            // Ensure id exists
-            if (!teacher.id) {
-            }
+
             return {
               id: teacher.id,
               status: teacher.status || 'Present',
@@ -561,8 +639,7 @@ export class AttendanceFormComponent implements OnInit {
             `Attendance marked successfully for ${count} ${type}`
           );
           
-          if (response.data?.errors && response.data.errors.length > 0) {
-          }
+
           
           // Navigate back to attendance list with the correct tab active
           this.router.navigate(['/attendance'], {
@@ -629,6 +706,10 @@ export class AttendanceFormComponent implements OnInit {
   }
   
   private getCurrentAcademicYear(): string {
+    const contextName = this.academicYearContext?.selectedYear?.name;
+    if (contextName) {
+      return contextName;
+    }
     const now = new Date();
     const year = now.getFullYear();
     const month = now.getMonth();
@@ -684,7 +765,7 @@ export class AttendanceFormComponent implements OnInit {
           this.existingAttendanceLoaded = false;
         }
       },
-      error: (error) => {
+      error: (_error) => {
 
         this.isUpdateMode = false;
         this.existingAttendanceLoaded = false;

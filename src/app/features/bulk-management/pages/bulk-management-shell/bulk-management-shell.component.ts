@@ -7,6 +7,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { BranchService } from '../../../branches/services/branch.service';
+import { ApiService } from '../../../../core/services/api.service';
 import { Branch } from '../../../../core/models/branch.model';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -14,6 +15,7 @@ import { SmsGatewaySettingsComponent } from '../sms-gateway-settings/sms-gateway
 import { SmsTemplatesPageComponent } from '../sms-templates-page/sms-templates-page.component';
 import { SmsTabPageComponent } from '../sms-tab-page/sms-tab-page.component';
 import { WhatsAppTabPageComponent } from '../whatsapp-tab-page/whatsapp-tab-page.component';
+import { toLocalDateParam } from '../../../../core/utils/local-date.util';
 
 export type BulkMgmtTab = 'dashboard' | 'sms' | 'whatsapp' | 'accounts' | 'templates';
 
@@ -51,7 +53,6 @@ export class BulkManagementShellComponent implements OnInit, OnDestroy {
   dashboardCustomFrom = new FormControl<Date | null>(null);
   dashboardCustomTo = new FormControl<Date | null>(null);
 
-  /** Placeholder stats until APIs exist */
   dashboardStats = {
     sms_queued: 0,
     whatsapp_queued: 0,
@@ -59,7 +60,6 @@ export class BulkManagementShellComponent implements OnInit, OnDestroy {
     completed_today: 0
   };
 
-  /** Placeholder rows for SMS user/recipient status (wire to API later). */
   smsUserStatusColumns: string[] = ['user', 'phone', 'lastSms', 'status'];
   smsUserStatusRows: {
     user: string;
@@ -75,16 +75,18 @@ export class BulkManagementShellComponent implements OnInit, OnDestroy {
   accountSubChannel: 'sms' | 'whatsapp' = 'sms';
 
   /** Sub-tab under WhatsApp settings (e.g. Configurations). */
-  whatsappAccountTab: 'config' = 'config';
+  whatsappAccountTab = 'config' as const;
 
   constructor(
     private router: Router,
     private route: ActivatedRoute,
-    private branchService: BranchService
+    private branchService: BranchService,
+    private api: ApiService
   ) {}
 
   ngOnInit(): void {
     this.loadBranches();
+    this.loadDashboardStats();
     this.route.queryParams.pipe(takeUntil(this.destroy$)).subscribe(params => {
       const t = params['tab'] as BulkMgmtTab | undefined;
       if (t && ['dashboard', 'sms', 'whatsapp', 'accounts', 'templates'].includes(t)) {
@@ -149,7 +151,50 @@ export class BulkManagementShellComponent implements OnInit, OnDestroy {
   }
 
   onDashboardFilterChange(): void {
-    // Hook for future bulk dashboard API
+    this.loadDashboardStats();
+  }
+
+  loadDashboardStats(): void {
+    const params: Record<string, unknown> = {
+      period: this.dashboardPeriod.value || 'month'
+    };
+    if (this.dashboardBranch !== '' && this.dashboardBranch != null) {
+      params['branch_id'] = this.dashboardBranch;
+    }
+    if (this.dashboardPeriod.value === 'custom') {
+      if (this.dashboardCustomFrom.value) {
+        params['from'] = this.toDateParam(this.dashboardCustomFrom.value);
+      }
+      if (this.dashboardCustomTo.value) {
+        params['to'] = this.toDateParam(this.dashboardCustomTo.value);
+      }
+    }
+    this.api.get<{
+      sms_queued: number;
+      whatsapp_queued: number;
+      account_jobs: number;
+      completed_today: number;
+      recent_recipients: BulkManagementShellComponent['smsUserStatusRows'];
+    }>('/branches/bulk-management/dashboard', params).pipe(takeUntil(this.destroy$)).subscribe({
+      next: res => {
+        if (res.success && res.data) {
+          this.dashboardStats = {
+            sms_queued: res.data.sms_queued || 0,
+            whatsapp_queued: res.data.whatsapp_queued || 0,
+            account_jobs: res.data.account_jobs || 0,
+            completed_today: res.data.completed_today || 0
+          };
+          this.smsUserStatusRows = res.data.recent_recipients || [];
+        }
+      },
+      error: () => {
+        this.smsUserStatusRows = [];
+      }
+    });
+  }
+
+  private toDateParam(value: Date): string {
+    return toLocalDateParam(value);
   }
 
   onDashboardCustomRangeChange(): void {

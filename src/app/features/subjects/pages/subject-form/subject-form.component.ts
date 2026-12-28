@@ -109,6 +109,8 @@ export class SubjectFormComponent implements OnInit {
           // branch_id is an opaque hashid string when HASHIDS_ENABLED is on; never Number() it (→ NaN).
           const branchId = (response.data as any).branch_id ?? null;
           this.selectedBranchId = branchId;
+          this.loadBranches();
+          this.subjectForm.get('branch_id')?.disable({ emitEvent: false });
           if (branchId) {
             this.loadDepartmentsForBranch(branchId, () => {
               this.subjectForm.patchValue({ department_id: (response.data as any).department_id ?? null }, { emitEvent: false });
@@ -142,14 +144,14 @@ export class SubjectFormComponent implements OnInit {
 
   private loadBranches(): void {
     this.loadingBranches = true;
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit(this.subjectForm?.get('branch_id')?.value).subscribe({
       next: (response: any) => {
         if (response.success && response.data) {
           this.branches = response.data;
         }
         this.loadingBranches = false;
       },
-      error: (error: any) => {
+      error: () => {
         this.errorHandler.showError('Failed to load branches');
         this.loadingBranches = false;
       }
@@ -243,7 +245,7 @@ export class SubjectFormComponent implements OnInit {
     }
 
     this.isLoading = true;
-    const formData = this.subjectForm.value;
+    const formData = this.subjectForm.getRawValue();
 
     const request = this.isEditMode && this.subjectId
       ? this.subjectService.updateSubject(this.subjectId, formData)

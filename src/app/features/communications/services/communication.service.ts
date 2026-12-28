@@ -6,13 +6,19 @@ export interface NotificationAttachment {
   id?: string | number;
   name?: string;
   url?: string;
+  file_name?: string;
+  original_name?: string;
+  file_path?: string;
+  file_url?: string;
+  file_type?: string;
+  file_size?: number;
   mime?: string;
   size?: number;
 }
 
 export interface AppNotification {
   id: number | string;
-  user_id?: number;
+  user_id?: number | string;
   title: string;
   message: string;
   description?: string;
@@ -36,6 +42,11 @@ export interface AppNotification {
   student_count?: number | null;
   status?: string | null;
   attachments?: NotificationAttachment[];
+  campaign_id?: number | null;
+  module?: string | null;
+  status_key?: string | null;
+  liked?: boolean;
+  campaign_viewed?: boolean;
 }
 
 export interface NotificationViewer {
@@ -56,16 +67,38 @@ export interface NotificationReceipts {
   viewers: NotificationViewer[];
 }
 
+export interface BroadcastTarget {
+  grade: string;
+  section: string;
+}
+
 export interface BroadcastNotificationBody {
   title: string;
   description: string;
   optional_description?: string | null;
-  grade: string;
-  section: string;
-  audience_mode: 'all' | 'custom';
-  student_ids?: number[];
+  /** Legacy single class */
+  grade?: string;
+  section?: string;
+  audience_mode?: 'all' | 'custom';
+  include_students?: boolean;
+  include_staff?: boolean;
+  student_audience_mode?: 'all' | 'custom';
+  staff_audience_mode?: 'all' | 'custom';
+  targets?: BroadcastTarget[];
+  student_ids?: (string | number)[];
+  staff_user_ids?: (string | number)[];
   attachments?: NotificationAttachment[];
-  branch_id?: number | null;
+  branch_id?: string | number | null;
+}
+
+export interface StaffRecipientGroup {
+  key: string;
+  label: string;
+  people: {
+    user_id: number | string;
+    name: string;
+    subtitle: string;
+  }[];
 }
 
 export interface BroadcastNotificationResult {
@@ -74,6 +107,8 @@ export interface BroadcastNotificationResult {
   section?: string;
   class_name?: string;
   student_count?: number;
+  staff_count?: number;
+  recipient_count?: number;
   sent_at?: string;
 }
 
@@ -88,6 +123,14 @@ export class CommunicationService {
   /** Inbox — same as mobile app */
   getNotifications(params?: Record<string, unknown>): Observable<ApiResponse<AppNotification[]>> {
     return this.apiService.get<AppNotification[]>(`${this.BASE_ENDPOINT}/notifications`, params);
+  }
+
+  getNotification(notificationId: number | string): Observable<ApiResponse<AppNotification>> {
+    return this.apiService.get<AppNotification>(`${this.BASE_ENDPOINT}/notifications/${notificationId}`);
+  }
+
+  getUnreadNotificationCount(): Observable<ApiResponse<{ unread: number }>> {
+    return this.apiService.get<{ unread: number }>(`${this.BASE_ENDPOINT}/notifications/unread-count`);
   }
 
   markNotificationAsRead(notificationId: number | string): Observable<ApiResponse<AppNotification>> {
@@ -108,6 +151,15 @@ export class CommunicationService {
     return this.apiService.post<BroadcastNotificationResult>(
       `${this.BASE_ENDPOINT}/notifications/broadcast`,
       body
+    );
+  }
+
+  composeStaffRecipientOptions(
+    branchId: number | string
+  ): Observable<ApiResponse<{ groups: StaffRecipientGroup[] }>> {
+    return this.apiService.get<{ groups: StaffRecipientGroup[] }>(
+      `${this.BASE_ENDPOINT}/notifications/compose/staff-recipient-options`,
+      { branch_id: branchId }
     );
   }
 

@@ -1,8 +1,10 @@
 import { Injectable } from '@angular/core';
+import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { ApiService, ApiResponse } from '../../../core/services/api.service';
 import { Branch, BranchStats, BranchListResponse, BranchFormData } from '../../../core/models/branch.model';
+import { BranchService as BranchAccessService } from '../../../core/services/branch.service';
 
 @Injectable({
   providedIn: 'root'
@@ -10,15 +12,34 @@ import { Branch, BranchStats, BranchListResponse, BranchFormData } from '../../.
 export class BranchService {
   private readonly ENDPOINT = '/branches';
 
-  constructor(private apiService: ApiService) {}
+  constructor(
+    private apiService: ApiService,
+    private branchAccess: BranchAccessService,
+    private router: Router
+  ) {}
 
   /**
    * Get all branches with filters
    * Now uses /branches/accessible to respect branch-level access control
    */
   getBranches(params?: Record<string, unknown>): Observable<BranchListResponse> {
-    // 🔥 CHANGED: Use /accessible endpoint to filter by user's branch access
-    return this.apiService.get<Branch[]>(`${this.ENDPOINT}/accessible`, params).pipe(
+    const requestParams: Record<string, unknown> = { ...(params || {}) };
+    const skipPermissionFilter = requestParams['skip_permission_filter'] === true;
+    delete requestParams['skip_permission_filter'];
+
+    if (
+      !skipPermissionFilter &&
+      requestParams['permission'] == null &&
+      requestParams['permissions'] == null
+    ) {
+      const routeFilter = this.currentRoutePermissionFilter();
+      if (routeFilter) {
+        requestParams['permissions'] = routeFilter.permissions.join(',');
+        requestParams['permission_mode'] = routeFilter.permissionMode;
+      }
+    }
+
+    return this.apiService.get<Branch[]>(`${this.ENDPOINT}/accessible`, requestParams).pipe(
       map((response: any) => {
         // The accessible endpoint returns data directly as an array
         const branches = Array.isArray(response.data) ? response.data : [];
@@ -28,10 +49,48 @@ export class BranchService {
           count: branches.length,
           total: branches.length,
           message: response.message,
-          can_view_all_branches: !!response.can_view_all_branches
+          can_view_all_branches: !!response.can_view_all_branches,
+          can_select_branch: response.can_select_branch,
+          user_branch_id: response.user_branch_id ?? null
         };
       })
     );
+  }
+
+  private currentRoutePermissionFilter(): { permissions: string[]; permissionMode: 'any' | 'all' } | null {
+    let route = this.router.routerState.snapshot.root;
+    let permissions: string | string[] | undefined;
+    let permissionMode: 'any' | 'all' = 'any';
+
+    while (route) {
+      if (route.data?.['permissions']) {
+        permissions = route.data['permissions'] as string | string[];
+        permissionMode = route.data['permissionMode'] === 'all' ? 'all' : 'any';
+      }
+      route = route.firstChild!;
+    }
+
+    if (!permissions) {
+      return null;
+    }
+
+    const list = (Array.isArray(permissions) ? permissions : [permissions])
+      .map(permission => String(permission || '').trim())
+      .filter(Boolean);
+
+    return list.length ? { permissions: list, permissionMode } : null;
+  }
+
+  /**
+   * Edit forms keep the record campus in the dropdown even when the current
+   * permission is off for that campus. The field stays read-only; save is blocked by the API.
+   */
+  getBranchesForEdit(includeBranchId?: string | number | null, params?: Record<string, unknown>): Observable<BranchListResponse> {
+    const requestParams: Record<string, unknown> = { is_active: true, ...(params || {}) };
+    if (includeBranchId != null && includeBranchId !== '') {
+      requestParams['include_branch_id'] = includeBranchId;
+    }
+    return this.getBranches(requestParams);
   }
 
   /**

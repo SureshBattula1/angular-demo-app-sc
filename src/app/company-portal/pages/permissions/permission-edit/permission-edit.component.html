@@ -1,0 +1,176 @@
+<div class="role-form-container">
+  <div *ngIf="isLoading" class="loading-overlay">
+    <mat-spinner diameter="50"></mat-spinner>
+  </div>
+
+  <form (ngSubmit)="onSubmit()" *ngIf="!isLoading && access">
+    <mat-card class="form-card">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon class="header-icon">edit</mat-icon>
+          <div>
+            Edit Permissions
+          </div>
+        </mat-card-title>
+        <mat-card-subtitle>
+          Update branch information and permissions
+        </mat-card-subtitle>
+      </mat-card-header>
+
+      <mat-card-content>
+        <div class="form-section">
+          <h3 class="section-title">
+            <mat-icon>info</mat-icon>
+            Basic Information
+          </h3>
+
+          <div class="form-row">
+            <mat-form-field appearance="outline" class="form-field-full">
+              <mat-label>Campus</mat-label>
+              <input matInput [value]="access.school?.name || ''" readonly>
+              <mat-icon matPrefix>school</mat-icon>
+            </mat-form-field>
+          </div>
+
+          <div class="form-row">
+            <mat-form-field appearance="outline" class="form-field-full">
+              <mat-label>Branch</mat-label>
+              <input matInput [value]="access.branch.name + ' (' + access.branch.code + ')'" readonly>
+              <mat-icon matPrefix>business</mat-icon>
+            </mat-form-field>
+          </div>
+        </div>
+
+        <div class="form-section permissions-section">
+          <h3 class="section-title">
+            <mat-icon>lock</mat-icon>
+            Permissions
+          </h3>
+
+          <div class="permissions-info">
+            <mat-icon>info</mat-icon>
+            <span>Select the permissions this branch should have. You can search permissions by name, slug, action, or module.</span>
+          </div>
+
+          <div class="permissions-toolbar">
+            <mat-form-field appearance="outline" class="permissions-search-field">
+              <mat-label>Search permissions</mat-label>
+              <input
+                matInput
+                [(ngModel)]="permissionSearchQuery"
+                [ngModelOptions]="{standalone: true}"
+                placeholder="Search by name, slug, action, or module...">
+              <mat-icon matPrefix>search</mat-icon>
+              <button
+                mat-icon-button
+                matSuffix
+                *ngIf="permissionSearchQuery"
+                type="button"
+                (click)="clearPermissionSearch()"
+                matTooltip="Clear search">
+                <mat-icon>clear</mat-icon>
+              </button>
+            </mat-form-field>
+
+            <div class="toolbar-actions" *ngIf="permissionSearchQuery">
+              <mat-chip class="search-count-chip">
+                {{ getFilteredTotalCount() }} permissions found
+              </mat-chip>
+              <button
+                type="button"
+                mat-stroked-button
+                color="primary"
+                class="quick-filter-btn"
+                (click)="selectAllFiltered()"
+                [disabled]="getFilteredTotalCount() === 0">
+                <mat-icon>done_all</mat-icon>
+                Select Filtered
+              </button>
+              <button
+                type="button"
+                mat-stroked-button
+                color="warn"
+                class="quick-filter-btn"
+                (click)="deselectAllFiltered()"
+                [disabled]="getFilteredTotalCount() === 0">
+                <mat-icon>remove_done</mat-icon>
+                Deselect Filtered
+              </button>
+            </div>
+          </div>
+
+          <div class="permissions-container">
+            <div *ngFor="let moduleKey of getFilteredModules()" class="permission-module">
+              <div class="module-header">
+                <div class="module-title-wrapper">
+                  <mat-icon class="module-icon">{{ getModuleIcon(moduleKey) }}</mat-icon>
+                  <div class="module-info">
+                    <h4>{{ getModuleDisplayName(moduleKey) }}</h4>
+                    <span class="module-count">
+                      {{ getSelectedCountInModule(moduleKey) }} / {{ permissionsByModule[moduleKey].length }} selected
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  mat-stroked-button
+                  (click)="selectAllInModule(moduleKey)"
+                  color="primary"
+                  class="select-all-btn">
+                  <mat-icon>{{ areAllModulePermissionsSelected(moduleKey) ? 'deselect' : 'done_all' }}</mat-icon>
+                  {{ areAllModulePermissionsSelected(moduleKey) ? 'Deselect All' : 'Select All' }}
+                </button>
+              </div>
+
+              <div class="permission-grid">
+                <mat-checkbox
+                  *ngFor="let permission of getFilteredPermissions(moduleKey)"
+                  [checked]="isPermissionSelected(permission.slug)"
+                  (change)="togglePermission(permission.slug)"
+                  color="primary"
+                  class="permission-checkbox">
+                  <div class="permission-item">
+                    <span class="permission-name">{{ permission.name }}</span>
+                    <span class="permission-slug" *ngIf="permission.slug">{{ permission.slug }}</span>
+                    <span class="permission-description" *ngIf="permission.description">
+                      {{ permission.description }}
+                    </span>
+                  </div>
+                </mat-checkbox>
+              </div>
+            </div>
+
+            <div *ngIf="getFilteredModules().length === 0" class="no-permissions">
+              <mat-icon>{{ permissionSearchQuery ? 'search_off' : 'info' }}</mat-icon>
+              <p *ngIf="permissionSearchQuery">No permissions found matching "{{ permissionSearchQuery }}"</p>
+              <p *ngIf="!permissionSearchQuery">No permissions available</p>
+              <button *ngIf="permissionSearchQuery" type="button" mat-stroked-button (click)="clearPermissionSearch()">
+                Clear Search
+              </button>
+            </div>
+          </div>
+        </div>
+      </mat-card-content>
+
+      <mat-card-actions>
+        <button
+          type="button"
+          mat-stroked-button
+          (click)="onCancel()"
+          [disabled]="isSubmitting">
+          <mat-icon>cancel</mat-icon>
+          Cancel
+        </button>
+        <button
+          type="submit"
+          mat-raised-button
+          color="primary"
+          [disabled]="isSubmitting">
+          <mat-spinner diameter="20" *ngIf="isSubmitting" class="button-spinner"></mat-spinner>
+          <mat-icon *ngIf="!isSubmitting">save</mat-icon>
+          {{ isSubmitting ? 'Saving...' : 'Update Permissions' }}
+        </button>
+      </mat-card-actions>
+    </mat-card>
+  </form>
+</div>

@@ -38,6 +38,16 @@
         <mat-icon>category</mat-icon>
         <span>Fee Types</span>
       </button>
+
+      <button
+        mat-button
+        class="toolbar-menu-item"
+        *ngIf="canViewReports()"
+        [class.active]="activeTab === 'reports'"
+        (click)="switchTab('reports')">
+        <mat-icon>assessment</mat-icon>
+        <span>Reports</span>
+      </button>
     </mat-toolbar>
   </mat-card>
 
@@ -55,7 +65,7 @@
       <!-- Filters Row: Branch + Date Range -->
       <div class="filters-container">
         <!-- Branch Filter -->
-        <mat-form-field appearance="outline" class="branch-filter">
+        <mat-form-field appearance="outline" class="branch-filter" *ngIf="showBranchSelector">
           <mat-label>
             <mat-icon>business</mat-icon>
             Branch
@@ -288,7 +298,7 @@
           <mat-divider></mat-divider>
           <mat-card-content>
             <div class="sf-filters">
-              <mat-form-field appearance="outline" class="sf-field">
+              <mat-form-field appearance="outline" class="sf-field" *ngIf="showBranchSelector">
                 <mat-label>Branch</mat-label>
                 <mat-select [(value)]="sfBranch" (selectionChange)="onSfBranchChange()">
                   <mat-option [value]="null">Select branch</mat-option>
@@ -428,5 +438,7 @@
     (advancedSearchChanged)="onFeeTypesSearch($event)"
     (searchResetEvent)="onSearchReset()">
   </app-data-table>
+
+  <app-fee-reports *ngIf="activeTab === 'reports' && isTabLoaded('reports')"></app-fee-reports>
 </div>
 

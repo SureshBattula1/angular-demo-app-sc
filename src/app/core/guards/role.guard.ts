@@ -24,6 +24,7 @@ export const roleGuard = (allowedRoles: string[]): CanActivateFn => {
 };
 
 // Helper guards for specific roles
+export const superAdminGuard: CanActivateFn = roleGuard(['SuperAdmin']);
 export const adminGuard: CanActivateFn = roleGuard(['SuperAdmin', 'BranchAdmin']);
 export const teacherGuard: CanActivateFn = roleGuard(['SuperAdmin', 'BranchAdmin', 'Teacher']);
 export const studentGuard: CanActivateFn = roleGuard(['SuperAdmin', 'BranchAdmin', 'Teacher', 'Student']);

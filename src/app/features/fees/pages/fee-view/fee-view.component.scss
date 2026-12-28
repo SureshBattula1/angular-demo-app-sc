@@ -4,8 +4,8 @@
 .fee-type-chip {
   font-size: 12px;
   min-height: 28px;
-  background: var(--primary-light, #e3f2fd);
-  color: var(--primary-dark, #1976d2);
+  background: var(--primary-light);
+  color: var(--primary-dark);
   
   &.pending {
     background: var(--warning-light, #fff3e0);
@@ -24,7 +24,7 @@
 }
 
 .due-date {
-  color: var(--warning-color, #ff9800);
+  color: var(--warning-color);
   font-weight: 500;
 }
 

@@ -1,17 +1,18 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { MaterialModule } from '../../../../../shared/modules/material/material.module';
 import { RoleService } from '../../../services/role.service';
 import { PermissionService as SettingsPermissionService } from '../../../services/permission.service';
-import { Role, Permission } from '../../../../../core/models/role.model';
+import { Permission } from '../../../../../core/models/role.model';
 import { ErrorHandlerService } from '../../../../../core/services/error-handler.service';
+import { isUnusedSchoolModule } from '../../../../../core/config/unused-school-modules';
 
 @Component({
   selector: 'app-role-form',
   standalone: true,
-  imports: [CommonModule, RouterModule, MaterialModule, ReactiveFormsModule],
+  imports: [CommonModule, RouterModule, MaterialModule, ReactiveFormsModule, FormsModule],
   templateUrl: './role-form.component.html',
   styleUrls: ['./role-form.component.scss']
 })
@@ -24,6 +25,7 @@ export class RoleFormComponent implements OnInit {
   allPermissions: Permission[] = [];
   selectedPermissionIds: (string | number)[] = [];
   permissionsByModule: Record<string, Permission[]> = {};
+  permissionSearchQuery = '';
 
   constructor(
     private fb: FormBuilder,
@@ -67,6 +69,10 @@ export class RoleFormComponent implements OnInit {
   groupPermissionsByModule(): void {
     this.permissionsByModule = {};
     this.allPermissions.forEach(permission => {
+      // Invoice module is unused in the current school app. Fees and Accounts cover finance.
+      if (isUnusedSchoolModule(permission.module) || isUnusedSchoolModule(permission.slug?.split('.')[0])) {
+        return;
+      }
       const moduleKey = permission.module || 'general';
       if (!this.permissionsByModule[moduleKey]) {
         this.permissionsByModule[moduleKey] = [];
@@ -77,6 +83,80 @@ export class RoleFormComponent implements OnInit {
 
   getModules(): string[] {
     return Object.keys(this.permissionsByModule).sort();
+  }
+
+  getFilteredModules(): string[] {
+    const modules = this.getModules();
+    if (!this.permissionSearchQuery || !this.permissionSearchQuery.trim()) {
+      return modules;
+    }
+    const query = this.permissionSearchQuery.toLowerCase().trim();
+    return modules.filter(moduleKey => {
+      const moduleName = this.getModuleDisplayName(moduleKey).toLowerCase();
+      if (moduleName.includes(query) || moduleKey.toLowerCase().includes(query)) {
+        return true;
+      }
+      const perms = this.permissionsByModule[moduleKey] || [];
+      return perms.some(p => this.matchesPermissionSearch(p, query));
+    });
+  }
+
+  getFilteredPermissions(moduleKey: string): Permission[] {
+    const perms = this.permissionsByModule[moduleKey] || [];
+    if (!this.permissionSearchQuery || !this.permissionSearchQuery.trim()) {
+      return perms;
+    }
+    const query = this.permissionSearchQuery.toLowerCase().trim();
+    const moduleName = this.getModuleDisplayName(moduleKey).toLowerCase();
+    if (moduleName.includes(query) || moduleKey.toLowerCase().includes(query)) {
+      return perms;
+    }
+    return perms.filter(p => this.matchesPermissionSearch(p, query));
+  }
+
+  private matchesPermissionSearch(permission: Permission, query: string): boolean {
+    const name = (permission.display_name || permission.name || '').toLowerCase();
+    const slug = (permission.slug || '').toLowerCase();
+    const action = (permission.action || '').toLowerCase();
+    const description = (permission.description || '').toLowerCase();
+    return name.includes(query) || slug.includes(query) || action.includes(query) || description.includes(query);
+  }
+
+  getFilteredTotalCount(): number {
+    let count = 0;
+    for (const mod of this.getFilteredModules()) {
+      count += this.getFilteredPermissions(mod).length;
+    }
+    return count;
+  }
+
+  clearPermissionSearch(): void {
+    this.permissionSearchQuery = '';
+  }
+
+  selectAllFiltered(): void {
+    const filteredModules = this.getFilteredModules();
+    filteredModules.forEach(mod => {
+      const perms = this.getFilteredPermissions(mod);
+      perms.forEach(p => {
+        if (!this.isPermissionSelected(p.id)) {
+          this.selectedPermissionIds.push(p.id);
+        }
+      });
+    });
+  }
+
+  deselectAllFiltered(): void {
+    const filteredModules = this.getFilteredModules();
+    filteredModules.forEach(mod => {
+      const perms = this.getFilteredPermissions(mod);
+      perms.forEach(p => {
+        const index = this.selectedPermissionIds.indexOf(p.id);
+        if (index > -1) {
+          this.selectedPermissionIds.splice(index, 1);
+        }
+      });
+    });
   }
 
   /**
@@ -95,7 +175,7 @@ export class RoleFormComponent implements OnInit {
    * Get icon for module
    */
   getModuleIcon(moduleKey: string): string {
-    const iconMap: { [key: string]: string } = {
+    const iconMap: Record<string, string> = {
       'dashboard': 'dashboard',
       'students': 'school',
       'teachers': 'person',
@@ -123,6 +203,8 @@ export class RoleFormComponent implements OnInit {
       'users': 'people',
       'settings': 'settings',
       'reports': 'assessment',
+      'promotions': 'trending_up',
+      'promotion': 'trending_up',
       'general': 'folder'
     };
 

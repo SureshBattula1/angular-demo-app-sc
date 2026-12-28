@@ -46,16 +46,6 @@
 
           <div class="form-row">
             <mat-form-field appearance="outline" class="form-field-half">
-              <mat-label>Branch Type</mat-label>
-              <mat-select formControlName="branch_type">
-                <mat-option *ngFor="let type of branchTypes" [value]="type.value">
-                  {{ type.label }}
-                </mat-option>
-              </mat-select>
-              <mat-icon matPrefix>category</mat-icon>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" class="form-field-half">
               <mat-label>Parent Branch</mat-label>
               <mat-select formControlName="parent_branch_id">
                 <mat-option [value]="null">None (Top Level)</mat-option>
@@ -147,7 +137,7 @@
 
             <mat-form-field appearance="outline" class="form-field-third">
               <mat-label>Email</mat-label>
-              <input matInput type="email" formControlName="email" placeholder="branch@school.com">
+              <input matInput type="email" formControlName="email" placeholder="branch@campus.com">
               <mat-icon matPrefix>email</mat-icon>
               <mat-error *ngIf="branchForm.get('email')?.invalid && branchForm.get('email')?.touched">
                 {{ getErrorMessage('email') }}
@@ -190,7 +180,7 @@
 
             <mat-form-field appearance="outline" class="form-field-third">
               <mat-label>Principal Email</mat-label>
-              <input matInput type="email" formControlName="principal_email" placeholder="principal@school.com">
+              <input matInput type="email" formControlName="principal_email" placeholder="principal@campus.com">
               <mat-icon matPrefix>email</mat-icon>
               <mat-error *ngIf="branchForm.get('principal_email')?.invalid && branchForm.get('principal_email')?.touched">
                 {{ getErrorMessage('principal_email') }}

@@ -1,0 +1,602 @@
+<div class="view-container">
+  <mat-card class="view-header-card">
+    <mat-card-content>
+      <div class="view-header">
+        <div class="view-avatar">
+          <mat-icon class="avatar-icon">school</mat-icon>
+        </div>
+        <div class="view-info">
+          <h1 class="view-name">Promote Students</h1>
+          <div class="view-meta">
+            <span>
+              <mat-icon>route</mat-icon>
+              4-step guided workflow
+            </span>
+            <span>
+              <mat-icon>swap_horiz</mat-icon>
+              Grade rollover, sections &amp; fee transfer
+            </span>
+          </div>
+        </div>
+        <div class="header-action-buttons">
+          <button mat-stroked-button class="header-btn-light" (click)="cancelWizard()">
+            <mat-icon>arrow_back</mat-icon>
+            Back to Promotions
+          </button>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Promotion Wizard Stepper -->
+  <mat-card class="wizard-card">
+    <mat-card-content>
+      <mat-stepper #stepper [linear]="true" class="promotion-stepper">
+
+        <!-- ========================================== -->
+        <!-- STEP 1: Context & Scope Setup -->
+        <!-- ========================================== -->
+        <mat-step [stepControl]="contextForm">
+          <ng-template matStepLabel>Select Scope</ng-template>
+          <div class="step-content">
+            <div class="step-header">
+              <mat-icon class="step-icon">settings</mat-icon>
+              <div>
+                <h2>Promotion Scope & Academic Target</h2>
+                <p>Define the source class cohort and destination academic year</p>
+              </div>
+            </div>
+
+            <!-- Context Info Notice -->
+            <div class="context-banner">
+              <mat-icon class="banner-icon">info</mat-icon>
+              <div class="banner-text">
+                <span class="banner-title">Automatic Progression Rule</span>
+                <span class="banner-sub">
+                  Target grade is auto-suggested based on the branch's curriculum ladder. Students can be individually overridden in Step 3.
+                </span>
+              </div>
+            </div>
+
+            <form [formGroup]="contextForm" class="context-form">
+              <!-- Source Settings -->
+              <h3 class="form-subsection-title">
+                <mat-icon>logout</mat-icon>
+                Source Context (Promoting From)
+              </h3>
+              <div class="form-grid">
+                <mat-form-field appearance="outline">
+                  <mat-label>Branch *</mat-label>
+                  <mat-select formControlName="branch_id">
+                    <mat-option *ngFor="let branch of branches" [value]="branch.id">
+                      {{ branch.name }} ({{ branch.code }})
+                    </mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix>business</mat-icon>
+                  <mat-error>Branch is required</mat-error>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>From Academic Year *</mat-label>
+                  <mat-select formControlName="from_academic_year_id">
+                    <mat-option *ngFor="let yr of academicYears" [value]="yr.id">
+                      {{ yr.name }}
+                    </mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix>calendar_today</mat-icon>
+                  <mat-error>From Academic Year is required</mat-error>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>From Grade *</mat-label>
+                  <mat-select formControlName="from_grade" [disabled]="!contextForm.get('branch_id')?.value">
+                    <mat-option *ngIf="loadingGrades" disabled>Loading grades...</mat-option>
+                    <mat-option *ngFor="let grade of grades" [value]="grade.value || grade.name || grade">
+                      {{ grade.label || grade.name || grade }}
+                    </mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix>grade</mat-icon>
+                  <mat-error>From Grade is required</mat-error>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>From Section (Optional)</mat-label>
+                  <mat-select formControlName="from_section" [disabled]="!contextForm.get('from_grade')?.value">
+                    <mat-option value="">All Sections</mat-option>
+                    <mat-option *ngFor="let sec of sections" [value]="sec.name || sec">
+                      Section {{ sec.name || sec }}
+                    </mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix>class</mat-icon>
+                </mat-form-field>
+              </div>
+
+              <!-- Destination Settings -->
+              <h3 class="form-subsection-title mt-4">
+                <mat-icon>login</mat-icon>
+                Target Context (Promoting To)
+              </h3>
+              <div class="form-grid">
+                <mat-form-field appearance="outline">
+                  <mat-label>To Academic Year *</mat-label>
+                  <mat-select formControlName="to_academic_year_id">
+                    <mat-option *ngFor="let yr of academicYears" [value]="yr.id">
+                      {{ yr.name }}
+                    </mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix>event</mat-icon>
+                  <mat-error>To Academic Year is required</mat-error>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>To Grade *</mat-label>
+                  <mat-select formControlName="to_grade" [disabled]="!contextForm.get('branch_id')?.value">
+                    <mat-option *ngFor="let grade of grades" [value]="grade.value || grade.name || grade">
+                      {{ grade.label || grade.name || grade }}
+                    </mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix>trending_up</mat-icon>
+                  <mat-error>To Grade is required</mat-error>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Default Target Section</mat-label>
+                  <mat-select formControlName="to_section" [disabled]="!contextForm.get('to_grade')?.value">
+                    <mat-option value="">Same as Source Section</mat-option>
+                    <mat-option *ngFor="let sec of targetSections" [value]="sec.name || sec">
+                      Section {{ sec.name || sec }}
+                    </mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix>meeting_room</mat-icon>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Promotion Mode</mat-label>
+                  <mat-select formControlName="promotion_mode">
+                    <mat-option value="with_fees">With Fee Carry-Forward (Recommended)</mat-option>
+                    <mat-option value="basic">Academic Promotion Only</mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix>account_balance</mat-icon>
+                </mat-form-field>
+              </div>
+            </form>
+
+            <div class="step-actions">
+              <button
+                mat-raised-button
+                color="primary"
+                matStepperNext
+                [disabled]="!contextForm.valid"
+                (click)="fetchStudentsForContext()">
+                <mat-icon>arrow_forward</mat-icon>
+                Continue to Student Selection
+              </button>
+            </div>
+          </div>
+        </mat-step>
+
+        <!-- ========================================== -->
+        <!-- STEP 2: Student Selection & Filtering -->
+        <!-- ========================================== -->
+        <mat-step>
+          <ng-template matStepLabel>Select Students</ng-template>
+          <div class="step-content">
+            <div class="step-header">
+              <mat-icon class="step-icon">group</mat-icon>
+              <div>
+                <h2>Select Students for Promotion</h2>
+                <p>Filter and select students from Grade {{ contextForm.get('from_grade')?.value }}<span *ngIf="contextForm.get('from_section')?.value"> (Section {{ contextForm.get('from_section')?.value }})</span></p>
+              </div>
+            </div>
+
+            <!-- Toolbar & Search -->
+            <div class="student-toolbar">
+              <div class="search-box">
+                <mat-icon>search</mat-icon>
+                <input
+                  type="text"
+                  placeholder="Search student name or admission number..."
+                  [(ngModel)]="studentSearchTerm"
+                  (ngModelChange)="filterStudents()"
+                />
+              </div>
+
+              <div class="selection-actions">
+                <span class="selection-counter">
+                  <strong>{{ getSelectedCountInFiltered() }}</strong> of {{ filteredStudents.length }} selected
+                  <span *ngIf="studentSearchTerm" class="text-xs text-muted">({{ selectedStudentIds.size }} total selected)</span>
+                </span>
+                <button mat-stroked-button (click)="selectAllStudents()" [disabled]="loadingStudents">Select All</button>
+                <button mat-stroked-button (click)="deselectAllStudents()" [disabled]="selectedStudentIds.size === 0">Clear</button>
+              </div>
+            </div>
+
+            <!-- Loading Spinner -->
+            <div *ngIf="loadingStudents" class="table-loading">
+              <mat-spinner diameter="40"></mat-spinner>
+              <p>Loading students for {{ contextForm.get('from_grade')?.value }}...</p>
+            </div>
+
+            <!-- Empty State -->
+            <div *ngIf="!loadingStudents && filteredStudents.length === 0" class="empty-state">
+              <mat-icon>people_outline</mat-icon>
+              <p>No active students found matching this class and section.</p>
+            </div>
+
+            <!-- Student Table -->
+            <div *ngIf="!loadingStudents && filteredStudents.length > 0" class="table-container">
+              <table class="wizard-table">
+                <thead>
+                  <tr>
+                    <th width="48">
+                      <mat-checkbox
+                        [checked]="isAllSelected()"
+                        [indeterminate]="isSomeSelected()"
+                        (change)="$event.checked ? selectAllStudents() : deselectAllStudents()"
+                        color="primary">
+                      </mat-checkbox>
+                    </th>
+                    <th>Adm #</th>
+                    <th>Student Name</th>
+                    <th>Grade</th>
+                    <th>Current Section</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    *ngFor="let student of filteredStudents"
+                    [class.selected-row]="selectedStudentIds.has(student.id)"
+                    (click)="toggleStudentSelection(student.id)">
+                    <td (click)="$event.stopPropagation()">
+                      <mat-checkbox
+                        [checked]="selectedStudentIds.has(student.id)"
+                        (change)="toggleStudentSelection(student.id)"
+                        color="primary">
+                      </mat-checkbox>
+                    </td>
+                    <td class="font-mono">{{ student.admission_number || 'N/A' }}</td>
+                    <td class="font-medium">
+                      {{ student.first_name || student.user?.first_name }} {{ student.last_name || student.user?.last_name }}
+                    </td>
+                    <td>
+                      <span class="badge-target font-medium">
+                        {{ student.current_grade_label || (student.grade ? 'Grade ' + student.grade : '') || ('Grade ' + (contextForm.get('from_grade')?.value || 'N/A')) }}
+                      </span>
+                    </td>
+                    <td>
+                      <span *ngIf="student.section || student.current_section" class="font-semibold">
+                        {{ student.section || student.current_section }}
+                      </span>
+                      <span *ngIf="!student.section && !student.current_section" class="text-muted">
+                        {{ contextForm.get('from_section')?.value || 'N/A' }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="badge-active">Active</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="step-actions">
+              <button mat-button matStepperPrevious>
+                <mat-icon>arrow_back</mat-icon>
+                Back
+              </button>
+              <button
+                mat-raised-button
+                color="primary"
+                [disabled]="selectedStudentIds.size === 0 || isValidating"
+                (click)="runDryRunValidation()">
+                <mat-spinner *ngIf="isValidating" diameter="20" style="display:inline-block; margin-right: 8px;"></mat-spinner>
+                <mat-icon *ngIf="!isValidating">arrow_forward</mat-icon>
+                {{ isValidating ? 'Generating Preview...' : 'Validate & Preview' }}
+              </button>
+            </div>
+          </div>
+        </mat-step>
+
+        <!-- ========================================== -->
+        <!-- STEP 3: Dry-Run Validation & Overrides -->
+        <!-- ========================================== -->
+        <mat-step>
+          <ng-template matStepLabel>Preview & Validation</ng-template>
+          <div class="step-content">
+            <div class="step-header">
+              <mat-icon class="step-icon">verified</mat-icon>
+              <div>
+                <h2>Preview & Dry-Run Validation</h2>
+                <p>Review individual student allocations, fee carry-forward balances, and configure overrides</p>
+              </div>
+            </div>
+
+            <!-- Validation Stat Cards -->
+            <div class="validation-stats-grid">
+              <div class="val-stat-card val-total">
+                <mat-icon>people</mat-icon>
+                <div class="val-stat-info">
+                  <span class="val-num">{{ selectedStudentIds.size }}</span>
+                  <span class="val-label">Selected Students</span>
+                </div>
+              </div>
+
+              <div class="val-stat-card val-promote">
+                <mat-icon>trending_up</mat-icon>
+                <div class="val-stat-info">
+                  <span class="val-num">{{ getPromoteCount() }}</span>
+                  <span class="val-label">To Promote</span>
+                </div>
+              </div>
+
+              <div class="val-stat-card val-retain">
+                <mat-icon>pause_circle_outline</mat-icon>
+                <div class="val-stat-info">
+                  <span class="val-num">{{ getRetainCount() }}</span>
+                  <span class="val-label">To Retain</span>
+                </div>
+              </div>
+
+              <div class="val-stat-card val-fees" *ngIf="contextForm.get('promotion_mode')?.value === 'with_fees'">
+                <mat-icon>account_balance_wallet</mat-icon>
+                <div class="val-stat-info">
+                  <span class="val-num">₹{{ calculateTotalCarriedFees() | number:'1.2-2' }}</span>
+                  <span class="val-label">Dues Rollover</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Preview Table -->
+            <div class="table-container mt-4">
+              <table class="wizard-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Current Class</th>
+                    <th>Target Grade</th>
+                    <th>Target Section (Override)</th>
+                    <th>Disposition</th>
+                    <th>Pending Dues</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let item of previewResults">
+                    <td>
+                      <div class="student-cell">
+                        <span class="font-medium">{{ item.student_name }}</span>
+                        <span class="font-mono text-muted text-xs">ID: {{ item.student_id }}</span>
+                      </div>
+                    </td>
+                    <td>
+                      Grade {{ item.from_grade || contextForm.get('from_grade')?.value }}
+                      <span *ngIf="item.from_section" class="text-muted font-medium"> (Sec {{ item.from_section }})</span>
+                    </td>
+                    <td>
+                      <span class="badge-target" *ngIf="studentDispositions[item.student_id] === 'Promote'">
+                        Grade {{ contextForm.get('to_grade')?.value }}
+                      </span>
+                      <span class="badge-retained" *ngIf="studentDispositions[item.student_id] === 'Retain'">
+                        Grade {{ item.from_grade || contextForm.get('from_grade')?.value }} (Retained)
+                      </span>
+                    </td>
+                    <td>
+                      <!-- Inline Target Section Dropdown -->
+                      <select
+                        class="table-select"
+                        [disabled]="studentDispositions[item.student_id] === 'Retain'"
+                        [(ngModel)]="studentSectionOverrides[item.student_id]">
+                        <option value="">Default ({{ item.from_section ? 'Sec ' + item.from_section : (contextForm.get('to_section')?.value || 'Unassigned') }})</option>
+                        <option *ngFor="let sec of targetSections" [value]="sec.name || sec">
+                          Section {{ sec.name || sec }}
+                        </option>
+                      </select>
+                    </td>
+                    <td>
+                      <!-- Disposition Action Switch -->
+                      <select
+                        class="table-select disposition-select"
+                        [(ngModel)]="studentDispositions[item.student_id]">
+                        <option value="Promote">Promote</option>
+                        <option value="Retain">Retain in Current Grade</option>
+                      </select>
+                    </td>
+                    <td>
+                      <span *ngIf="(item.total_pending_amount || 0) > 0" class="fee-badge text-warn">
+                        ₹{{ item.total_pending_amount | number:'1.2-2' }}
+                      </span>
+                      <span *ngIf="(item.total_pending_amount || 0) === 0" class="fee-badge text-success">
+                        Clear (₹0)
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="step-actions">
+              <button mat-button matStepperPrevious>
+                <mat-icon>arrow_back</mat-icon>
+                Back
+              </button>
+              <button mat-raised-button color="primary" matStepperNext>
+                <mat-icon>arrow_forward</mat-icon>
+                Review & Confirm
+              </button>
+            </div>
+          </div>
+        </mat-step>
+
+        <!-- ========================================== -->
+        <!-- STEP 4: Review & Batch Commit -->
+        <!-- ========================================== -->
+        <mat-step>
+          <ng-template matStepLabel>Review & Commit</ng-template>
+          <div class="step-content">
+
+            <!-- Execution In Progress -->
+            <div *ngIf="isExecuting" class="execution-progress">
+              <mat-spinner diameter="60"></mat-spinner>
+              <h3>Executing Promotion Batch...</h3>
+              <p>Migrating enrollments, updating student grade records, and carrying forward fee balances.</p>
+            </div>
+
+            <!-- Pre-Execution Review State -->
+            <div *ngIf="!isExecuting && !executionResult">
+              <div class="step-header">
+                <mat-icon class="step-icon">fact_check</mat-icon>
+                <div>
+                  <h2>Review Promotion Batch Summary</h2>
+                  <p>Confirm the batch execution parameters before committing to the database</p>
+                </div>
+              </div>
+
+              <div class="review-grid">
+                <div class="review-card">
+                  <h4>Academic Transition</h4>
+                  <div class="review-row">
+                    <span class="label">Branch:</span>
+                    <span class="value">{{ getBranchName(contextForm.get('branch_id')?.value) }}</span>
+                  </div>
+                  <div class="review-row">
+                    <span class="label">Source Class:</span>
+                    <span class="value font-semibold">
+                      {{ contextForm.get('from_grade')?.value }}
+                      <span *ngIf="contextForm.get('from_section')?.value">({{ contextForm.get('from_section')?.value }})</span>
+                    </span>
+                  </div>
+                  <div class="review-row">
+                    <span class="label">Target Class:</span>
+                    <span class="value font-semibold text-primary">
+                      {{ contextForm.get('to_grade')?.value }}
+                      <span *ngIf="contextForm.get('to_section')?.value">({{ contextForm.get('to_section')?.value }})</span>
+                    </span>
+                  </div>
+                  <div class="review-row">
+                    <span class="label">Academic Year:</span>
+                    <span class="value">
+                      {{ getAcademicYearName(contextForm.get('from_academic_year_id')?.value) }} &rarr;
+                      {{ getAcademicYearName(contextForm.get('to_academic_year_id')?.value) }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="review-card">
+                  <h4>Student & Financial Impact</h4>
+                  <div class="review-row">
+                    <span class="label">Total Students:</span>
+                    <span class="value font-bold">{{ selectedStudentIds.size }}</span>
+                  </div>
+                  <div class="review-row">
+                    <span class="label">Promoting to Next Grade:</span>
+                    <span class="value text-success font-bold">{{ getPromoteCount() }} Students</span>
+                  </div>
+                  <div class="review-row" *ngIf="getRetainCount() > 0">
+                    <span class="label">Retaining in Current Grade:</span>
+                    <span class="value text-accent font-bold">{{ getRetainCount() }} Students</span>
+                  </div>
+                  <div class="review-row">
+                    <span class="label">Fee Rollover Mode:</span>
+                    <span class="value">
+                      {{ contextForm.get('promotion_mode')?.value === 'with_fees' ? 'With Fee Carry-Forward' : 'Academic Only' }}
+                    </span>
+                  </div>
+                  <div class="review-row" *ngIf="contextForm.get('promotion_mode')?.value === 'with_fees'">
+                    <span class="label">Total Dues Carried Forward:</span>
+                    <span class="value font-bold text-warn">₹{{ calculateTotalCarriedFees() | number:'1.2-2' }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="audit-notice">
+                <mat-icon>security</mat-icon>
+                <span>
+                  <strong>Rollback Guarantee:</strong> A unique Batch ID will be created for this execution. You can rollback or inspect this batch at any time in Promotion History.
+                </span>
+              </div>
+
+              <div class="step-actions mt-4">
+                <button mat-button matStepperPrevious>
+                  <mat-icon>arrow_back</mat-icon>
+                  Back
+                </button>
+                <button
+                  mat-raised-button
+                  color="primary"
+                  class="commit-button"
+                  (click)="executePromotionBatch()">
+                  <mat-icon>rocket_launch</mat-icon>
+                  Execute Promotion Batch
+                </button>
+              </div>
+            </div>
+
+            <!-- Post-Execution Success Screen -->
+            <div *ngIf="!isExecuting && executionResult" class="success-screen">
+              <div class="success-icon-wrapper">
+                <mat-icon>check_circle</mat-icon>
+              </div>
+              <h2 class="success-title">Promotion Batch Executed Successfully!</h2>
+              <p class="success-sub">
+                Students have been enrolled into the new academic year and fee balances rolled over.
+              </p>
+
+              <div class="batch-badge-card">
+                <span class="batch-label">Generated Batch ID</span>
+                <span class="batch-id font-mono">{{ executionResult.batch_id }}</span>
+              </div>
+
+              <div class="stats-row">
+                <div class="stat-bubble">
+                  <span class="num">{{ executionResult.promoted_count || 0 }}</span>
+                  <span class="txt">Students Promoted</span>
+                </div>
+                <div class="stat-bubble" *ngIf="executionResult.retained_count > 0">
+                  <span class="num">{{ executionResult.retained_count || 0 }}</span>
+                  <span class="txt">Students Retained</span>
+                </div>
+                <div class="stat-bubble">
+                  <span class="num">₹{{ (executionResult.total_fees_carried_forward || 0) | number:'1.2-2' }}</span>
+                  <span class="txt">Dues Carried Forward</span>
+                </div>
+              </div>
+
+              <div class="academic-year-switch-banner" style="margin: 20px 0; padding: 16px; background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+                <div style="display: flex; align-items: center; gap: 12px; text-align: left;">
+                  <mat-icon style="color: #0284c7;">info</mat-icon>
+                  <div>
+                    <strong style="color: #0369a1; display: block;">Viewing Promoted Students:</strong>
+                    <span style="color: #0f172a; font-size: 13px;">
+                      Students are now active in <strong>{{ getTargetYearName() }}</strong>. Switch your toolbar to {{ getTargetYearName() }} to view them in their new classes.
+                    </span>
+                  </div>
+                </div>
+                <button mat-raised-button color="accent" style="white-space: nowrap; font-weight: 600;" (click)="switchToTargetYearAndNavigate()">
+                  <mat-icon>swap_horiz</mat-icon>
+                  Switch to {{ getTargetYearName() }} & View Students
+                </button>
+              </div>
+
+              <div class="success-actions">
+                <button mat-raised-button color="primary" (click)="viewBatchDetails()">
+                  <mat-icon>visibility</mat-icon>
+                  Inspect Batch Details
+                </button>
+                <button mat-stroked-button (click)="goToHistory()">
+                  <mat-icon>history</mat-icon>
+                  Go to Batch History
+                </button>
+                <button mat-button (click)="resetWizard()">
+                  <mat-icon>add</mat-icon>
+                  Promote Another Class
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </mat-step>
+
+      </mat-stepper>
+    </mat-card-content>
+  </mat-card>
+</div>

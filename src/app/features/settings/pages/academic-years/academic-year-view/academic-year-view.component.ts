@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { MaterialModule } from '../../../../../shared/modules/material/material.module';
 import { AcademicYearService, AcademicYear } from '../../../services/academic-year.service';
+import { AcademicYearContextService } from '../../../../../core/services/academic-year-context.service';
 import { ErrorHandlerService } from '../../../../../core/services/error-handler.service';
 
 @Component({
@@ -19,6 +20,7 @@ export class AcademicYearViewComponent implements OnInit {
 
   constructor(
     private service: AcademicYearService,
+    private academicYearContext: AcademicYearContextService,
     private router: Router,
     private route: ActivatedRoute,
     private errorHandler: ErrorHandlerService
@@ -63,6 +65,7 @@ export class AcademicYearViewComponent implements OnInit {
     this.service.delete(this.academicYear.id).subscribe({
       next: (res) => {
         if (res.success) {
+          this.academicYearContext.syncAfterMutation();
           this.errorHandler.showSuccess('Academic year deleted successfully');
           this.router.navigate(['/settings/academic-years']);
         }

@@ -17,9 +17,19 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
       // Handle specific HTTP errors
       if (error.status === 401) {
-        // Unauthorized - clear session and redirect to login
-        authService.clearSession();
-        router.navigate(['/auth/login']);
+        const onCompanyPortal = window.location.pathname.startsWith('/company-portal');
+        const companyRequest = req.url.includes('/company-portal');
+        const isPublicAuth = /\/(login|forgot-password|reset-password)(\?|$)/.test(req.url);
+        if (isPublicAuth) {
+          return throwError(() => error);
+        }
+        if (companyRequest) {
+          if (onCompanyPortal && !window.location.pathname.startsWith('/company-portal/login')) {
+            router.navigate(['/company-portal/login']);
+          }
+        } else if (!onCompanyPortal) {
+          authService.clearSession();
+        }
       } else if (error.status === 403) {
         // Forbidden - redirect to unauthorized page or show message
         errorHandler.showError(error);

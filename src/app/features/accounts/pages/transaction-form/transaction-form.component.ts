@@ -143,13 +143,13 @@ export class TransactionFormComponent implements OnInit {
   }
 
   private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit().subscribe({
       next: (response) => {
         if (response.success) {
           this.branches = response.data;
         }
       },
-      error: (error) => {
+      error: () => {
       }
     });
   }

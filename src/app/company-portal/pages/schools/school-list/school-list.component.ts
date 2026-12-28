@@ -21,7 +21,7 @@ import { SchoolUserSelectionComponent, SchoolUserSelectionData } from '../school
       [data]="schools"
       [config]="tableConfig"
       [advancedSearchConfig]="advancedSearchConfig"
-      [title]="'Schools'"
+      [title]="'Campuses'"
       [loading]="loading"
       (actionClicked)="onAction($event)"
       (rowClicked)="onRowClick($event)"
@@ -60,7 +60,7 @@ export class SchoolListComponent implements OnInit {
       },
       { 
         key: 'name', 
-        header: 'School Name', 
+        header: 'Campus Name', 
         sortable: true, 
         searchable: true
       },
@@ -103,7 +103,7 @@ export class SchoolListComponent implements OnInit {
     actions: [
       {
         icon: 'login',
-        label: 'Access School',
+        label: 'Access Campus',
         color: 'accent',
         action: (row) => this.accessSchool(row),
       },
@@ -140,24 +140,24 @@ export class SchoolListComponent implements OnInit {
   
   // Advanced Search Configuration
   advancedSearchConfig: AdvancedSearchConfig = {
-    title: 'Advanced School Search',
+    title: 'Advanced Campus Search',
     width: '500px',
     showReset: true,
     showSaveSearch: false,
     fields: [
       {
         key: 'name',
-        label: 'School Name',
+        label: 'Campus Name',
         type: 'text',
-        placeholder: 'Enter school name',
+        placeholder: 'Enter campus name',
         icon: 'school',
         group: 'Basic Information'
       },
       {
         key: 'code',
-        label: 'School Code',
+        label: 'Campus Code',
         type: 'text',
-        placeholder: 'Enter school code',
+        placeholder: 'Enter campus code',
         icon: 'qr_code',
         group: 'Basic Information'
       },
@@ -312,11 +312,11 @@ export class SchoolListComponent implements OnInit {
    * Delete school with confirmation
    */
   deleteSchool(school: School): void {
-    if (confirm(`Are you sure you want to delete school "${school.name}"? This action cannot be undone.`)) {
+    if (confirm(`Are you sure you want to delete campus "${school.name}"? This action cannot be undone.`)) {
       this.schoolService.deleteSchool(school.id).subscribe({
         next: (response) => {
           if (response.success) {
-            this.errorHandler.showSuccess('School deleted successfully');
+            this.errorHandler.showSuccess('Campus deleted successfully');
             this.loadSchools();
           }
         },

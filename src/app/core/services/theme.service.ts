@@ -188,7 +188,7 @@ export class ThemeService {
    * @param themeName - Theme name to apply
    * @param saveToBackend - Whether to save to backend (default: false)
    */
-  applyTheme(themeName: string, saveToBackend: boolean = false): void {
+  applyTheme(themeName: string, saveToBackend = false): void {
     const theme = this.themes[themeName];
     if (!theme) {
       return;
@@ -200,6 +200,8 @@ export class ThemeService {
     root.style.setProperty('--primary-color', theme.primary);
     root.style.setProperty('--primary-light', theme.primaryLight);
     root.style.setProperty('--primary-dark', theme.primaryDark);
+    root.style.setProperty('--primary-rgb', this.hexToRgbComponents(theme.primary));
+    root.style.setProperty('--primary-dark-rgb', this.hexToRgbComponents(theme.primaryDark));
     
     // Update Accent Colors
     root.style.setProperty('--accent-color', theme.accent);
@@ -255,7 +257,7 @@ export class ThemeService {
    * Toggle dark mode
    * @param saveToBackend - Whether to save to backend (default: false)
    */
-  toggleDarkMode(saveToBackend: boolean = false): void {
+  toggleDarkMode(saveToBackend = false): void {
     const isDark = !this.isDarkMode();
     this.isDarkMode.set(isDark);
     
@@ -277,19 +279,30 @@ export class ThemeService {
 
   /**
    * Load saved theme from storage
-   * Priority: Backend preferences > localStorage
+   * Priority: per-user preferences cache > localStorage (e.g. login page)
    */
   private loadTheme(): void {
-    const savedTheme = localStorage.getItem(this.THEME_KEY);
-    const savedDarkMode = localStorage.getItem('darkMode');
-    
-    if (savedTheme) {
-      this.applyTheme(savedTheme);
+    const cached = this.userPreferenceService.getCachedPreferences();
+    if (cached?.theme) {
+      this.applyTheme(cached.theme, false);
+      this.applyDarkMode(!!cached.dark_mode);
+      return;
     }
-    
-    if (savedDarkMode === 'true') {
-      this.isDarkMode.set(true);
+
+    const savedTheme = localStorage.getItem(this.THEME_KEY);
+    if (savedTheme) {
+      this.applyTheme(savedTheme, false);
+    }
+
+    this.applyDarkMode(localStorage.getItem('darkMode') === 'true');
+  }
+
+  private applyDarkMode(isDark: boolean): void {
+    this.isDarkMode.set(isDark);
+    if (isDark) {
       document.body.classList.add('dark-theme');
+    } else {
+      document.body.classList.remove('dark-theme');
     }
   }
 
@@ -571,6 +584,28 @@ export class ThemeService {
         border-color: ${theme.primary} !important;
       }
     `;
+  }
+
+  /** "r, g, b" for use in rgba(var(--primary-rgb), alpha). */
+  private hexToRgbComponents(hex: string): string {
+    const normalized = hex.replace('#', '').trim();
+    if (normalized.length !== 3 && normalized.length !== 6) {
+      return '0, 137, 123';
+    }
+    const full =
+      normalized.length === 3
+        ? normalized
+            .split('')
+            .map(ch => ch + ch)
+            .join('')
+        : normalized;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    if ([r, g, b].some(n => Number.isNaN(n))) {
+      return '0, 137, 123';
+    }
+    return `${r}, ${g}, ${b}`;
   }
 
   /**

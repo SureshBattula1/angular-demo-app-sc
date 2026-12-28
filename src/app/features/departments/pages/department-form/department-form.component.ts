@@ -89,6 +89,7 @@ export class DepartmentFormComponent implements OnInit {
             data.established_date = new Date(dateOnly);
           }
           this.departmentForm.patchValue(data);
+          this.loadBranches();
           // Branch is immutable once a department exists (backend ignores branch_id on update).
           this.departmentForm.get('branch_id')?.disable({ emitEvent: false });
           this.isLoading = false;
@@ -103,7 +104,7 @@ export class DepartmentFormComponent implements OnInit {
   }
 
   private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit(this.departmentForm?.get('branch_id')?.value).subscribe({
       next: (response: any) => {
         if (response.success) {
           this.branches = response.data || [];
@@ -126,7 +127,7 @@ export class DepartmentFormComponent implements OnInit {
     }
 
     this.isLoading = true;
-    const formData = { ...this.departmentForm.value };
+    const formData = { ...this.departmentForm.getRawValue() };
 
     // Normalize Date to YYYY-MM-DD for backend
     if (formData.established_date instanceof Date && !isNaN(formData.established_date.getTime())) {

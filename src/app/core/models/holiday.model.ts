@@ -5,7 +5,8 @@ export interface Holiday {
   description?: string;
   start_date: string;
   end_date: string;
-  type: 'National' | 'State' | 'School' | 'Optional' | 'Restricted';
+  type: 'National' | 'State' | 'School' | 'Optional' | 'Restricted' | 'Event';
+  source?: 'holiday' | 'event';
   color?: string;
   is_recurring: boolean;
   academic_year?: string;

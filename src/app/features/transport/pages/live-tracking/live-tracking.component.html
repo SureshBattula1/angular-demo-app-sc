@@ -1,0 +1,187 @@
+<div class="view-container">
+  <mat-card class="view-header-card">
+    <mat-card-content>
+      <div class="view-header">
+        <div class="view-avatar">
+          <mat-icon class="avatar-icon">gps_fixed</mat-icon>
+        </div>
+        <div class="view-info">
+          <h1 class="view-name">Live Fleet GPS Tracking & ETA</h1>
+          <div class="view-meta">
+            <span><mat-icon>my_location</mat-icon> Real-Time Geofence Stream</span>
+            <span><mat-icon>speed</mat-icon> Speed & Waypoint Telemetry</span>
+            <span><mat-icon>timer</mat-icon> Live Arrival Countdown</span>
+            <span class="status-badge active"><mat-icon>fiber_manual_record</mat-icon> GPS Online</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button mat-stroked-button color="accent" (click)="pollLiveTracking()" [disabled]="!selectedTripId || loading" class="white-btn">
+            <mat-icon [class.spin]="loading">refresh</mat-icon> Poll Signal
+          </button>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <div class="view-stats-grid">
+    <mat-card class="stat-card">
+      <mat-card-content>
+        <div class="stat-icon students">
+          <mat-icon>directions_bus</mat-icon>
+        </div>
+        <div class="stat-details">
+          <div class="stat-value">{{ vehicleNumber }}</div>
+          <div class="stat-label">Active Tracked Vehicle</div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="stat-card">
+      <mat-card-content>
+        <div class="stat-icon teachers">
+          <mat-icon>speed</mat-icon>
+        </div>
+        <div class="stat-details">
+          <div class="stat-value">{{ currentSpeed }} km/h</div>
+          <div class="stat-label">Instantaneous Velocity</div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="stat-card">
+      <mat-card-content>
+        <div class="stat-icon subjects">
+          <mat-icon>navigation</mat-icon>
+        </div>
+        <div class="stat-details">
+          <div class="stat-value">{{ tripStatus }}</div>
+          <div class="stat-label">Transit Mission Status</div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="stat-card">
+      <mat-card-content>
+        <div class="stat-icon sections">
+          <mat-icon>satellite_alt</mat-icon>
+        </div>
+        <div class="stat-details">
+          <div class="stat-value">{{ currentLatitude != null ? 'Live Ping' : 'Waiting' }}</div>
+          <div class="stat-label">Satellite Lock & Latency</div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <mat-card class="detail-card">
+    <mat-card-header>
+      <mat-card-title>
+        <mat-icon>map</mat-icon> Live Transit Corridor & Telemetry Console
+      </mat-card-title>
+    </mat-card-header>
+
+    <mat-card-content>
+      <div class="trip-selection-strip">
+        <mat-form-field appearance="outline" class="trip-selector">
+          <mat-label>Select Active Trip to Track</mat-label>
+          <mat-select [(ngModel)]="selectedTripId" (selectionChange)="onTripSelected($event.value)">
+            <mat-option *ngFor="let t of availableTrips" [value]="t.id">
+              {{ t.trip_date || 'Daily' }} - {{ t.route_name }} ({{ t.vehicle_number || 'No Vehicle' }})
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div *ngIf="!selectedTripId" class="empty-state">
+        <mat-icon class="large-icon">satellite_alt</mat-icon>
+        <h3>No Trip Selected for Tracking</h3>
+        <p>Choose an ongoing or scheduled trip above to observe live GPS telemetry and stop ETAs.</p>
+      </div>
+
+      <div *ngIf="selectedTripId && trackingData" class="tracking-grid">
+        <div class="map-column">
+          <div class="telemetry-bar">
+            <div class="telemetry-item">
+              <span class="tele-lbl">Vehicle Number</span>
+              <span class="tele-val">{{ vehicleNumber }}</span>
+            </div>
+            <div class="telemetry-item">
+              <span class="tele-lbl">Driver</span>
+              <span class="tele-val">{{ driverName }}</span>
+            </div>
+            <div class="telemetry-item">
+              <span class="tele-lbl">Live GPS Ping</span>
+              <span class="signal-indicator">
+                <span class="pulse-dot"></span> {{ lastUpdated || 'Waiting for GPS' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="radar-card">
+            <div class="radar-header">
+              <div class="radar-title">
+                <mat-icon>alt_route</mat-icon> Active Route Corridor Map
+              </div>
+            </div>
+
+            <div class="transit-canvas-box">
+              <div id="live-tracking-map" class="leaflet-map-container"></div>
+              <p *ngIf="currentLatitude == null || currentLongitude == null" class="map-waiting">
+                Waiting for a live GPS ping from this trip.
+              </p>
+            </div>
+
+            <div class="radar-footer">
+              <span class="tele-coords">
+                <mat-icon>my_location</mat-icon>
+                <ng-container *ngIf="currentLatitude != null && currentLongitude != null; else noCoords">
+                  Lat: {{ currentLatitude | number:'1.4-4' }},
+                  Lng: {{ currentLongitude | number:'1.4-4' }}
+                </ng-container>
+                <ng-template #noCoords>No live coordinates yet</ng-template>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="eta-column">
+          <div class="eta-card">
+            <div class="eta-card-header">
+              <div class="eta-card-title">
+                <mat-icon>schedule</mat-icon> Stop ETA Countdown
+              </div>
+            </div>
+
+            <div class="stop-list">
+              <div *ngFor="let s of stops; let i = index" class="stop-item">
+                <div class="stop-seq-box">
+                  <span class="seq-num">{{ i + 1 }}</span>
+                  <div class="seq-line" *ngIf="i < stops.length - 1"></div>
+                </div>
+
+                <div class="stop-body">
+                  <div class="stop-title-row">
+                    <span class="st-name">{{ s.stop_name }}</span>
+                    <span class="eta-pill" [class.arrived]="s.distance_km != null && s.distance_km < 0.2">
+                      {{ s.eta_text || (s.eta_minutes ? s.eta_minutes + ' min' : 'Scheduled') }}
+                    </span>
+                  </div>
+                  <div class="stop-meta-row">
+                    <span class="sched-time">Sched: {{ s.pickup_time || s.drop_time || 'Regular' }}</span>
+                    <span class="dist-away" *ngIf="s.distance_km != null">
+                      <mat-icon>straighten</mat-icon> {{ s.distance_km }} km away
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div *ngIf="stops.length === 0" class="empty-stops">
+                <p>No stops assigned to this route corridor.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+</div>

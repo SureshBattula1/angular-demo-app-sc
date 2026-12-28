@@ -1,22 +1,31 @@
 import { Component, Input, Output, EventEmitter, OnInit, ViewChild, AfterViewInit, OnChanges, SimpleChanges, OnDestroy, ChangeDetectorRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import { SharedModule } from '../../shared.module';
 import { TableColumn, TableAction, TableConfig, SearchCriteria, PaginationEvent, SortEvent, SearchEvent } from './data-table.interface';
+import { TableColumnPreferenceService } from './table-column-preference.service';
 import { AdvancedSearchConfig } from '../advanced-search-sidebar/search-field.interface';
+import { formatApiDateTimeLocal } from '../../utils/api-datetime.util';
 import { AdvancedSearchSidebarComponent } from '../advanced-search-sidebar/advanced-search-sidebar.component';
 import { ExportButtonComponent, ExportEvent } from '../export-button/export-button.component';
 import { MatTableDataSource } from '@angular/material/table';
 import { MatPaginator, PageEvent } from '@angular/material/paginator';
 import { MatSort, Sort } from '@angular/material/sort';
 import { SelectionModel } from '@angular/cdk/collections';
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { Subscription, Subject } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { PermissionService } from '../../../core/services/permission.service';
+import { GlobalLoadingService } from '../../../core/services/global-loading.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { CompanyAuthService } from '../../../company-portal/services/company-auth.service';
+import { ExportSelectionService } from '../../services/export-selection.service';
+import { TableDownloadService } from '../../services/table-download.service';
 
 @Component({
   selector: 'app-data-table',
   standalone: true,
-  imports: [CommonModule, SharedModule, AdvancedSearchSidebarComponent, ExportButtonComponent],
+  imports: [CommonModule, SharedModule, DragDropModule, AdvancedSearchSidebarComponent, ExportButtonComponent],
   templateUrl: './data-table.component.html',
   styleUrls: ['./data-table.component.css']
 })
@@ -48,13 +57,30 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
   dataSource: MatTableDataSource<any>;
   selection = new SelectionModel<any>(true, []);
   displayedColumns: string[] = [];
+  visibleColumns: TableColumn[] = [];
+  orderedColumns: TableColumn[] = [];
   
   // Subscriptions for cleanup
   private subscriptions = new Subscription();
   private resizeListener: (() => void) | null = null;
   private sortSubscribed = false;
   private paginatorSubscribed = false;
+  private hiddenColumnKeys = new Set<string>();
   private permissionService = inject(PermissionService);
+  private columnPreferenceService = inject(TableColumnPreferenceService);
+  private authService = inject(AuthService);
+  private companyAuthService = inject(CompanyAuthService);
+  private router = inject(Router);
+  private exportSelection = inject(ExportSelectionService);
+  private tableDownload = inject(TableDownloadService);
+  protected readonly globalLoading = inject(GlobalLoadingService);
+  allMatchingSelected = false;
+  private selectedIds = new Set<string>();
+  private selectedRows = new Map<string, any>();
+
+  get shouldShowLocalLoader(): boolean {
+    return this.loading && !this.globalLoading.visible();
+  }
   
   constructor(private cdr: ChangeDetectorRef) {
     // Initialize dataSource to prevent undefined errors
@@ -77,7 +103,7 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
   
   // Server-side state
   currentSort: { field: string; direction: 'asc' | 'desc' } | null = null;
-  currentFilters: { [key: string]: any } = {};
+  currentFilters: Record<string, any> = {};
   
   // View modes
   isMobile = false;
@@ -132,48 +158,237 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
   }
   
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['data'] && !changes['data'].firstChange) {
-      if (this.dataSource) {
-        // Update existing dataSource data
-        this.dataSource.data = this.data || [];
-        
-        // Update total count for display
-        if (!this.config.serverSide) {
-          this.totalCount = this.data?.length || 0;
-        }
-        
-        // For client-side pagination, the MatTableDataSource automatically updates
-        // the paginator. We just need to ensure it's connected.
-        if (this.paginator && this.config.pagination !== false && !this.config.serverSide) {
-          // Reset to first page when data changes significantly
-          if (this.paginator.pageIndex > 0 && this.data.length <= this.paginator.pageIndex * this.paginator.pageSize) {
-            this.paginator.firstPage();
-          }
-        }
+    const titleChanged = !!changes['title'] && !changes['title'].firstChange;
+    if ((changes['config'] && this.config) || titleChanged) {
+      const prevKeys = this.columnKeys(changes['config']?.previousValue?.columns);
+      const nextKeys = this.columnKeys(this.config?.columns);
+      const columnsChanged = prevKeys !== nextKeys;
+      const tableIdChanged = changes['config']?.previousValue?.tableId !== this.config?.tableId;
+
+      if (changes['config']?.firstChange || columnsChanged || tableIdChanged || titleChanged) {
+        this.setupDisplayedColumns();
       }
-    }
-    
-    if (changes['config']) {
-      // For server-side pagination, update totalCount when config changes
-      if (this.config.serverSide && this.config.totalCount !== undefined) {
+
+      if (this.config?.serverSide && this.config.totalCount !== undefined) {
         this.totalCount = this.config.totalCount;
-        // Update paginator length if it exists, but preserve pageSize and pageIndex
         if (this.paginator) {
           const currentPageSize = this.paginator.pageSize;
           const currentPageIndex = this.paginator.pageIndex;
-          
           this.paginator.length = this.config.totalCount;
-          // Preserve user's selections
           this.paginator.pageSize = currentPageSize;
           this.paginator.pageIndex = currentPageIndex;
           this.pageSize = currentPageSize;
           this.currentPage = currentPageIndex;
         }
       }
-      
-      if (changes['config'].currentValue && changes['config'].firstChange) {
-        this.initializeTable();
+    }
+
+    if (changes['data'] && this.dataSource) {
+      this.dataSource.data = this.data || [];
+      this.restoreVisibleSelection();
+
+      if (!this.config?.serverSide) {
+        this.totalCount = this.data?.length || 0;
+        if (this.paginator) {
+          this.paginator.length = this.totalCount;
+        }
       }
+
+      if (this.paginator && this.config?.pagination !== false && !this.config?.serverSide) {
+        if (this.paginator.pageIndex > 0 && this.data.length <= this.paginator.pageIndex * this.paginator.pageSize) {
+          this.paginator.firstPage();
+        }
+      }
+    }
+  }
+
+  private columnKeys(columns: TableColumn[] | undefined): string {
+    return (columns || []).map(col => col.key).join('|');
+  }
+
+  private setupDisplayedColumns(): void {
+    if (!this.config) {
+      return;
+    }
+
+    this.applyColumnPreferences();
+    this.rebuildDisplayedColumns();
+  }
+
+  private rebuildDisplayedColumns(): void {
+    this.displayedColumns = [];
+    if (this.isSelectable()) {
+      this.displayedColumns.push('select');
+    }
+    this.displayedColumns.push(...this.visibleColumns.map(col => col.key));
+    if (this.config.actions && this.config.actions.length > 0) {
+      this.displayedColumns.push('actions');
+    }
+  }
+
+  showColumnPicker(): boolean {
+    return this.config?.columnPicker !== false && (this.config?.columns?.length || 0) > 0;
+  }
+
+  isColumnLocked(column: TableColumn): boolean {
+    return column.locked === true || column.hideable === false;
+  }
+
+  isColumnVisible(key: string): boolean {
+    return !this.hiddenColumnKeys.has(key);
+  }
+
+  canToggleColumn(column: TableColumn): boolean {
+    if (this.isColumnLocked(column)) {
+      return false;
+    }
+    if (!this.isColumnVisible(column.key)) {
+      return true;
+    }
+    return this.visibleColumns.length > 1;
+  }
+
+  toggleColumnVisibility(column: TableColumn, visible: boolean): void {
+    if (!this.canToggleColumn(column) && visible === false) {
+      return;
+    }
+    if (this.isColumnLocked(column)) {
+      return;
+    }
+
+    if (visible) {
+      this.hiddenColumnKeys.delete(column.key);
+    } else {
+      this.hiddenColumnKeys.add(column.key);
+      this.clearSortIfColumnHidden(column.key);
+    }
+
+    this.syncVisibleColumns();
+    this.rebuildDisplayedColumns();
+    this.persistColumnPreferences();
+    this.cdr.markForCheck();
+  }
+
+  onColumnDrop(event: CdkDragDrop<TableColumn[]>): void {
+    if (event.previousIndex === event.currentIndex) {
+      return;
+    }
+    moveItemInArray(this.orderedColumns, event.previousIndex, event.currentIndex);
+    this.syncVisibleColumns();
+    this.rebuildDisplayedColumns();
+    this.persistColumnPreferences();
+  }
+
+  resetColumns(): void {
+    this.columnPreferenceService.clear(this.getPreferenceUserId(), this.getTableId());
+    this.hiddenColumnKeys.clear();
+    this.applyColumnPreferences();
+    this.rebuildDisplayedColumns();
+    this.cdr.markForCheck();
+  }
+
+  private applyColumnPreferences(): void {
+    const columns = this.config?.columns || [];
+    const keys = columns.map(col => col.key);
+    const saved = this.columnPreferenceService.load(this.getPreferenceUserId(), this.getTableId());
+
+    const order: string[] = [];
+    for (const key of saved?.order || []) {
+      if (keys.includes(key) && !order.includes(key)) {
+        order.push(key);
+      }
+    }
+    for (const key of keys) {
+      if (!order.includes(key)) {
+        order.push(key);
+      }
+    }
+
+    this.hiddenColumnKeys = new Set(
+      (saved?.hidden || []).filter(key => keys.includes(key))
+    );
+
+    for (const column of columns) {
+      if (this.isColumnLocked(column)) {
+        this.hiddenColumnKeys.delete(column.key);
+      }
+    }
+
+    const visibleCount = order.filter(key => !this.hiddenColumnKeys.has(key)).length;
+    if (visibleCount === 0 && order.length > 0) {
+      this.hiddenColumnKeys.delete(order[0]);
+    }
+
+    this.orderedColumns = order
+      .map(key => columns.find(col => col.key === key))
+      .filter((col): col is TableColumn => !!col);
+    this.syncVisibleColumns();
+  }
+
+  private syncVisibleColumns(): void {
+    this.visibleColumns = this.orderedColumns.filter(col => !this.hiddenColumnKeys.has(col.key));
+  }
+
+  private persistColumnPreferences(): void {
+    this.columnPreferenceService.save(this.getPreferenceUserId(), this.getTableId(), {
+      order: this.orderedColumns.map(col => col.key),
+      hidden: Array.from(this.hiddenColumnKeys)
+    });
+  }
+
+  private getTableId(): string {
+    if (this.config?.tableId) {
+      return this.config.tableId;
+    }
+    const route = (this.router.url || '').split('?')[0] || 'route';
+    const title = (this.title || 'table').trim().toLowerCase().replace(/\s+/g, '-');
+    return `${route}:${title}`;
+  }
+
+  private getPreferenceUserId(): string {
+    const schoolUserId = this.authService.currentUser()?.id;
+    if (schoolUserId != null) {
+      return `school-${schoolUserId}`;
+    }
+
+    const companyUserId = this.companyAuthService.currentUser()?.id;
+    if (companyUserId != null) {
+      return `company-${companyUserId}`;
+    }
+
+    try {
+      const schoolUser = JSON.parse(localStorage.getItem('current_user') || 'null');
+      if (schoolUser?.id != null) {
+        return `school-${schoolUser.id}`;
+      }
+      const companyUser = JSON.parse(localStorage.getItem('company_admin_user') || 'null');
+      if (companyUser?.id != null) {
+        return `company-${companyUser.id}`;
+      }
+    } catch {
+      // Ignore malformed stored user records and fall back to anonymous.
+    }
+
+    return 'anon';
+  }
+
+  private clearSortIfColumnHidden(columnKey: string): void {
+    const activeField = this.currentSort?.field || this.sort?.active;
+    if (activeField !== columnKey) {
+      return;
+    }
+
+    this.currentSort = null;
+    if (this.sort) {
+      this.sort.active = '';
+      this.sort.direction = '';
+    }
+
+    if (this.config.serverSide) {
+      this.sortChanged.emit({
+        field: columnKey,
+        direction: 'asc'
+      });
     }
   }
   
@@ -197,19 +412,8 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
       this.totalCount = this.data.length;
     }
     
-    // Clear and setup columns
-    this.displayedColumns = [];
-    
-    if (this.config.selectable) {
-      this.displayedColumns.push('select');
-    }
-    
-    this.displayedColumns.push(...this.config.columns.map(col => col.key));
-    
-    if (this.config.actions && this.config.actions.length > 0) {
-      this.displayedColumns.push('actions');
-    }
-    
+    this.setupDisplayedColumns();
+
     // Initialize data source
     this.dataSource = new MatTableDataSource(this.data);
     
@@ -327,6 +531,7 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
       this.dataSource.filter = this.searchQuery.toLowerCase();
       this.searchChanged.emit(this.searchQuery);
     }
+    this.clearSelection();
   }
   
   openAdvancedSearch(): void {
@@ -351,6 +556,7 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
       // For client-side, apply filters directly
       this.applyAdvancedFilters(criteria);
     }
+    this.clearSelection();
   }
   
   applyAdvancedFilters(criteria: SearchCriteria): void {
@@ -395,6 +601,7 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
     
     // Emit reset event to parent component to reload data
     this.searchResetEvent.emit();
+    this.clearSelection();
   }
   
   /**
@@ -428,6 +635,7 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
     
     // Emit reset event so parent clears its filters and reloads data (both server-side and API-backed client tables)
     this.searchResetEvent.emit();
+    this.clearSelection();
   }
   
   /**
@@ -454,7 +662,7 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
     // Count non-empty filter values
     let count = 0;
     for (const key in this.currentFilters) {
-      if (this.currentFilters.hasOwnProperty(key) && !excludeKeys.includes(key)) {
+      if (Object.prototype.hasOwnProperty.call(this.currentFilters, key) && !excludeKeys.includes(key)) {
         const value = this.currentFilters[key];
         
         // Only count non-empty, non-null values
@@ -522,31 +730,168 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
   
   // Selection Functions
   isAllSelected(): boolean {
-    const numSelected = this.selection.selected.length;
-    const numRows = this.dataSource.data.length;
-    return numSelected === numRows;
+    const pageRows = this.getCurrentPageRows();
+    return pageRows.length > 0 && pageRows.every(row => this.isSelected(row));
   }
   
   isIndeterminate(): boolean {
-    return this.selection.hasValue() && !this.isAllSelected();
+    const pageRows = this.getCurrentPageRows();
+    const selectedOnPage = pageRows.filter(row => this.isSelected(row)).length;
+    return selectedOnPage > 0 && selectedOnPage < pageRows.length;
   }
   
   toggleAllRows(): void {
+    const pageRows = this.getCurrentPageRows();
     if (this.isAllSelected()) {
-      this.selection.clear();
+      this.allMatchingSelected = false;
+      pageRows.forEach(row => this.forgetRow(row));
     } else {
-      this.dataSource.data.forEach(row => this.selection.select(row));
+      pageRows.forEach(row => this.rememberRow(row));
     }
-    this.selectionChanged.emit(this.selection.selected);
+    this.restoreVisibleSelection();
+    this.emitSelection();
   }
   
   toggleRow(row: any): void {
-    this.selection.toggle(row);
-    this.selectionChanged.emit(this.selection.selected);
+    if (this.allMatchingSelected) {
+      this.allMatchingSelected = false;
+      this.selectedIds.clear();
+      this.selectedRows.clear();
+      this.getCurrentPageRows().forEach(pageRow => {
+        if (pageRow !== row) {
+          this.rememberRow(pageRow);
+        }
+      });
+    } else if (this.isSelected(row)) {
+      this.forgetRow(row);
+    } else {
+      this.rememberRow(row);
+    }
+    this.restoreVisibleSelection();
+    this.emitSelection();
   }
   
   isSelected(row: any): boolean {
-    return this.selection.isSelected(row);
+    if (this.allMatchingSelected) {
+      return true;
+    }
+    const id = this.getRowId(row);
+    return id ? this.selectedIds.has(id) : this.selection.isSelected(row);
+  }
+
+  showPageSelectBanner(): boolean {
+    return this.isSelectable()
+      && this.isAllSelected()
+      && !this.allMatchingSelected
+      && this.totalCount > this.getCurrentPageRows().length;
+  }
+
+  showAllMatchingBanner(): boolean {
+    return this.isSelectable() && this.allMatchingSelected;
+  }
+
+  isSelectable(): boolean {
+    return this.config?.selectable !== false;
+  }
+
+  getPageSelectionCount(): number {
+    return this.getCurrentPageRows().length;
+  }
+
+  selectAllMatchingRecords(): void {
+    this.allMatchingSelected = true;
+    this.selectedIds.clear();
+    this.selectedRows.clear();
+    if (!this.config?.serverSide) {
+      (this.dataSource.data || []).forEach(row => this.rememberRow(row));
+    }
+    this.restoreVisibleSelection();
+    this.emitSelection();
+  }
+
+  clearSelection(): void {
+    this.allMatchingSelected = false;
+    this.selectedIds.clear();
+    this.selectedRows.clear();
+    this.selection.clear();
+    this.selectionChanged.emit([]);
+  }
+
+  prepareExportSelection(): void {
+    if (!this.isSelectable()) {
+      this.exportSelection.clearPending();
+      return;
+    }
+
+    this.exportSelection.setPending({
+      ids: this.getSelectedExportIds(),
+      allMatchingSelected: this.allMatchingSelected
+    });
+  }
+
+  private getCurrentPageRows(): any[] {
+    const rows = this.dataSource?.data || [];
+    if (this.config?.serverSide || this.config?.pagination === false || !this.paginator) {
+      return rows;
+    }
+
+    let pageRows = [...(this.dataSource.filteredData || rows)];
+    if (this.dataSource.sort) {
+      pageRows = this.dataSource.sortData(pageRows, this.dataSource.sort);
+    }
+    const start = this.paginator.pageIndex * this.paginator.pageSize;
+    return pageRows.slice(start, start + this.paginator.pageSize);
+  }
+
+  private getRowId(row: any): string | null {
+    if (row?.id === null || row?.id === undefined || row?.id === '') {
+      return null;
+    }
+    return String(row.id);
+  }
+
+  private rememberRow(row: any): void {
+    const id = this.getRowId(row);
+    if (id) {
+      this.selectedIds.add(id);
+      this.selectedRows.set(id, row);
+    } else {
+      this.selection.select(row);
+    }
+  }
+
+  private forgetRow(row: any): void {
+    const id = this.getRowId(row);
+    if (id) {
+      this.selectedIds.delete(id);
+      this.selectedRows.delete(id);
+    }
+    this.selection.deselect(row);
+  }
+
+  private restoreVisibleSelection(): void {
+    this.selection.clear();
+    (this.dataSource?.data || []).forEach(row => {
+      if (this.isSelected(row)) {
+        this.selection.select(row);
+        const id = this.getRowId(row);
+        if (id) {
+          this.selectedRows.set(id, row);
+        }
+      }
+    });
+  }
+
+  private emitSelection(): void {
+    const selectedRows = (this.dataSource?.data || []).filter(row => this.isSelected(row));
+    this.selectionChanged.emit(selectedRows);
+  }
+
+  private getSelectedExportIds(): (string | number)[] {
+    if (this.allMatchingSelected) {
+      return [];
+    }
+    return Array.from(this.selectedIds);
   }
   
   // Action Functions
@@ -561,7 +906,46 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
   
   // Export Functions
   onExport(event: ExportEvent): void {
+    this.exportSelection.resetConsumed();
+    this.prepareExportSelection();
     this.exportClicked.emit(event.format);
+
+    if (!this.exportSelection.wasConsumed()) {
+      this.downloadClientExport(event.format);
+    }
+
+    this.exportSelection.clearPending();
+  }
+
+  private downloadClientExport(format: 'excel' | 'pdf' | 'csv'): void {
+    const rows = this.getClientExportRows();
+    if (rows.length === 0) {
+      return;
+    }
+
+    const filename = (this.title || this.config?.tableId || 'export')
+      .toString()
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '') || 'export';
+
+    this.tableDownload.download(rows, this.visibleColumns, format, filename);
+  }
+
+  private getClientExportRows(): any[] {
+    if (this.isSelectable() && !this.allMatchingSelected && (this.selectedIds.size > 0 || this.selection.hasValue())) {
+      if (this.selectedRows.size > 0) {
+        return Array.from(this.selectedRows.values());
+      }
+      return this.selection.selected || [];
+    }
+
+    if (this.config?.serverSide) {
+      return this.dataSource?.data || [];
+    }
+
+    return this.dataSource?.filteredData || this.dataSource?.data || [];
   }
   
   // Add Functions
@@ -650,6 +1034,8 @@ export class DataTableComponent implements OnInit, AfterViewInit, OnChanges, OnD
     switch (pipeName) {
       case 'date':
         return value ? new Date(value).toLocaleDateString() : '-';
+      case 'datetime':
+        return value ? formatApiDateTimeLocal(String(value)) : '-';
       case 'currency':
         return (value !== null && value !== undefined) ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value) : '-';
       case 'yesNo':

@@ -1,35 +1,49 @@
-import { Injectable, signal, Injector, inject } from '@angular/core';
+import { Injectable, signal, Injector } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, BehaviorSubject, tap, catchError, of, map } from 'rxjs';
 import { ApiService, ApiResponse } from './api.service';
 import { PermissionService } from './permission.service';
 import { BranchService } from './branch.service';
+import { UserPreferenceService } from './user-preference.service';
+import { ThemeService } from './theme.service';
+import { AcademicYearContextService } from './academic-year-context.service';
 
 export interface User {
-  id: number;
+  id: string | number;
   first_name: string;
   last_name: string;
   email: string;
   phone?: string;
-  role: 'SuperAdmin' | 'BranchAdmin' | 'Teacher' | 'Student' | 'Parent' | 'Staff';
-  branch_id?: number;
+  mobile?: string;
+  role: 'SuperAdmin' | 'BranchAdmin' | 'Admin' | 'Teacher' | 'Student' | 'Staff' | 'Accountant' | 'Driver';
+  branch_id?: string | number;
   branch?: unknown;
   avatar?: string;
   is_active: boolean;
   last_login?: string;
   full_name?: string;
+  permissions?: string[];
+  enabled_features?: Record<string, boolean>;
+  enabled_permissions?: Record<string, boolean>;
+  transportDriver?: unknown;
 }
 
 export interface LoginCredentials {
   email: string;
   password: string;
+  captcha_id?: string;
+  captcha_code?: string;
 }
 
 export interface LoginResponse extends ApiResponse<User> {
-  user: User;
-  access_token: string;
-  token_type: string;
-  expires_in: string;
+  user?: User;
+  access_token?: string;
+  token_type?: string;
+  expires_in?: string;
+  captcha_required?: boolean;
+  captcha_id?: string;
+  captcha_image?: string;
+  retry_after?: number;
 }
 
 export interface RegisterData {
@@ -58,6 +72,11 @@ export class AuthService {
   private currentUserSubject = new BehaviorSubject<User | null>(null);
   public currentUser$ = this.currentUserSubject.asObservable();
 
+  private authEpoch = 0;
+  private sessionSettled = false;
+  private markSessionReady: () => void = () => undefined;
+  private readonly sessionReady: Promise<void>;
+
   // Lazy getters to avoid circular dependency
   private _permissionService?: PermissionService;
   private get permissionService(): PermissionService {
@@ -75,30 +94,54 @@ export class AuthService {
     return this._branchService;
   }
 
+  private _userPreferenceService?: UserPreferenceService;
+  private get userPreferenceService(): UserPreferenceService {
+    if (!this._userPreferenceService) {
+      this._userPreferenceService = this.injector.get(UserPreferenceService);
+    }
+    return this._userPreferenceService;
+  }
+
+  private _academicYearContext?: AcademicYearContextService;
+  private get academicYearContext(): AcademicYearContextService {
+    if (!this._academicYearContext) {
+      this._academicYearContext = this.injector.get(AcademicYearContextService);
+    }
+    return this._academicYearContext;
+  }
+
+  private _themeService?: ThemeService;
+  private get themeService(): ThemeService {
+    if (!this._themeService) {
+      this._themeService = this.injector.get(ThemeService);
+    }
+    return this._themeService;
+  }
+
   constructor(
     private apiService: ApiService,
     private router: Router,
     private injector: Injector
   ) {
-    // Hydrate the user synchronously so route guards see the impersonated SuperAdmin
-    // immediately. Permission/branch API calls stay deferred to avoid circular DI.
-    this.hydrateUserFromStorage();
-    setTimeout(() => this.loadUserFromStorage(), 0);
+    this.sessionReady = new Promise(resolve => {
+      this.markSessionReady = () => {
+        if (!this.sessionSettled) {
+          this.sessionSettled = true;
+          resolve();
+        }
+      };
+    });
+    localStorage.removeItem(this.TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
+    setTimeout(() => this.restoreSession(), 0);
   }
 
-  private hydrateUserFromStorage(): void {
-    const token = this.getToken();
-    const userStr = localStorage.getItem(this.USER_KEY);
-    if (!token || !userStr) {
-      return;
-    }
-    try {
-      const user = JSON.parse(userStr) as User;
-      this.updateCurrentUser(user);
-      this.isAuthenticated.set(true);
-    } catch {
-      // Invalid JSON is handled when loadUserFromStorage runs.
-    }
+  /**
+   * Resolves after the cookie session check finishes.
+   * Route guards must wait so a hard reload (virtual login) is not treated as logged out.
+   */
+  whenReady(): Promise<void> {
+    return this.sessionReady;
   }
 
   /**
@@ -108,14 +151,33 @@ export class AuthService {
     return this.apiService.post<User>('/login', credentials).pipe(
       map(response => response as unknown as LoginResponse),
       tap(response => {
-        if (response.success && response.access_token) {
+        if (response.success && response.access_token && response.user) {
           this.setSession(response);
           
           // Load user permissions and branches after successful login
           if (response.user && response.user.id) {
+            const loginSlugs = response.user.permissions;
+            if (Array.isArray(loginSlugs)) {
+              this.permissionService.applyPermissionSlugs(loginSlugs);
+            }
+            if (response.user.enabled_features) {
+              this.permissionService.applyEnabledFeatures(response.user.enabled_features);
+            }
+            if (response.user.enabled_permissions) {
+              this.permissionService.applyEnabledPermissions(response.user.enabled_permissions);
+            }
+            this.permissionService.setOperatingBranch(
+              response.user.role === 'SuperAdmin' ? 'all' : (response.user.branch_id ?? null)
+            );
             this.permissionService.loadUserPermissions(response.user.id).subscribe();
             this.permissionService.loadModules().subscribe();
             this.branchService.getAccessibleBranches().subscribe();
+            this.academicYearContext.bootstrapAfterLogin();
+            this.userPreferenceService.loadPreferences({ force: true }).subscribe({
+              next: () => {
+                this.themeService.loadThemeFromPreferences();
+              }
+            });
           }
         }
       })
@@ -158,6 +220,20 @@ export class AuthService {
       tap(response => {
         if (response.success && response.data) {
           this.updateCurrentUser(response.data);
+          if (Array.isArray(response.data.permissions)) {
+            this.permissionService.applyPermissionSlugs(response.data.permissions);
+          }
+          if (response.data.enabled_features) {
+            this.permissionService.applyEnabledFeatures(response.data.enabled_features);
+          }
+          if (response.data.enabled_permissions) {
+            this.permissionService.applyEnabledPermissions(response.data.enabled_permissions);
+          }
+          if (!this.permissionService.operatingBranchId()) {
+            this.permissionService.setOperatingBranch(
+              response.data.role === 'SuperAdmin' ? 'all' : (response.data.branch_id ?? null)
+            );
+          }
         }
       })
     );
@@ -180,11 +256,16 @@ export class AuthService {
   /**
    * Update user profile
    */
-  updateProfile(data: Partial<User>): Observable<ApiResponse<User>> {
-    return this.apiService.put<User>('/profile', data).pipe(
+  updateProfile(data: Partial<User> | FormData): Observable<ApiResponse<User>> {
+    const request = data instanceof FormData
+      ? this.apiService.upload<User>('/profile', data)
+      : this.apiService.put<User>('/profile', data);
+
+    return request.pipe(
       tap(response => {
-        if (response.success && response.user) {
-          this.updateCurrentUser(response.user);
+        const updated = (response.user || response.data) as User | undefined;
+        if (response.success && updated) {
+          this.updateCurrentUser(updated);
         }
       })
     );
@@ -205,17 +286,16 @@ export class AuthService {
    * Set authentication session
    */
   private setSession(response: LoginResponse): void {
-    if (response.access_token) {
-      localStorage.setItem(this.TOKEN_KEY, response.access_token);
-    }
-    
+    this.authEpoch++;
+    localStorage.removeItem(this.TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
+
     if (response.user) {
-      const user = response.user;
-      localStorage.setItem(this.USER_KEY, JSON.stringify(user));
-      this.updateCurrentUser(user);
+      this.updateCurrentUser(response.user);
     }
-    
+
     this.isAuthenticated.set(true);
+    this.markSessionReady();
   }
 
   /**
@@ -231,68 +311,57 @@ export class AuthService {
     // Clear permissions and branches
     this.permissionService.clearPermissions();
     this.branchService.clearCache();
-    
-    this.router.navigate(['/auth/login']);
+    this.userPreferenceService.clearCache();
+    this.academicYearContext.clearCache();
+
+    const path = window.location.pathname;
+    const onGuestAuth = path.startsWith('/auth/login')
+      || path.startsWith('/auth/forgot-password')
+      || path.startsWith('/auth/reset-password');
+    if (!path.startsWith('/company-portal') && !onGuestAuth) {
+      this.router.navigate(['/auth/login']);
+    }
   }
 
   /**
    * Load user from local storage
    */
-  private loadUserFromStorage(): void {
-    const token = this.getToken();
-    const userStr = localStorage.getItem(this.USER_KEY);
-    
-    if (token && userStr) {
-      try {
-        const user = JSON.parse(userStr) as User;
-        this.updateCurrentUser(user);
-        this.isAuthenticated.set(true);
-        
-        // Load permissions and branches when user is loaded from storage
-        // This ensures they are available on page refresh
-        if (user && user.id) {
-          this.permissionService.loadUserPermissions(user.id).subscribe();
-          this.permissionService.loadModules().subscribe();
-          this.branchService.getAccessibleBranches().subscribe();
-        }
-      } catch {
-        // If parsing fails, try to fetch user from API (might be impersonation)
-        if (token) {
-          this.getCurrentUser().subscribe({
-            next: (response) => {
-              if (response.success && response.data) {
-                // User loaded successfully
-              } else {
-                // If fetch fails, clear session
-                this.clearSession();
-              }
-            },
-            error: () => {
-              // If API call fails, clear session
-              this.clearSession();
-            }
-          });
-        } else {
-          this.clearSession();
-        }
-      }
-    } else if (token && !userStr) {
-      // Token exists but no user data - fetch from API (impersonation scenario)
-      this.getCurrentUser().subscribe({
-        next: (response) => {
-          if (response.success && response.data) {
-            // User loaded successfully
-          } else {
-            // If fetch fails, clear session
-            this.clearSession();
-          }
-        },
-        error: () => {
-          // If API call fails, clear session
-          this.clearSession();
-        }
-      });
+  private restoreSession(): void {
+    if (window.location.pathname.startsWith('/company-portal')) {
+      this.markSessionReady();
+      return;
     }
+    const epoch = this.authEpoch;
+    localStorage.removeItem(this.TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
+    this.getCurrentUser().subscribe({
+      next: (response) => {
+        if (epoch !== this.authEpoch) {
+          this.markSessionReady();
+          return;
+        }
+        if (response.success && response.data) {
+          this.isAuthenticated.set(true);
+          const user = response.data;
+          if (user.id) {
+            this.permissionService.loadUserPermissions(user.id).subscribe();
+            this.permissionService.loadModules().subscribe();
+            this.branchService.getAccessibleBranches().subscribe();
+          }
+        }
+        this.markSessionReady();
+      },
+      error: () => {
+        if (epoch !== this.authEpoch) {
+          this.markSessionReady();
+          return;
+        }
+        this.currentUser.set(null);
+        this.currentUserSubject.next(null);
+        this.isAuthenticated.set(false);
+        this.markSessionReady();
+      }
+    });
   }
 
   /**
@@ -301,14 +370,13 @@ export class AuthService {
   private updateCurrentUser(user: User): void {
     this.currentUser.set(user);
     this.currentUserSubject.next(user);
-    localStorage.setItem(this.USER_KEY, JSON.stringify(user));
   }
 
   /**
    * Get authentication token
    */
   getToken(): string | null {
-    return localStorage.getItem(this.TOKEN_KEY);
+    return null;
   }
 
   /**
@@ -322,7 +390,7 @@ export class AuthService {
    * Check if user is authenticated
    */
   isLoggedIn(): boolean {
-    return !!this.getToken();
+    return this.isAuthenticated();
   }
 
   /**
@@ -341,6 +409,13 @@ export class AuthService {
    */
   isAdmin(): boolean {
     return this.hasRole(['SuperAdmin', 'BranchAdmin']);
+  }
+
+  /**
+   * Check if user is driver
+   */
+  isDriver(): boolean {
+    return this.hasRole('Driver');
   }
 
   /**

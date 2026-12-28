@@ -10,6 +10,7 @@ import { UserService } from '../../../services/user.service';
 import { RoleService } from '../../../services/role.service';
 import { BranchService } from '../../../../branches/services/branch.service';
 import { ErrorHandlerService } from '../../../../../core/services/error-handler.service';
+import { ExportService } from '../../../../../shared/services/export.service';
 import { User } from '../../../../../core/models/user.model';
 
 @Component({
@@ -29,7 +30,8 @@ import { User } from '../../../../../core/models/user.model';
       (paginationChanged)="onPaginationChange($event)"
       (sortChanged)="onSortChange($event)"
       (searchChanged)="onSearchChange($event)"
-      (advancedSearchChanged)="onAdvancedSearchChange($event)">
+      (advancedSearchChanged)="onAdvancedSearchChange($event)"
+      (exportClicked)="onExport($event)">
     </app-data-table>
   `,
   styles: [`:host { display: block; }`]
@@ -112,7 +114,8 @@ export class UserListComponent implements OnInit {
     advancedSearch: true,
     filterable: true,
     exportable: true,
-    selectable: false,
+    exportButtonPermission: 'users.view',
+    selectable: true,
     responsive: true
   };
 
@@ -163,7 +166,8 @@ export class UserListComponent implements OnInit {
     private roleService: RoleService,
     private branchService: BranchService,
     private router: Router,
-    private errorHandler: ErrorHandlerService
+    private errorHandler: ErrorHandlerService,
+    private exportService: ExportService
   ) {}
 
   ngOnInit(): void {
@@ -176,7 +180,7 @@ export class UserListComponent implements OnInit {
     this.roleService.getAllRoles().subscribe({
       next: (response) => {
         if (response.success) {
-          this.roles = response.data || [];
+          this.roles = (response.data || []).filter((role: { name?: string }) => String(role?.name || '').toLowerCase() !== 'parent');
           const roleField = this.advancedSearchConfig.fields.find(f => f.key === 'role');
           if (roleField && this.roles.length > 0) {
             // Map role names to match users table enum values
@@ -186,7 +190,6 @@ export class UserListComponent implements OnInit {
               'Admin': 'SuperAdmin',
               'Teacher': 'Teacher',
               'Student': 'Student',
-              'Parent': 'Parent',
               'Staff': 'Staff',
               'Accountant': 'Accountant'
             };
@@ -330,5 +333,19 @@ export class UserListComponent implements OnInit {
 
   createUser(): void {
     this.router.navigate(['/settings/users/create']);
+  }
+
+  onExport(format: 'excel' | 'pdf' | 'csv'): void {
+    this.errorHandler.showInfo(`Exporting as ${format.toUpperCase()}...`);
+    this.exportService.export(
+      {
+        endpoint: '/users/export',
+        filename: 'users'
+      },
+      {
+        format,
+        filters: this.exportService.buildExportFilters(this.currentFilters)
+      }
+    );
   }
 }

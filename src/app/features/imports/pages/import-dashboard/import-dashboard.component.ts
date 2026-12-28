@@ -7,6 +7,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ImportService } from '../../services/import.service';
 import { ImportModule } from '../../../../core/models/import.model';
+import { moduleBasePath } from '../../../../core/utils/settings-module-path.util';
 
 @Component({
   selector: 'app-import-dashboard',
@@ -45,7 +46,7 @@ export class ImportDashboardComponent implements OnInit {
         this.importModules = modules;
         this.loading = false;
       },
-      error: (err) => {
+      error: () => {
         this.error = 'Failed to load import modules';
         this.loading = false;
       }
@@ -54,11 +55,11 @@ export class ImportDashboardComponent implements OnInit {
 
   selectModule(module: ImportModule): void {
     const moduleName = module.name.toLowerCase();
-    this.router.navigate(['/imports', moduleName]);
+    this.router.navigate([moduleBasePath(this.router, 'imports'), moduleName]);
   }
 
   viewHistory(): void {
-    this.router.navigate(['/imports/history']);
+    this.router.navigate([`${moduleBasePath(this.router, 'imports')}/history`]);
   }
 
   formatDate(date: string | null): string {

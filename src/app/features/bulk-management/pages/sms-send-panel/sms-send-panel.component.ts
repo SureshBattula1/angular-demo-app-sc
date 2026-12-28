@@ -109,8 +109,8 @@ export class SmsSendPanelComponent implements OnInit, OnChanges {
   sendUseCustomBody = false;
   sendCustomBody = '';
 
-  previewStudentId: number | '' = '';
-  previewTeacherId: number | '' = '';
+  previewStudentId: string | number | '' = '';
+  previewTeacherId: string | number | '' = '';
   /** When audience is global, preview as student or teacher. */
   previewGlobalAs: 'student' | 'teacher' = 'student';
   previewOutput = '';
@@ -157,12 +157,11 @@ export class SmsSendPanelComponent implements OnInit, OnChanges {
     return true;
   }
 
-  parseBranchId(v: number | string | null | undefined): number | null {
+  parseBranchId(v: number | string | null | undefined): string | number | null {
     if (v === '' || v === null || v === undefined) {
       return null;
     }
-    const n = Number(v);
-    return Number.isFinite(n) ? n : null;
+    return v;
   }
 
   resolvedBranchId(): string | number | null {
@@ -566,15 +565,15 @@ export class SmsSendPanelComponent implements OnInit, OnChanges {
     const payload: {
       recipient_type: 'student' | 'teacher';
       body?: string;
-      template_id?: number;
-      student_id?: number;
-      teacher_id?: number;
+      template_id?: string | number;
+      student_id?: string | number;
+      teacher_id?: string | number;
     } = { recipient_type: recipientType };
 
     if (this.sendUseCustomBody) {
       payload.body = this.sendCustomBody;
     } else if (this.sendTemplateId !== '') {
-      payload.template_id = Number(this.sendTemplateId);
+      payload.template_id = this.sendTemplateId;
     } else {
       this.previewing = false;
       this.snack.open('Choose a template or enable custom message for preview.', 'Dismiss', {
@@ -584,9 +583,9 @@ export class SmsSendPanelComponent implements OnInit, OnChanges {
     }
 
     if (recipientType === 'student') {
-      payload.student_id = Number(this.previewStudentId);
+      payload.student_id = this.previewStudentId;
     } else {
-      payload.teacher_id = Number(this.previewTeacherId);
+      payload.teacher_id = this.previewTeacherId;
     }
 
     this.sms.preview(bid, payload).subscribe({
@@ -660,17 +659,7 @@ export class SmsSendPanelComponent implements OnInit, OnChanges {
     if (this.sendUseCustomBody) {
       payload.body = body;
     } else if (this.sendTemplateId) {
-      // Handle both string IDs (UUID) and numeric IDs
-      let templateIdValue: string | number = this.sendTemplateId;
-      
-      // Try to parse as number first
-      const asNumber = Number(this.sendTemplateId);
-      if (!isNaN(asNumber) && asNumber > 0) {
-        templateIdValue = asNumber;
-      }
-      // Otherwise keep as string (for UUID-style IDs)
-      
-      payload.template_id = templateIdValue;
+      payload.template_id = this.sendTemplateId;
     } else {
       payload.body = body;
     }
@@ -736,7 +725,7 @@ export class SmsSendPanelComponent implements OnInit, OnChanges {
             );
             this.resetSendFormAfterQueue();
             this.bulkQueued.emit({
-              queue_id: detail.queue_id != null ? Number(detail.queue_id) : undefined
+              queue_id: detail.queue_id != null ? detail.queue_id : undefined
             });
           }
         },

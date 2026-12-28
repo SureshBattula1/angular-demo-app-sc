@@ -4,9 +4,12 @@ import { Router } from '@angular/router';
 import { DataTableComponent } from '../../../../../shared/components/data-table/data-table.component';
 import { TableConfig, PaginationEvent, SortEvent, SearchEvent } from '../../../../../shared/components/data-table/data-table.interface';
 import { AdvancedSearchConfig } from '../../../../../shared/components/advanced-search-sidebar/search-field.interface';
+import { MatDialog } from '@angular/material/dialog';
 import { PermissionService } from '../../../services/permission.service';
 import { ErrorHandlerService } from '../../../../../core/services/error-handler.service';
 import { Permission } from '../../../../../core/models/role.model';
+import { TableDownloadService } from '../../../../../shared/services/table-download.service';
+import { PermissionViewDialogComponent } from '../permission-view-dialog/permission-view-dialog.component';
 
 @Component({
   selector: 'app-permission-list',
@@ -25,7 +28,8 @@ import { Permission } from '../../../../../core/models/role.model';
       (paginationChanged)="onPaginationChange($event)"
       (sortChanged)="onSortChange($event)"
       (searchChanged)="onSearchChange($event)"
-      (advancedSearchChanged)="onAdvancedSearchChange($event)">
+      (advancedSearchChanged)="onAdvancedSearchChange($event)"
+      (exportClicked)="onExport($event)">
     </app-data-table>
   `,
   styles: [`:host { display: block; }`]
@@ -91,7 +95,7 @@ export class PermissionListComponent implements OnInit {
     advancedSearch: true,
     filterable: true,
     exportable: true,
-    selectable: false,
+    selectable: true,
     responsive: true,
     showAddButton: false
   };
@@ -167,7 +171,9 @@ export class PermissionListComponent implements OnInit {
   constructor(
     private permissionService: PermissionService,
     private router: Router,
-    private errorHandler: ErrorHandlerService
+    private errorHandler: ErrorHandlerService,
+    private dialog: MatDialog,
+    private tableDownload: TableDownloadService
   ) {}
 
   ngOnInit(): void {
@@ -232,14 +238,23 @@ export class PermissionListComponent implements OnInit {
   }
 
   onAction(event: { action: string, row: any }): void {
-
+    if (event.action === 'View' && event.row) {
+      this.viewPermission(event.row);
+    }
   }
 
   onRowClick(row: Permission): void {
     this.viewPermission(row);
   }
 
+  onExport(format: 'excel' | 'pdf' | 'csv'): void {
+    this.tableDownload.download(this.permissions, this.tableConfig.columns, format, 'permissions');
+  }
+
   viewPermission(permission: Permission): void {
-    this.errorHandler.showSuccess(`Permission: ${permission.name} (${permission.slug})`);
+    this.dialog.open(PermissionViewDialogComponent, {
+      width: '440px',
+      data: permission
+    });
   }
 }

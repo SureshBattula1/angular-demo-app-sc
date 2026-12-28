@@ -6,10 +6,10 @@ import {
   InvoiceFormData,
   InvoiceStats,
   PaymentData,
-  TransactionSearchParams,
   GenerateInvoiceRequest
 } from '../../../core/models/invoice.model';
 
+/** Invoice module is unused in the current school app. Fees and Accounts cover finance. */
 @Injectable({
   providedIn: 'root'
 })

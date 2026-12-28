@@ -17,6 +17,7 @@ import { TeacherHeaderComponent } from './components/teacher-header/teacher-head
 import { TeacherInfoComponent } from './components/teacher-info/teacher-info.component';
 import { TeacherAttendanceComponent } from './components/teacher-attendance/teacher-attendance.component';
 import { TeacherLeavesComponent } from './components/teacher-leaves/teacher-leaves.component';
+import { hasCompleteDateRange, isDateInInclusiveRange, toLocalDateParam } from '../../../../core/utils/local-date.util';
 
 @Component({
   selector: 'app-teacher-view',
@@ -62,10 +63,10 @@ export class TeacherViewComponent implements OnInit, OnDestroy {
   // Date filters
   filterStartDate: Date;
   filterEndDate: Date;
-  filterPreset: string = 'this_month';
+  filterPreset = 'this_month';
   
   // Status filter
-  statusFilter: string = 'all';
+  statusFilter = 'all';
   
   // View mode
   viewMode: 'list' | 'grid' = 'list';
@@ -299,13 +300,6 @@ export class TeacherViewComponent implements OnInit, OnDestroy {
     
     this.attendanceLoading = true;
     
-    // Calculate date range for last 90 days
-    const toDate = new Date();
-    const fromDate = new Date();
-    fromDate.setDate(fromDate.getDate() - 90);
-    
-    // IMPORTANT: Use user_id, not teacher table id
-    // teacher_attendance.teacher_id references users.id, not teachers.id
     const userId = this.teacher.user_id || this.teacher.user?.id;
     
     if (!userId) {
@@ -318,8 +312,8 @@ export class TeacherViewComponent implements OnInit, OnDestroy {
     
     // Call real API to fetch teacher attendance
     this.attendanceService.getTeacherAttendance(userId, {
-      from_date: fromDate.toISOString().split('T')[0],
-      to_date: toDate.toISOString().split('T')[0]
+      from_date: toLocalDateParam(this.filterStartDate),
+      to_date: toLocalDateParam(this.filterEndDate)
     }).subscribe({
       next: (response) => {
         // Backend returns: { success: true, data: [...], summary: {...} }
@@ -384,10 +378,9 @@ export class TeacherViewComponent implements OnInit, OnDestroy {
     if (!this.recentAttendance.length) return;
     
     // First filter by date range
-    let filtered = this.recentAttendance.filter(record => {
-      const recordDate = new Date(record.date);
-      return recordDate >= this.filterStartDate && recordDate <= this.filterEndDate;
-    });
+    let filtered = this.recentAttendance.filter(record =>
+      isDateInInclusiveRange(record.date, this.filterStartDate, this.filterEndDate)
+    );
     
     // Then filter by status if not 'all'
     if (this.statusFilter !== 'all') {
@@ -426,12 +419,13 @@ export class TeacherViewComponent implements OnInit, OnDestroy {
     const now = new Date();
     
     switch(preset) {
-      case 'this_week':
+      case 'this_week': {
         const firstDayOfWeek = new Date(now);
         firstDayOfWeek.setDate(now.getDate() - now.getDay());
         this.filterStartDate = firstDayOfWeek;
         this.filterEndDate = new Date();
         break;
+      }
       case 'this_month':
         this.filterStartDate = new Date(now.getFullYear(), now.getMonth(), 1);
         this.filterEndDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
@@ -448,13 +442,15 @@ export class TeacherViewComponent implements OnInit, OnDestroy {
         return;
     }
     if (preset !== 'custom') {
-      this.applyDateFilter();
+      this.loadAttendanceData();
     }
   }
   
   onDateRangeChange(): void {
     this.filterPreset = 'custom';
-    this.applyDateFilter();
+    if (hasCompleteDateRange(this.filterStartDate, this.filterEndDate)) {
+      this.loadAttendanceData();
+    }
   }
   
   onStatusFilterChange(status: string): void {

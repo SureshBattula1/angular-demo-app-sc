@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
-import { ExamScheduleService, ExamSchedule } from '../../services/exam-schedule.service';
+import { ExamScheduleService } from '../../services/exam-schedule.service';
 import { ExamService } from '../../services/exam.service';
 import { SubjectService } from '../../../subjects/services/subject.service';
 import { BranchService } from '../../../branches/services/branch.service';
@@ -342,12 +342,7 @@ export class ExamScheduleFormComponent implements OnInit {
       error: (error) => this.errorHandler.showError(error)
     });
 
-    this.branchService.getBranches().subscribe({
-      next: (response) => {
-        if (response.success) this.branches = response.data || [];
-      },
-      error: (error) => this.errorHandler.showError(error)
-    });
+    this.loadBranches();
 
     this.gradeService.getGrades().subscribe({
       next: (response) => {
@@ -364,11 +359,20 @@ export class ExamScheduleFormComponent implements OnInit {
     });
   }
 
+  loadBranches(): void {
+    this.branchService.getBranchesForEdit(this.scheduleForm?.get('branch_id')?.value).subscribe({
+      next: (response) => {
+        if (response.success) this.branches = response.data || [];
+      },
+      error: (error) => this.errorHandler.showError(error)
+    });
+  }
+
   loadExamDetails(examId: number | string, examFromApi?: any): void {
     // examId is an opaque hashid string when HASHIDS_ENABLED is on — never +/Number() it (→ NaN).
     // Compare as strings so hashid and numeric ids both match.
     const idStr = examId != null ? String(examId) : '';
-    let selectedExam = examFromApi || this.exams.find((exam: any) => String(exam.id) === idStr);
+    const selectedExam = examFromApi || this.exams.find((exam: any) => String(exam.id) === idStr);
     if (selectedExam?.branch_id) {
       this.applyExamSelection(selectedExam);
       return;
@@ -480,7 +484,7 @@ export class ExamScheduleFormComponent implements OnInit {
         }
         this.loadingSections = false;
       },
-      error: (error) => {
+      error: () => {
         this.sections = [];
         this.loadingSections = false;
       }
@@ -519,6 +523,7 @@ export class ExamScheduleFormComponent implements OnInit {
           
           // Patch form values without emitting events
           this.scheduleForm.patchValue(formData, { emitEvent: false });
+          this.loadBranches();
 
           // Disable branch and load grades/subjects for this exam's branch
           this.loadExamDetails(schedule.exam_id, schedule.exam);
