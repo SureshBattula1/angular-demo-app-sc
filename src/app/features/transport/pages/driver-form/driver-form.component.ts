@@ -77,7 +77,7 @@ export class DriverFormComponent implements OnInit {
   }
 
   private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit().subscribe({
       next: (res) => { this.branches = (res.success && res.data) ? res.data.map(b => ({ id: b.id, name: b.name })) : []; }, error: () => {}
     });
   }

@@ -1400,8 +1400,11 @@
   }
 
   .date-col {
-    width: 92px;
+    width: 120px;
+    min-width: 120px;
     white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
   }
 
   .age-col {

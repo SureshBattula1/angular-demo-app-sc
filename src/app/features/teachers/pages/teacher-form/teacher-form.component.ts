@@ -430,6 +430,8 @@ export class TeacherFormComponent implements OnInit {
           
           // Load reporting managers for the current branch
           if (teacher.branch_id) {
+            this.loadBranches(teacher.branch_id);
+            this.teacherForm.get('branch_id')?.disable({ emitEvent: false });
             this.loadReportingManagers(teacher.branch_id);
             this.loadDepartments(teacher.branch_id);
             this.teacherForm.get('department_id')?.enable({ emitEvent: false });
@@ -457,8 +459,8 @@ export class TeacherFormComponent implements OnInit {
     });
   }
 
-  private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+  private loadBranches(includeBranchId?: string | number | null): void {
+    this.branchService.getBranchesForEdit(includeBranchId).subscribe({
       next: (response: any) => {
         if (response.success) {
           this.branches = response.data || [];

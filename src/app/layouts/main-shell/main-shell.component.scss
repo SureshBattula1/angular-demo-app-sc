@@ -124,7 +124,7 @@ $impersonation-banner-height: 48px;
   }
 }
 
-/* Header toolbar selects (theme, academic year) — glass pill, no heavy outline */
+/* Header toolbar selects (academic year) — glass pill, no heavy outline */
 .header-toolbar-select {
   margin-right: 8px;
   flex-shrink: 0;
@@ -132,10 +132,6 @@ $impersonation-banner-height: 48px;
 
   &.academic-year-selector {
     width: 168px;
-  }
-
-  &.theme-selector {
-    width: 152px;
   }
 
   ::ng-deep {
@@ -885,20 +881,16 @@ $sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
   
 }
 
-/* Theme dropdown options styling */
-::ng-deep {
-  .mat-mdc-option {
-    mat-icon {
-      margin-right: 12px;
-      vertical-align: middle;
-    }
-  }
+/* Theme color icons in the user-menu Theme submenu */
+::ng-deep .theme-menu-panel .theme-color-icon,
+::ng-deep .mat-mdc-menu-item .theme-color-icon {
+  color: var(--icon-color) !important;
 }
 
-/* Theme color icons - override any theme styling */
-::ng-deep .mat-mdc-option .theme-color-icon {
-  // Use CSS custom property to set color with !important to override theme
-  color: var(--icon-color) !important;
+::ng-deep .theme-menu-panel.mat-mdc-menu-panel {
+  max-height: min(70vh, 480px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
 }
 
 /* Badge styling */
@@ -1146,7 +1138,7 @@ $sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Generic menus (non user-panel) */
-::ng-deep .mat-mdc-menu-panel:not(.user-menu-panel):not(.notif-bell-menu-panel) {
+::ng-deep .mat-mdc-menu-panel:not(.user-menu-panel):not(.notif-bell-menu-panel):not(.theme-menu-panel) {
   min-width: 300px;
   max-width: 360px;
   border-radius: vars.$radius-md;
@@ -1163,7 +1155,6 @@ $sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
   .app-header,
   .app-sidenav,
   .impersonation-banner,
-  .theme-selector,
   .user-avatar-btn {
     display: none !important;
   }

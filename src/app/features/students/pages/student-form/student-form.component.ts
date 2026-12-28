@@ -474,6 +474,10 @@ export class StudentFormComponent implements OnInit {
           const branchId = (student as any).branch_id as number | null | undefined;
           const grade = (student as any).grade as string | null | undefined;
           const section = (student as any).section as string | null | undefined;
+          if (this.isEditMode) {
+            this.loadBranches(branchId);
+            this.studentForm.get('branch_id')?.disable({ emitEvent: false });
+          }
           if (branchId) {
             this.loadTransportMasterData(branchId, () => {
               if (student.transport_route) {
@@ -506,8 +510,8 @@ export class StudentFormComponent implements OnInit {
     });
   }
 
-  private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+  private loadBranches(includeBranchId?: string | number | null): void {
+    this.branchService.getBranchesForEdit(includeBranchId).subscribe({
       next: (response) => {
         if (response.success) {
           this.branches = response.data || [];
@@ -581,7 +585,7 @@ export class StudentFormComponent implements OnInit {
     }
 
     this.isLoading = true;
-    const formData: any = { ...this.studentForm.value };
+    const formData: any = { ...this.studentForm.getRawValue() };
 
     // Datepickers: Date -> YYYY-MM-DD (API expects strings)
     formData.admission_date = this.formatDate(formData.admission_date);

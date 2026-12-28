@@ -73,7 +73,7 @@ export class AcademicYearListComponent implements OnInit {
     pageSizeOptions: [5, 10, 25, 50, 100],
     totalCount: 0,
     searchable: true,
-    selectable: false,
+    selectable: true,
     responsive: true,
     showAddButton: true
   };

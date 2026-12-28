@@ -146,7 +146,7 @@ export class AccountCategoryFormComponent implements OnInit {
 
   private loadBranches(): void {
     this.loadingBranches = true;
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit().subscribe({
       next: (response) => {
         if (response.success && response.data) {
           this.branches = response.data;

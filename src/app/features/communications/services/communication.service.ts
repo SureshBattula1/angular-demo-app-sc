@@ -18,7 +18,7 @@ export interface NotificationAttachment {
 
 export interface AppNotification {
   id: number | string;
-  user_id?: number;
+  user_id?: number | string;
   title: string;
   message: string;
   description?: string;
@@ -85,17 +85,17 @@ export interface BroadcastNotificationBody {
   student_audience_mode?: 'all' | 'custom';
   staff_audience_mode?: 'all' | 'custom';
   targets?: BroadcastTarget[];
-  student_ids?: number[];
-  staff_user_ids?: number[];
+  student_ids?: (string | number)[];
+  staff_user_ids?: (string | number)[];
   attachments?: NotificationAttachment[];
-  branch_id?: number | null;
+  branch_id?: string | number | null;
 }
 
 export interface StaffRecipientGroup {
   key: string;
   label: string;
   people: {
-    user_id: number;
+    user_id: number | string;
     name: string;
     subtitle: string;
   }[];

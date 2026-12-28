@@ -145,7 +145,7 @@ export class ExamScheduleGroupFormComponent implements OnInit {
   }
 
   loadBranches(): void {
-    this.branchService.getBranches().subscribe({
+    this.branchService.getBranchesForEdit().subscribe({
       next: (response) => {
         if (response.success) {
           this.branches = response.data || [];

@@ -1,7 +1,7 @@
 import { Component, OnInit, ViewChild, Inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
 import { DataTableComponent } from '../../../../shared/components/data-table/data-table.component';
@@ -212,7 +212,7 @@ export class AssignedSubjectsListComponent implements OnInit {
     });
   }
   
-  private setSectionOptions(options: Array<{ value: any; label: string; disabled?: boolean }>): void {
+  private setSectionOptions(options: { value: any; label: string; disabled?: boolean }[]): void {
     const sectionField = this.advancedSearchConfig.fields.find(f => f.key === 'section_id');
     if (sectionField) sectionField.options = options;
   }
@@ -365,8 +365,8 @@ export class AssignedSubjectsListComponent implements OnInit {
     }
   }
   
-  onExport(format: string): void {
-    this.errorHandler.showInfo(`Export as ${format} - Feature coming soon`);
+  onExport(_format: string): void {
+    // DataTable downloads the selected rows when no server export is used.
   }
 }
 
@@ -503,7 +503,7 @@ export class EditAssignmentDialogComponent implements OnInit {
           this.teachers = response.data;
         }
       },
-      error: (error) => {
+      error: () => {
         this.errorHandler.showError('Failed to load teachers');
       }
     });

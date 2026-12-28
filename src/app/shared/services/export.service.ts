@@ -1,12 +1,13 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { ExportSelectionService } from './export-selection.service';
 
 export interface ExportOptions {
   format: 'excel' | 'pdf' | 'csv';
   columns?: string[];
   filters?: Record<string, any>;
+  skipSelection?: boolean;
 }
 
 export interface ExportConfig {
@@ -26,7 +27,10 @@ export interface ExportConfig {
 export class ExportService {
   private readonly API_URL = environment.apiUrl;
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private exportSelection: ExportSelectionService
+  ) {}
 
   /**
    * Export data with specified format and filters
@@ -78,6 +82,15 @@ export class ExportService {
       });
     }
 
+    // When the table has a partial selection, export only those rows.
+    // Select-all-matching and empty selection keep the full filtered export.
+    const pending = this.exportSelection.takePending();
+    if (!options.skipSelection && pending && !pending.allMatchingSelected && pending.ids.length > 0) {
+      pending.ids.forEach((id, index) => {
+        params = params.append(`ids[${index}]`, String(id));
+      });
+    }
+
     // Download file
     this.downloadFile(url, params, config.filename || 'export', options.format);
   }
@@ -113,14 +126,14 @@ export class ExportService {
         }
 
         // Create blob and download
-        const blob = new Blob([response.body], { type: response.body.type });
+        const blob = new Blob([response.body], { type: response.body.type || 'application/octet-stream' });
         const downloadUrl = window.URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = downloadUrl;
         link.download = downloadFilename;
+        document.body.appendChild(link);
         link.click();
-        
-        // Cleanup
+        document.body.removeChild(link);
         window.URL.revokeObjectURL(downloadUrl);
       },
       error: (error) => {

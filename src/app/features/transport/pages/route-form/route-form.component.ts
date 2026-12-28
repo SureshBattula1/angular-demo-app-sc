@@ -97,7 +97,7 @@ export class RouteFormComponent implements OnInit {
   removeStop(i: number): void { this.stops.removeAt(i); }
 
   private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({ next: (res) => { this.branches = (res.success && res.data) ? res.data.map(b => ({ id: b.id, name: b.name })) : []; }, error: () => {} });
+    this.branchService.getBranchesForEdit().subscribe({ next: (res) => { this.branches = (res.success && res.data) ? res.data.map(b => ({ id: b.id, name: b.name })) : []; }, error: () => {} });
   }
 
   private loadRoute(id: string): void {

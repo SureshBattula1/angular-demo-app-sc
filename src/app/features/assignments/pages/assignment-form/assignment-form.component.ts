@@ -434,7 +434,7 @@ export class AssignmentFormComponent implements OnInit, OnDestroy {
   }
 
   private loadBranches(): void {
-    this.branchService.getBranches().subscribe({
+    this.branchService.getBranchesForEdit(this.form?.controls.branch_id.value).subscribe({
       next: response => {
         this.branches = response.data || [];
         this.showBranchSelector = canShowBranchSelector({
@@ -601,6 +601,7 @@ export class AssignmentFormComponent implements OnInit, OnDestroy {
         }
         if (branchId) {
           this.syncBranchSelection(branchId);
+          this.loadBranches();
         }
         this.loading = false;
       },

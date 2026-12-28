@@ -9,6 +9,28 @@
   min-height: 240px;
 }
 
+.review-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.review-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.review-fields {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.feedback-field {
+  flex: 1 1 240px;
+}
+
 .view-action-bar button {
   min-height: 44px;
 }

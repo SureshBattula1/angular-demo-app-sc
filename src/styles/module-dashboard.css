@@ -1,0 +1,206 @@
+/* Shared list/dashboard layout used by Fees, Attendance, and similar modules.
+   Colors come from the active global theme CSS variables. */
+
+.page-container {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: var(--spacing-md);
+}
+
+.module-header-card,
+.page-container > .view-header-card {
+  background: var(--card-background);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  margin-bottom: var(--spacing-lg);
+  overflow: hidden;
+  color: inherit;
+}
+
+.filters-container {
+  display: flex;
+  gap: var(--spacing-md);
+  align-items: flex-start;
+  margin-bottom: var(--spacing-lg);
+  padding: var(--spacing-md);
+  background: var(--gray-50);
+  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+}
+
+.filters-container .branch-filter,
+.filters-container .filter-field {
+  min-width: 180px;
+  flex: 1 1 180px;
+}
+
+.filters-container .branch-filter mat-label,
+.filters-container .filter-field mat-label {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
+.filters-container .branch-filter mat-icon,
+.filters-container .filter-field mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.filters-container .date-range-selector {
+  display: flex;
+  gap: var(--spacing-md);
+  align-items: center;
+  flex: 1 1 280px;
+}
+
+.filters-container .period-toggle {
+  box-shadow: var(--shadow-sm);
+  flex: 1;
+}
+
+.filters-container .period-toggle .mat-button-toggle-checked {
+  background-color: var(--primary-color) !important;
+  color: var(--primary-contrast) !important;
+}
+
+.filters-container .period-toggle .mat-button-toggle-checked .mat-button-toggle-label-content,
+.filters-container .period-toggle .mat-button-toggle-checked mat-icon {
+  color: var(--primary-contrast) !important;
+}
+
+.filters-container .period-toggle .mat-button-toggle {
+  border-color: var(--border-color);
+}
+
+.custom-range-row {
+  display: flex;
+  gap: var(--spacing-md);
+  margin-top: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
+  padding: var(--spacing-md);
+  background: var(--gray-50);
+  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+}
+
+.custom-range-row .date-field,
+.custom-range-row .filter-field {
+  flex: 1 1 180px;
+  min-width: 180px;
+}
+
+.summary-section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--spacing-lg);
+  margin-bottom: var(--spacing-xl);
+}
+
+.summary-card {
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.summary-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
+}
+
+.summary-card .mat-mdc-card-content,
+.summary-card mat-card-content {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-lg);
+  padding: var(--spacing-xl) !important;
+}
+
+.summary-card .summary-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-lg);
+}
+
+.summary-card .summary-icon mat-icon {
+  font-size: 32px;
+  width: 32px;
+  height: 32px;
+}
+
+.summary-card .summary-details {
+  flex: 1;
+}
+
+.summary-card .summary-label {
+  margin: 0 0 var(--spacing-xs) 0;
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+}
+
+.summary-card .summary-value {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--primary-color);
+}
+
+.summary-card .summary-meta {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.summary-card.total-card {
+  border-left: 4px solid var(--success-color);
+}
+
+.summary-card.total-card .summary-icon {
+  background: rgba(var(--success-rgb), 0.1);
+  color: var(--success-color);
+}
+
+.summary-card.total-card .summary-value {
+  color: var(--success-color);
+}
+
+.summary-card.count-card {
+  border-left: 4px solid var(--primary-color);
+}
+
+.summary-card.count-card .summary-icon {
+  background: rgba(var(--primary-rgb), 0.1);
+  color: var(--primary-color);
+}
+
+.module-action-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--spacing-sm);
+  flex-wrap: wrap;
+  padding: var(--spacing-sm) var(--spacing-md) var(--spacing-md);
+}
+
+@media (max-width: 767px) {
+  .page-container {
+    padding: var(--spacing-xs);
+  }
+
+  .custom-range-row {
+    flex-direction: column;
+  }
+
+  .custom-range-row .date-field,
+  .custom-range-row .filter-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+}

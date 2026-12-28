@@ -28,7 +28,7 @@ export class GradeViewComponent implements OnInit {
   gradeValue?: string;
   grade?: Grade;
   stats?: GradeStats;
-  branchId?: number;
+  branchId?: string | number;
   
   // Permission checks
   hasEditPermission = false;
@@ -46,7 +46,7 @@ export class GradeViewComponent implements OnInit {
   ngOnInit(): void {
     this.route.queryParamMap.subscribe(qp => {
       const raw = qp.get('branch_id');
-      this.branchId = raw ? Number(raw) : undefined;
+      this.branchId = raw || undefined;
     });
     this.route.params.subscribe(params => {
       if (params['id']) {
@@ -86,7 +86,7 @@ export class GradeViewComponent implements OnInit {
           this.stats = response.data;
         }
       },
-      error: (error) => {
+      error: () => {
       }
     });
   }

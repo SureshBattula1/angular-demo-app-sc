@@ -237,6 +237,9 @@ export class TransportService {
   getStudentTracking(studentUserId: string | number): Observable<ApiResponse<any>> {
     return this.api.get(`/transport/student/${studentUserId}/tracking`);
   }
+  getStudentAssignment(studentUserId: string | number): Observable<ApiResponse<StudentTransport>> {
+    return this.api.get<StudentTransport>(`/transport/student/${studentUserId}/assignment`);
+  }
 
   // =========================================================================
   // 10. Finance (Fees, Expenses, Fuel, Maintenance)

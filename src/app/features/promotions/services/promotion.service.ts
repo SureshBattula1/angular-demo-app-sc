@@ -82,7 +82,7 @@ export class PromotionService {
   /**
    * Get KPI statistics for the Promotion Dashboard
    */
-  getDashboardStats(params?: { branch_id?: number; academic_year_id?: number }): Observable<ApiResponse<{ data: PromotionDashboardStats }>> {
+  getDashboardStats(params?: { branch_id?: number | string; academic_year_id?: number | string }): Observable<ApiResponse<{ data: PromotionDashboardStats }>> {
     return this.apiService.get(`${this.ENDPOINT}/promotion-dashboard-stats`, params);
   }
 
@@ -111,10 +111,10 @@ export class PromotionService {
    * Promote students (basic promotion)
    */
   promoteStudents(data: {
-    student_ids: number[];
+    student_ids: (number | string)[];
     from_grade: string;
     to_grade: string;
-    to_academic_year_id: number;
+    to_academic_year_id: number | string;
     from_section?: string;
     to_section?: string;
   }): Observable<ApiResponse> {
@@ -125,17 +125,17 @@ export class PromotionService {
    * Promote students with fee handling and carry-forward
    */
   promoteStudentsWithFeeHandling(data: {
-    student_ids: number[];
+    student_ids: (number | string)[];
     from_grade: string;
     to_grade: string;
-    to_academic_year_id: number;
+    to_academic_year_id: number | string;
     from_academic_year_id?: number | string;
     check_eligibility?: boolean;
     from_section?: string;
     to_section?: string;
     batch_id?: string;
-    student_sections?: Record<number, string>;
-    student_dispositions?: Record<number, 'Promote' | 'Retain'>;
+    student_sections?: Record<string, string>;
+    student_dispositions?: Record<string, 'Promote' | 'Retain'>;
   }): Observable<ApiResponse> {
     return this.apiService.post(`${this.ENDPOINT}/promote-with-fee-handling`, data);
   }
@@ -144,10 +144,10 @@ export class PromotionService {
    * Preview promotion impact before executing
    */
   previewPromotion(data: {
-    student_ids: number[];
+    student_ids: (number | string)[];
     from_grade: string;
     to_grade: string;
-    to_academic_year_id?: number;
+    to_academic_year_id?: number | string;
     academic_year?: string;
     from_section?: string;
     to_section?: string;
@@ -159,8 +159,8 @@ export class PromotionService {
    * Revert (unpromote) students back to a previous grade (legacy)
    */
   revertPromotion(data: {
-    student_ids: number[];
-    academic_year_id: number;
+    student_ids: (number | string)[];
+    academic_year_id: number | string;
     from_grade: string;
     to_grade: string;
     from_section?: string;

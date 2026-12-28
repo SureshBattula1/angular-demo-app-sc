@@ -14,13 +14,14 @@ import {
   NotificationCampaignService
 } from '../../services/notification-campaign.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
-import { BranchService as BranchAccessService } from '../../../../core/services/branch.service';
+import { BranchService } from '../../../branches/services/branch.service';
 import { GradeService } from '../../../grades/services/grade.service';
 import { SectionService } from '../../../sections/services/section.service';
 import { DoughnutChartComponent, DoughnutChartData } from '../../../../shared/components/charts/doughnut-chart/doughnut-chart.component';
 import { BarChartComponent, BarChartData } from '../../../../shared/components/charts/bar-chart/bar-chart.component';
 import { LineChartComponent, LineChartData } from '../../../../shared/components/charts/line-chart/line-chart.component';
 import { appendHubTeamFields } from '../../config/campaign-search.config';
+import { hasCompleteDateRange, toLocalDateParam } from '../../../../core/utils/local-date.util';
 
 type HubTab = 'dashboard' | string;
 type DashboardPeriod = 'today' | 'week' | 'month' | 'custom' | 'all';
@@ -314,7 +315,7 @@ export class CampaignHubComponent implements OnInit {
   constructor(
     private campaigns: NotificationCampaignService,
     private errorHandler: ErrorHandlerService,
-    private branchAccess: BranchAccessService,
+    private branchService: BranchService,
     private gradeService: GradeService,
     private sectionService: SectionService,
     private router: Router,
@@ -393,7 +394,7 @@ export class CampaignHubComponent implements OnInit {
   }
 
   onCustomRangeChange(): void {
-    if (this.selectedPeriod.value === 'custom' && this.customFromDate.value && this.customToDate.value) {
+    if (this.selectedPeriod.value === 'custom' && hasCompleteDateRange(this.customFromDate.value, this.customToDate.value)) {
       this.load();
     }
   }
@@ -780,26 +781,24 @@ export class CampaignHubComponent implements OnInit {
   private dashboardDateRange(): { from?: string; to?: string } {
     const period = this.selectedPeriod.value ?? 'all';
     const today = new Date();
-    const toIso = (d: Date) => d.toISOString().slice(0, 10);
-
     if (period === 'all') {
       return {};
     }
     if (period === 'today') {
-      const d = toIso(today);
+      const d = toLocalDateParam(today);
       return { from: d, to: d };
     }
     if (period === 'week') {
       const start = new Date(today);
       start.setDate(today.getDate() - 6);
-      return { from: toIso(start), to: toIso(today) };
+      return { from: toLocalDateParam(start), to: toLocalDateParam(today) };
     }
     if (period === 'month') {
       const start = new Date(today.getFullYear(), today.getMonth(), 1);
-      return { from: toIso(start), to: toIso(today) };
+      return { from: toLocalDateParam(start), to: toLocalDateParam(today) };
     }
-    if (period === 'custom' && this.customFromDate.value && this.customToDate.value) {
-      return { from: toIso(this.customFromDate.value), to: toIso(this.customToDate.value) };
+    if (period === 'custom' && hasCompleteDateRange(this.customFromDate.value, this.customToDate.value)) {
+      return { from: toLocalDateParam(this.customFromDate.value), to: toLocalDateParam(this.customToDate.value) };
     }
     return {};
   }
@@ -873,7 +872,7 @@ export class CampaignHubComponent implements OnInit {
   }
 
   private loadBranches(): void {
-    this.branchAccess.getAccessibleBranches().subscribe({
+    this.branchService.getBranches({ is_active: true }).subscribe({
       next: response => {
         this.branches = (response.data || []).map(branch => ({ id: branch.id, name: branch.name }));
         this.canSelectBranch = response.can_select_branch === true;

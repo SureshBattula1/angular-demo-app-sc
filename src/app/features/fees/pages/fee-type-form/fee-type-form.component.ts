@@ -72,7 +72,7 @@ export class FeeTypeFormComponent implements OnInit {
   }
   
   loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit(this.feeTypeForm?.get('branch_id')?.value).subscribe({
       next: (response: any) => {
         if (response.success && response.data) {
           this.branches = response.data;
@@ -119,6 +119,8 @@ export class FeeTypeFormComponent implements OnInit {
       next: (response) => {
         if (response.success && response.data) {
           this.feeTypeForm.patchValue(response.data);
+          this.loadBranches();
+          this.feeTypeForm.get('branch_id')?.disable({ emitEvent: false });
 
           // Backward compatibility: if this fee type is from before academic_year_id existed
           // and the API returns no value, fall back to current academic year.
@@ -146,7 +148,7 @@ export class FeeTypeFormComponent implements OnInit {
     }
     
     this.submitting = true;
-    const formData = this.feeTypeForm.value;
+    const formData = this.feeTypeForm.getRawValue();
     
     const request = this.isEditMode
       ? this.feeTypeService.updateFeeType(this.feeTypeId!, formData)

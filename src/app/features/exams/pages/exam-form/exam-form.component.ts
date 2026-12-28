@@ -112,7 +112,7 @@ export class ExamFormComponent implements OnInit {
   }
 
   loadBranches(): void {
-    this.branchService.getBranches().subscribe({
+    this.branchService.getBranchesForEdit(this.examForm?.get('branch_id')?.value).subscribe({
       next: (response) => {
         if (response.success) {
           this.branches = response.data || [];
@@ -166,6 +166,8 @@ export class ExamFormComponent implements OnInit {
         if (response.success && response.data) {
           const data = response.data;
           this.examForm.patchValue(data);
+          this.loadBranches();
+          this.examForm.get('branch_id')?.disable({ emitEvent: false });
           // When editing, disable academic year if exam is linked to a term
           if (data.exam_term_id) {
             this.examForm.get('academic_year')?.disable({ emitEvent: false });

@@ -17,6 +17,8 @@ import { ErrorHandlerService } from '../../../../core/services/error-handler.ser
 import { ExportService } from '../../../../shared/services/export.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { RevertConfirmDialogComponent } from '../../components/revert-confirm-dialog/revert-confirm-dialog.component';
+import { RevertRemarksDialogComponent } from '../../components/revert-remarks-dialog/revert-remarks-dialog.component';
+import { moduleBasePath } from '../../../../core/utils/settings-module-path.util';
 
 @Component({
   selector: 'app-import-history',
@@ -334,7 +336,7 @@ export class ImportHistoryComponent implements OnInit {
 
   onAction(event: { action: string; row: any | null }): void {
     if (event.action === 'add') {
-      this.router.navigate(['/imports']);
+      this.router.navigate([moduleBasePath(this.router, 'imports')]);
     }
   }
 
@@ -348,44 +350,16 @@ export class ImportHistoryComponent implements OnInit {
     this.selectedBatches = selected;
   }
 
-  onExport(format: 'excel' | 'pdf' | 'csv'): void {
-    if (!this.history || this.history.length === 0) {
-      this.errorHandler.showInfo('No records to export');
-      return;
-    }
-
-    this.errorHandler.showInfo(`Exporting as ${format.toUpperCase()}...`);
-
-    const headers = ['Batch ID', 'Branch', 'Entity', 'File Name', 'Total Rows', 'Imported', 'Status', 'Uploaded By', 'Upload Date'];
-    const rows = this.history.map(item => [
-      item.batch_id,
-      item.branch_name,
-      item.entity_type_display,
-      item.file_name,
-      item.total_rows,
-      item.progress_display,
-      item.status_badge,
-      item.uploader_name,
-      item.created_at_display
-    ]);
-
-    const csvContent = [headers.join(','), ...rows.map(r => r.map(val => `"${(val || '').toString().replace(/"/g, '""')}"`).join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `import_history_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  onExport(_format: 'excel' | 'pdf' | 'csv'): void {
+    // DataTable downloads the selected rows when no server export is used.
   }
 
   viewBatch(batchId: string): void {
-    this.router.navigate(['/imports/view', batchId]);
+    this.router.navigate([`${moduleBasePath(this.router, 'imports')}/view`, batchId]);
   }
 
   editBatch(record: any): void {
-    const route = record.entity_type === 'teacher' ? '/imports/teachers' : '/imports/students';
+    const route = `${moduleBasePath(this.router, 'imports')}/${record.entity_type === 'teacher' ? 'teachers' : 'students'}`;
     this.router.navigate([route], { queryParams: { batch_id: record.batch_id } });
   }
 
@@ -447,43 +421,60 @@ export class ImportHistoryComponent implements OnInit {
   }
 
   approveRevert(record: any): void {
-    const remarks = prompt(`Approve revert for batch "${record.batch_id}"?\n\nEnter optional remarks (or leave empty):`);
-    if (remarks === null) {
-      return; // cancelled
-    }
-
-    this.loading = true;
-    this.importService.approveRevertRequest(record.batch_id, remarks).subscribe({
-      next: (res) => {
-        this.errorHandler.showSuccess(res.message || 'Revert approved and executed successfully.');
-        this.loadHistory(this.currentPage);
-      },
-      error: (err) => {
-        this.loading = false;
-        this.errorHandler.showError(err);
+    const dialogRef = this.dialog.open(RevertRemarksDialogComponent, {
+      width: '440px',
+      data: {
+        title: 'Approve revert',
+        message: `Approve revert for batch "${record.batch_id}"? Optional remarks can be left empty.`,
+        label: 'Remarks',
+        required: false,
+        confirmLabel: 'Approve'
       }
+    });
+    dialogRef.afterClosed().subscribe(remarks => {
+      if (remarks === undefined) {
+        return;
+      }
+      this.loading = true;
+      this.importService.approveRevertRequest(record.batch_id, remarks).subscribe({
+        next: (res) => {
+          this.errorHandler.showSuccess(res.message || 'Revert approved and executed successfully.');
+          this.loadHistory(this.currentPage);
+        },
+        error: (err) => {
+          this.loading = false;
+          this.errorHandler.showError(err);
+        }
+      });
     });
   }
 
   rejectRevert(record: any): void {
-    const reason = prompt(`Reject revert request for batch "${record.batch_id}":\n\nPlease provide a rejection reason:`);
-    if (!reason || reason.trim().length === 0) {
-      if (reason !== null) {
-        this.errorHandler.showError('Rejection reason is required.');
+    const dialogRef = this.dialog.open(RevertRemarksDialogComponent, {
+      width: '440px',
+      data: {
+        title: 'Reject revert',
+        message: `Reject revert request for batch "${record.batch_id}". A rejection reason is required.`,
+        label: 'Rejection reason',
+        required: true,
+        confirmLabel: 'Reject'
       }
-      return;
-    }
-
-    this.loading = true;
-    this.importService.rejectRevertRequest(record.batch_id, reason.trim()).subscribe({
-      next: (res) => {
-        this.errorHandler.showSuccess(res.message || 'Revert request rejected.');
-        this.loadHistory(this.currentPage);
-      },
-      error: (err) => {
-        this.loading = false;
-        this.errorHandler.showError(err);
+    });
+    dialogRef.afterClosed().subscribe(reason => {
+      if (reason === undefined) {
+        return;
       }
+      this.loading = true;
+      this.importService.rejectRevertRequest(record.batch_id, reason).subscribe({
+        next: (res) => {
+          this.errorHandler.showSuccess(res.message || 'Revert request rejected.');
+          this.loadHistory(this.currentPage);
+        },
+        error: (err) => {
+          this.loading = false;
+          this.errorHandler.showError(err);
+        }
+      });
     });
   }
 

@@ -56,7 +56,9 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/bulk-management/pages/bulk-management-shell/bulk-management-shell.component').then(
             m => m.BulkManagementShellComponent
-          )
+          ),
+        canActivate: [permissionGuard],
+        data: { permissions: 'bulk_management.view' }
       },
       {
         path: 'sections',
@@ -104,19 +106,25 @@ export const routes: Routes = [
         path: 'attendance',
         loadChildren: () => import('./features/attendance/attendance.routes').then(m => m.ATTENDANCE_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: ['student_attendance.view', 'student_attendance.mark', 'teacher_attendance.view', 'teacher_attendance.mark'], permissionMode: 'any' }
+        data: { permissions: ['student_attendance.view', 'student_attendance.mark', 'teacher_attendance.view', 'teacher_attendance.mark'], permissionMode: 'any', studentOwnRecord: true }
       },
       {
         path: 'leaves',
         loadChildren: () => import('./features/leaves/leaves.routes').then(m => m.leavesRoutes),
         canActivate: [permissionGuard],
-        data: { permissions: ['leaves.view', 'leaves.create'], permissionMode: 'any' }
+        data: { permissions: ['leaves.view', 'leaves.create'], permissionMode: 'any', studentOwnRecord: true }
       },
       {
         path: 'accounts',
         loadChildren: () => import('./features/accounts/accounts.routes').then(m => m.ACCOUNTS_ROUTES),
         canActivate: [permissionGuard],
         data: { permissions: ['accounts.view', 'transactions.view'], permissionMode: 'any' }
+      },
+      {
+        // Invoice module is unused in the current school app. Fees and Accounts cover finance.
+        path: 'invoices',
+        redirectTo: '/dashboard',
+        pathMatch: 'prefix'
       },
       {
         path: 'holidays',
@@ -128,13 +136,13 @@ export const routes: Routes = [
         path: 'id-cards',
         loadChildren: () => import('./features/id-cards/id-cards.routes').then(m => m.ID_CARD_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: ['id_cards.view', 'id_cards.verify'], permissionMode: 'any' }
+        data: { permissions: ['id_cards.view', 'id_cards.verify'], permissionMode: 'any', studentOwnRecord: true }
       },
       {
         path: 'fees',
         loadChildren: () => import('./features/fees/fees.routes').then(m => m.FEES_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: ['fees.view', 'fees.collect'], permissionMode: 'any' }
+        data: { permissions: ['fees.view', 'fees.collect', 'fees.report'], permissionMode: 'any', studentOwnRecord: true }
       },
       {
         path: 'assignments',
@@ -146,7 +154,7 @@ export const routes: Routes = [
         path: 'exams',
         loadChildren: () => import('./features/exams/exams.routes').then(m => m.EXAMS_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: ['exams.view', 'exams.create'], permissionMode: 'any' }
+        data: { permissions: ['exams.view', 'exams.create'], permissionMode: 'any', studentOwnRecord: true }
       },
       {
         path: 'imports',
@@ -164,13 +172,13 @@ export const routes: Routes = [
         path: 'library',
         loadChildren: () => import('./features/library/library.routes').then(m => m.LIBRARY_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: ['library.view', 'library.create'], permissionMode: 'any' }
+        data: { permissions: 'library.view', studentOwnRecord: true }
       },
       {
         path: 'transport',
         loadChildren: () => import('./features/transport/transport.routes').then(m => m.TRANSPORT_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: ['transport.view', 'transport.create'], permissionMode: 'any' }
+        data: { permissions: ['transport.view', 'transport.create'], permissionMode: 'any', studentOwnRecord: true }
       },
       {
         path: 'timetable',
@@ -182,7 +190,7 @@ export const routes: Routes = [
         path: 'events',
         loadChildren: () => import('./features/events/events.routes').then(m => m.EVENTS_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: ['events.view', 'events.create'], permissionMode: 'any' }
+        data: { permissions: 'holidays.view' }
       },
       {
         path: 'notification-campaigns',
@@ -204,7 +212,7 @@ export const routes: Routes = [
         path: 'branch-transfers',
         loadChildren: () => import('./features/branch-transfers/branch-transfers.routes').then(m => m.BRANCH_TRANSFERS_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: ['branch_transfers.view', 'branch_transfers.create'], permissionMode: 'any' }
+        data: { permissions: 'branches.view' }
       },
       {
         path: 'audit-logs',

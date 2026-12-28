@@ -9,7 +9,8 @@ import { AdvancedSearchConfig } from '../../../../shared/components/advanced-sea
 import { GroupService } from '../../services/group.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { StudentGroup } from '../../../../core/models/class-section.model';
-import { BranchService, Branch } from '../../../../core/services/branch.service';
+import { BranchService } from '../../../branches/services/branch.service';
+import { Branch } from '../../../../core/models/branch.model';
 import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 
 @Component({
@@ -225,7 +226,7 @@ export class GroupListComponent implements OnInit, OnDestroy {
   }
   
   loadBranches(): void {
-    this.branchService.getAccessibleBranches().subscribe({
+    this.branchService.getBranches({ is_active: true }).subscribe({
       next: (response) => {
         if (response.success) {
           this.branches = response.data || [];
@@ -366,8 +367,8 @@ export class GroupListComponent implements OnInit, OnDestroy {
     }
   }
   
-  onExport(format: string): void {
-    this.errorHandler.showInfo(`Export as ${format} - Feature coming soon`);
+  onExport(_format: string): void {
+    // DataTable downloads the selected rows when no server export is used.
   }
 }
 

@@ -8,7 +8,6 @@ import { SubjectService } from '../../services/subject.service';
 import { BranchService } from '../../../branches/services/branch.service';
 import { GradeService } from '../../../grades/services/grade.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
-import { PermissionService } from '../../../../core/services/permission.service';
 import { Subject } from '../../../../core/models/subject.model';
 
 @Component({
@@ -176,12 +175,12 @@ export class SubjectListComponent implements OnInit {
           }
         }
       },
-      error: (error) => {
+      error: () => {
       }
     });
   }
   
-  private setGradeOptions(options: Array<{ value: any; label: string; disabled?: boolean }>): void {
+  private setGradeOptions(options: { value: any; label: string; disabled?: boolean }[]): void {
     const gradeField = this.advancedSearchConfig.fields.find(f => f.key === 'grade_level');
     if (gradeField) gradeField.options = options;
   }
@@ -328,13 +327,13 @@ export class SubjectListComponent implements OnInit {
     }
   }
   
-  assignToSections(subject: Subject): void {
+  assignToSections(_subject: Subject): void {
     // Navigate to assignment page
     this.router.navigate(['/subjects/assign']);
   }
   
-  onExport(format: string): void {
-    this.errorHandler.showInfo(`Export as ${format} - Feature coming soon`);
+  onExport(_format: string): void {
+    // DataTable downloads the selected rows when no server export is used.
   }
 }
 

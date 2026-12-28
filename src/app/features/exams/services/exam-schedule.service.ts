@@ -66,6 +66,25 @@ export class ExamScheduleService {
   getStudents(id: string | number): Observable<ApiResponse<any[]>> {
     return this.apiService.get<any[]>(`${this.ENDPOINT}/${id}/students`);
   }
+
+  getScheduleBatch(batchUuid: string): Observable<ApiResponse<ExamScheduleBatch>> {
+    return this.apiService.get<ExamScheduleBatch>(`${this.ENDPOINT}/batch/${batchUuid}`);
+  }
+
+  updateScheduleBatch(
+    batchUuid: string,
+    payload: { schedules: (Partial<ExamSchedule> & { id: string })[] }
+  ): Observable<ApiResponse<ExamScheduleBatch>> {
+    return this.apiService.put<ExamScheduleBatch>(`${this.ENDPOINT}/batch/${batchUuid}`, payload);
+  }
+}
+
+export interface ExamScheduleBatch {
+  batch_uuid: string;
+  exam_id: string;
+  grade: string;
+  section: string | null;
+  schedules: ExamSchedule[];
 }
 
 export interface ExamScheduleBulkRowPayload {

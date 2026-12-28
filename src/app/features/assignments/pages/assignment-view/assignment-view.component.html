@@ -172,6 +172,47 @@
     </mat-card-content>
   </mat-card>
 
+  <mat-card class="detail-card review-card" *ngIf="!isStudentView()">
+    <mat-card-header>
+      <mat-card-title>
+        <mat-icon>rate_review</mat-icon>
+        Submissions
+      </mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <p class="muted" *ngIf="!submissions.length">No submissions yet.</p>
+      <div class="review-row" *ngFor="let row of submissions">
+        <div class="review-head">
+          <strong>{{ row.student_name || 'Student' }}</strong>
+          <span>{{ row.status || (row.submitted_at ? 'Submitted' : 'Pending') }}</span>
+        </div>
+        <p class="prose" *ngIf="row.submission_text">{{ row.submission_text }}</p>
+        <p class="muted" *ngIf="row.submitted_at">Submitted: {{ row.submitted_at | date: 'medium' }}</p>
+        <div class="review-fields" *ngIf="assignment.can_edit">
+          <mat-form-field appearance="outline">
+            <mat-label>Marks</mat-label>
+            <input matInput type="number" [(ngModel)]="row.marks_obtained">
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="feedback-field">
+            <mat-label>Feedback</mat-label>
+            <input matInput [(ngModel)]="row.feedback">
+          </mat-form-field>
+          <button
+            mat-raised-button
+            color="primary"
+            type="button"
+            (click)="gradeSubmission(row)"
+            [disabled]="gradingId === row.id">
+            {{ gradingId === row.id ? 'Saving…' : 'Save grade' }}
+          </button>
+        </div>
+        <p class="muted" *ngIf="!assignment.can_edit && row.marks_obtained != null">
+          Marks: {{ row.marks_obtained }}<span *ngIf="row.feedback"> · {{ row.feedback }}</span>
+        </p>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
   <mat-card class="detail-card attachments-card" *ngIf="assignment.attachments?.length">
     <mat-card-header>
       <mat-card-title>

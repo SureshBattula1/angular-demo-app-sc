@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
-import { IdCardDeskComponent } from './id-card-desk.component';
+import { IdCardEntryComponent } from './id-card-entry.component';
 
 export const ID_CARD_ROUTES: Routes = [
-  { path: '', component: IdCardDeskComponent }
+  { path: '', component: IdCardEntryComponent }
 ];

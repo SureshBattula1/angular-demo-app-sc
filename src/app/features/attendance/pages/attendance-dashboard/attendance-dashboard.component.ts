@@ -11,6 +11,7 @@ import { ErrorHandlerService } from '../../../../core/services/error-handler.ser
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { hasCompleteDateRange, toLocalDateParam } from '../../../../core/utils/local-date.util';
 import { MatTableModule } from '@angular/material/table';
 
 @Component({
@@ -136,10 +137,10 @@ export class AttendanceDashboardComponent implements OnInit {
     // Add custom date range if selected
     if (this.selectedPeriod.value === 'custom') {
       if (this.customFromDate.value) {
-        dateFilters['from_date'] = this.formatDate(this.customFromDate.value);
+        dateFilters['from_date'] = toLocalDateParam(this.customFromDate.value);
       }
       if (this.customToDate.value) {
-        dateFilters['to_date'] = this.formatDate(this.customToDate.value);
+        dateFilters['to_date'] = toLocalDateParam(this.customToDate.value);
       }
     }
     
@@ -179,10 +180,10 @@ export class AttendanceDashboardComponent implements OnInit {
     // Add custom date range if selected
     if (this.selectedPeriod.value === 'custom') {
       if (this.customFromDate.value) {
-        dateFilters['from_date'] = this.formatDate(this.customFromDate.value);
+        dateFilters['from_date'] = toLocalDateParam(this.customFromDate.value);
       }
       if (this.customToDate.value) {
-        dateFilters['to_date'] = this.formatDate(this.customToDate.value);
+        dateFilters['to_date'] = toLocalDateParam(this.customToDate.value);
       }
     }
     
@@ -232,10 +233,10 @@ export class AttendanceDashboardComponent implements OnInit {
     // Add custom date range if selected
     if (this.selectedPeriod.value === 'custom') {
       if (this.customFromDate.value) {
-        filters['from_date'] = this.formatDate(this.customFromDate.value);
+        filters['from_date'] = toLocalDateParam(this.customFromDate.value);
       }
       if (this.customToDate.value) {
-        filters['to_date'] = this.formatDate(this.customToDate.value);
+        filters['to_date'] = toLocalDateParam(this.customToDate.value);
       }
     }
     
@@ -270,7 +271,7 @@ export class AttendanceDashboardComponent implements OnInit {
   }
 
   onCustomRangeChange(): void {
-    if (this.customFromDate.value && this.customToDate.value) {
+    if (hasCompleteDateRange(this.customFromDate.value, this.customToDate.value)) {
       this.loadActiveTabData();
     }
   }
@@ -380,7 +381,7 @@ export class AttendanceDashboardComponent implements OnInit {
           this.sections = [];
         }
       },
-      error: (error) => {
+      error: () => {
         this.sections = [];
       }
     });
@@ -388,12 +389,7 @@ export class AttendanceDashboardComponent implements OnInit {
 
   // Format date for API
   formatDate(date: Date | string): string {
-    if (!date) return '';
-    const d = typeof date === 'string' ? new Date(date) : date;
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return toLocalDateParam(date);
   }
 
   // Get grade label

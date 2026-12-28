@@ -110,7 +110,7 @@ export class FeeStructureFormComponent implements OnInit {
   }
   
   loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit(this.feeForm?.get('branch_id')?.value).subscribe({
       next: (response: any) => {
         if (response.success && response.data) {
           this.branches = response.data;
@@ -218,6 +218,8 @@ export class FeeStructureFormComponent implements OnInit {
               formData['due_date'] = null;
             }
             this.feeForm.patchValue(formData);
+            this.loadBranches();
+            this.feeForm.get('branch_id')?.disable({ emitEvent: false });
           };
           if (structure.branch_id) {
             this.gradeService.getGrades({ branch_id: structure.branch_id }).subscribe({

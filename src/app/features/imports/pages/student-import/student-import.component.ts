@@ -17,7 +17,9 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ImportService } from '../../services/import.service';
+import { moduleBasePath } from '../../../../core/utils/settings-module-path.util';
 import { ApiService } from '../../../../core/services/api.service';
+import { BranchService } from '../../../branches/services/branch.service';
 import { ImportContext, ImportRecord, ValidationResult } from '../../../../core/models/import.model';
 import { GradeService } from '../../../grades/services/grade.service';
 import { AcademicYearService, AcademicYear } from '../../../settings/services/academic-year.service';
@@ -135,6 +137,7 @@ export class StudentImportComponent implements OnInit {
     private router: Router,
     private importService: ImportService,
     private apiService: ApiService,
+    private branchService: BranchService,
     private gradeService: GradeService,
     private academicYearService: AcademicYearService,
     private roleService: RoleService,
@@ -267,12 +270,10 @@ export class StudentImportComponent implements OnInit {
   }
 
   loadBranches(): void {
-    // 🔥 Use /accessible endpoint to respect branch-level access
-    this.apiService.get('/branches/accessible').subscribe({
-      next: (response: any) => {
-        this.branches = response.data || response;
-        
-        // 🔥 Auto-select branch if user has only one branch
+    this.branchService.getBranches({ is_active: true }).subscribe({
+      next: (response) => {
+        this.branches = response.data || [];
+
         if (response.can_select_branch === false && response.user_branch_id) {
           this.contextForm.patchValue({ branch_id: response.user_branch_id });
         }
@@ -476,7 +477,7 @@ export class StudentImportComponent implements OnInit {
         this.isImporting = false;
         this.showSuccess(`Successfully imported ${result.imported_count} students with ${this.studentRole?.name || 'Student'} role`);
         setTimeout(() => {
-          this.router.navigate(['/imports/history']);
+          this.router.navigate([`${moduleBasePath(this.router, 'imports')}/history`]);
         }, 1500);
       },
       error: () => {
@@ -505,7 +506,7 @@ export class StudentImportComponent implements OnInit {
 
   cancelImport(): void {
     if (!this.currentBatchId) {
-      this.router.navigate(['/imports']);
+      this.router.navigate([moduleBasePath(this.router, 'imports')]);
       return;
     }
 
@@ -513,7 +514,7 @@ export class StudentImportComponent implements OnInit {
       this.importService.cancelImport('student', this.currentBatchId).subscribe({
         next: () => {
           this.showSuccess('Import cancelled');
-          this.router.navigate(['/imports']);
+          this.router.navigate([moduleBasePath(this.router, 'imports')]);
         },
         error: () => {
           this.showError('Failed to cancel import');

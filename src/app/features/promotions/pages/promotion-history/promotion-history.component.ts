@@ -16,6 +16,7 @@ import { BranchService } from '../../../branches/services/branch.service';
 import { AcademicYearService } from '../../../settings/services/academic-year.service';
 import { ExportService } from '../../../../shared/services/export.service';
 import { RevertPromotionDialogComponent } from '../../components/revert-promotion-dialog/revert-promotion-dialog.component';
+import { moduleBasePath } from '../../../../core/utils/settings-module-path.util';
 
 @Component({
   selector: 'app-promotion-history',
@@ -88,7 +89,7 @@ export class PromotionHistoryComponent implements OnInit {
         show: (row) => row.status === 'completed' || row.status === 'partially_reverted'
       }
     ],
-    selectable: false,
+    selectable: true,
     pagination: true,
     searchable: true,
     advancedSearch: true,
@@ -225,7 +226,7 @@ export class PromotionHistoryComponent implements OnInit {
   }
 
   viewBatch(batchId: string): void {
-    this.router.navigate(['/promotions/view', batchId]);
+    this.router.navigate([`${moduleBasePath(this.router, 'promotions')}/view`, batchId]);
   }
 
   openRevertDialog(batch: any): void {
@@ -277,7 +278,7 @@ export class PromotionHistoryComponent implements OnInit {
   onSelectionChange(_selected: any[]): void {}
 
   onNewPromotion(): void {
-    this.router.navigate(['/promotions/promote']);
+    this.router.navigate([`${moduleBasePath(this.router, 'promotions')}/promote`]);
   }
 
   onPaginationChange(event: PaginationEvent): void {
@@ -318,34 +319,6 @@ export class PromotionHistoryComponent implements OnInit {
   }
 
   onExport(_format: 'excel' | 'csv' | 'pdf'): void {
-    if (this.history.length === 0) {
-      this.snackBar.open('No data to export', 'Close', { duration: 2000 });
-      return;
-    }
-
-    const headers = ['Batch ID', 'Branch', 'From Class', 'Target Class', 'Total Students', 'Promoted', 'Retained', 'Carried Fees', 'Status', 'Executed By', 'Date'];
-    const rows = this.history.map(b => [
-      b.batch_id,
-      b.branch_name,
-      b.from_class_display,
-      b.to_class_display,
-      b.total_students,
-      b.promoted_count,
-      b.retained_count,
-      b.fees_display,
-      b.status_badge,
-      b.executor_name,
-      b.created_at_display
-    ]);
-
-    const csvContent = [headers.join(','), ...rows.map(r => r.map(val => `"${(val || '').toString().replace(/"/g, '""')}"`).join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `promotion_batches_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // DataTable downloads the selected rows when no server export is used.
   }
 }

@@ -15,6 +15,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { PromotionService, PromotionBatch, PromotionStudentItem } from '../../services/promotion.service';
 import { ExportService } from '../../../../shared/services/export.service';
 import { RevertPromotionDialogComponent } from '../../components/revert-promotion-dialog/revert-promotion-dialog.component';
+import { moduleBasePath } from '../../../../core/utils/settings-module-path.util';
 
 @Component({
   selector: 'app-promotion-view',
@@ -206,7 +207,7 @@ export class PromotionViewComponent implements OnInit {
   }
 
   onBack(): void {
-    this.router.navigate(['/promotions/history']);
+    this.router.navigate([`${moduleBasePath(this.router, 'promotions')}/history`]);
   }
 
   formatDate(dateStr?: string | null): string {

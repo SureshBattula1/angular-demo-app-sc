@@ -369,7 +369,7 @@ export class NotificationCampaignService {
         key: string;
         label: string;
         people: {
-          user_id: number;
+          user_id: number | string;
           name: string;
           subtitle: string;
           attendance_marked?: boolean;

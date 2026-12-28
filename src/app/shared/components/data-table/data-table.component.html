@@ -39,7 +39,7 @@
     </div>
     
     <!-- Row 2: Search on Left, Filters on Right -->
-    <div class="header-row-2" *ngIf="config.filterable || config.searchable || config.exportable">
+    <div class="header-row-2" *ngIf="config.filterable || config.searchable || config.exportable || showColumnPicker()">
       <!-- Left Side: Search Section -->
       <div class="search-section" *ngIf="config.searchable">
         <mat-form-field appearance="outline" class="search-field">
@@ -56,6 +56,17 @@
       
       <!-- Right Side: Filter Info and Export -->
       <div class="filter-actions-block">
+        <!-- Column picker -->
+        <button mat-icon-button
+          *ngIf="showColumnPicker()"
+          class="column-picker-btn"
+          [matMenuTriggerFor]="columnMenu"
+          matTooltip="Columns"
+          matTooltipPosition="below"
+          aria-label="Choose columns">
+          <mat-icon>view_column</mat-icon>
+        </button>
+
         <!-- Advanced Search Button -->
         <button mat-icon-button 
           *ngIf="advancedSearchConfig"
@@ -110,12 +121,27 @@
     </div>
   </div>
 
+  <div class="selection-banner" *ngIf="showPageSelectBanner() || showAllMatchingBanner()">
+    <span *ngIf="showPageSelectBanner()">
+      All {{ getPageSelectionCount() }} records on this page are selected.
+      <button type="button" class="selection-banner-action" (click)="selectAllMatchingRecords()">
+        Select all {{ totalCount }} records
+      </button>
+    </span>
+    <span *ngIf="showAllMatchingBanner()">
+      All {{ totalCount }} records are selected.
+      <button type="button" class="selection-banner-action" (click)="clearSelection()">
+        Clear selection
+      </button>
+    </span>
+  </div>
+
   <!-- Table View (Desktop/Tablet) -->
   <div class="table-wrapper" *ngIf="viewMode === 'list' && dataSource && dataSource.data && dataSource.data.length > 0">
     <table mat-table [dataSource]="dataSource" matSort class="data-table">
       
       <!-- Selection Column -->
-      <ng-container matColumnDef="select" *ngIf="config.selectable">
+      <ng-container matColumnDef="select" *ngIf="isSelectable()">
         <th mat-header-cell *matHeaderCellDef class="checkbox-column">
           <mat-checkbox
             (change)="$event ? toggleAllRows() : null"
@@ -237,7 +263,7 @@
     <!-- Cards -->
     <mat-card *ngFor="let row of dataSource && dataSource.data ? dataSource.data : []" class="data-card" (click)="onRowClick(row)">
       <mat-card-content>
-        <div class="card-field" *ngFor="let column of config.columns">
+        <div class="card-field" *ngFor="let column of visibleColumns">
           <span class="field-label">{{ column.header }}:</span>
           <span class="field-value" [class.number-value]="column.type === 'number'">{{ getCellValue(row, column) }}</span>
         </div>
@@ -270,6 +296,37 @@
     <app-loader message="Loading"></app-loader>
   </div>
   
+  <mat-menu #columnMenu="matMenu" class="column-picker-menu" xPosition="before">
+    <div class="column-picker" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+      <div class="column-picker-title">Columns</div>
+      <div
+        cdkDropList
+        class="column-picker-list"
+        (cdkDropListDropped)="onColumnDrop($event)">
+        <div
+          class="column-picker-item"
+          *ngFor="let column of orderedColumns"
+          cdkDrag>
+          <mat-icon class="column-drag-handle" cdkDragHandle>drag_indicator</mat-icon>
+          <mat-checkbox
+            [checked]="isColumnVisible(column.key)"
+            [disabled]="!canToggleColumn(column)"
+            (change)="toggleColumnVisibility(column, $event.checked)"
+            (click)="$event.stopPropagation()">
+            {{ column.header }}
+          </mat-checkbox>
+        </div>
+      </div>
+      <button
+        mat-button
+        type="button"
+        class="column-picker-reset"
+        (click)="resetColumns()">
+        Reset to default
+      </button>
+    </div>
+  </mat-menu>
+
   <!-- Advanced Search Sidebar -->
   <app-advanced-search-sidebar
     *ngIf="advancedSearchConfig"

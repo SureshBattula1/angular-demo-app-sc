@@ -18,11 +18,20 @@ import { DashboardService } from './dashboard.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchService } from '../branches/services/branch.service';
 import { BranchService as BranchAccessService } from '../../core/services/branch.service';
+import { PermissionService } from '../../core/services/permission.service';
 import { canShowBranchSelector, resolveDefaultBranchId } from '../../core/utils/branch-selection.util';
+import { currentUserId } from '../../core/utils/student-self.util';
+import { hasCompleteDateRange, toLocalDateParam } from '../../core/utils/local-date.util';
 import { ThemeService } from '../../core/services/theme.service';
 import { GlobalLoadingService } from '../../core/services/global-loading.service';
-import { Router } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AttendanceService } from '../attendance/services/attendance.service';
+import { FeeService } from '../fees/services/fee.service';
+import { ExamScheduleService } from '../exams/services/exam-schedule.service';
+import { AssignmentService } from '../assignments/services/assignment.service';
+import { TimetableService } from '../timetable/services/timetable.service';
+import { StudentCrudService } from '../students/services/student-crud.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -42,7 +51,8 @@ import { Subscription } from 'rxjs';
     MatSelectModule,
     BarChartComponent,
     DoughnutChartComponent,
-    AppLoaderComponent
+    AppLoaderComponent,
+    RouterModule
   ],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss']
@@ -69,7 +79,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   /** Income/expense widgets are limited to school admin roles. */
   get showFinancialOverview(): boolean {
     const role = this.userRole();
-    return role === 'SuperAdmin' || role === 'Admin' || role === 'BranchAdmin';
+    return role === 'SuperAdmin' || role === 'Admin' || role === 'BranchAdmin' || role === 'Accountant';
   }
   
   // Dashboard data
@@ -100,12 +110,26 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private themeService = inject(ThemeService);
   protected readonly globalLoader = inject(GlobalLoadingService);
 
+  studentAttendanceRate: number | null = null;
+  studentFeesDue: number | null = null;
+  studentUpcomingExams: any[] = [];
+  studentAssignments: any[] = [];
+  studentTimetable: any[] = [];
+  studentOwnLoading = false;
+
   constructor(
     private dashboardService: DashboardService,
     private authService: AuthService,
     private branchService: BranchService,
     private branchAccess: BranchAccessService,
-    private router: Router
+    private permissionService: PermissionService,
+    private router: Router,
+    private attendanceService: AttendanceService,
+    private feeService: FeeService,
+    private examScheduleService: ExamScheduleService,
+    private assignmentService: AssignmentService,
+    private timetableService: TimetableService,
+    private studentCrudService: StudentCrudService
   ) {
     effect(() => {
       this.themeService.currentTheme();
@@ -163,7 +187,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
     // accessible branches and the template renders a role-appropriate subset:
     //  - SuperAdmin / Admin / BranchAdmin: full dashboard incl. financial
     //  - Teacher: same layout as admin (filters, charts, birthdays), no financial
-    //  - Student: total students, student attendance
+    //  - Student: own attendance, fees due, upcoming exams, timetable, assignments
+    if (role === 'Student') {
+      this.loadStudentOwnDashboard();
+      return;
+    }
+
     this.loadDashboard();
 
     // Auto-refresh every 5 minutes for 'today' view
@@ -186,6 +215,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
             can_select_branch: response.can_select_branch ?? this.branchAccess.canSelectBranch(),
             user_branch_id: response.user_branch_id ?? this.branchAccess.getUserBranchId()
           });
+          const selected = this.selectedBranch.value;
+          if (selected && selected !== 'all' && !this.branches.some(b => String(b.id) === String(selected))) {
+            this.selectedBranch.setValue('all');
+            this.onBranchChange();
+          }
           if (!this.canSelectBranch) {
             const locked = resolveDefaultBranchId(
               {
@@ -220,6 +254,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
     } else {
       this.selectedBranchName = 'All Branches';
     }
+    const user = this.authService.currentUser();
+    if (user?.id) {
+      const operating = branchId && branchId !== 'all' ? branchId : 'all';
+      this.permissionService.setOperatingBranch(this.canSelectBranch ? operating : (user.branch_id ?? null));
+      this.permissionService.loadUserPermissions(user.id).subscribe();
+    }
     this.loadDashboard();
   }
 
@@ -231,6 +271,60 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (this.autoRefreshInterval) {
       clearInterval(this.autoRefreshInterval);
     }
+  }
+
+  loadStudentOwnDashboard(): void {
+    const userId = currentUserId(this.authService);
+    this.studentOwnLoading = true;
+    this.loading = true;
+    this.error = null;
+    if (!userId) {
+      this.error = 'Could not resolve your student account.';
+      this.loading = false;
+      this.studentOwnLoading = false;
+      return;
+    }
+
+    this.attendanceService.getStudentAttendanceOverview(userId).subscribe({
+      next: response => {
+        this.studentAttendanceRate = response.data?.current_year?.percentage ?? null;
+      }
+    });
+    this.feeService.getStudentFees(userId).subscribe({
+      next: response => {
+        const pending = response.data?.pending_fees || [];
+        this.studentFeesDue = pending.reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
+      }
+    });
+    this.examScheduleService.getSchedules({ upcoming: true }).subscribe({
+      next: response => {
+        this.studentUpcomingExams = (response.data || []).slice(0, 5);
+      }
+    });
+    this.assignmentService.getAssignments({ per_page: 5 }).subscribe({
+      next: response => {
+        this.studentAssignments = (response.data || []).slice(0, 5);
+        this.loading = false;
+        this.studentOwnLoading = false;
+      },
+      error: () => {
+        this.loading = false;
+        this.studentOwnLoading = false;
+      }
+    });
+    this.studentCrudService.getStudents({ per_page: 1 }).subscribe({
+      next: response => {
+        const own = (response.data || [])[0];
+        if (own?.grade && own?.section) {
+          this.timetableService.getTimetableByClass(String(own.grade), String(own.section)).subscribe({
+            next: timetable => {
+              const schedule = timetable.data?.schedule || {};
+              this.studentTimetable = Object.values(schedule).flat().slice(0, 6);
+            }
+          });
+        }
+      }
+    });
   }
 
   /**
@@ -254,10 +348,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     // Add custom date range if selected
     if (this.selectedPeriod.value === 'custom') {
       if (this.customFromDate.value) {
-        params.from_date = this.formatDate(this.customFromDate.value);
+        params.from_date = toLocalDateParam(this.customFromDate.value);
       }
       if (this.customToDate.value) {
-        params.to_date = this.formatDate(this.customToDate.value);
+        params.to_date = toLocalDateParam(this.customToDate.value);
       }
     }
     
@@ -289,7 +383,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
    * Handle custom date range change
    */
   onCustomRangeChange(): void {
-    if (this.customFromDate.value && this.customToDate.value) {
+    if (hasCompleteDateRange(this.customFromDate.value, this.customToDate.value)) {
       this.loadDashboard();
     }
   }
@@ -298,10 +392,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
    * Format date for API
    */
   private formatDate(date: Date): string {
-    const d = new Date(date);
-    const month = ('0' + (d.getMonth() + 1)).slice(-2);
-    const day = ('0' + d.getDate()).slice(-2);
-    return `${d.getFullYear()}-${month}-${day}`;
+    return toLocalDateParam(date);
   }
   
   /**

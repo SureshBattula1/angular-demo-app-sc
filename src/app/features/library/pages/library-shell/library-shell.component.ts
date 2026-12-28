@@ -1,7 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
+import { AuthService } from '../../../../core/services/auth.service';
 
 @Component({
   selector: 'app-library-shell',
@@ -10,4 +11,9 @@ import { MaterialModule } from '../../../../shared/modules/material/material.mod
   templateUrl: './library-shell.component.html',
   styleUrls: ['./library-shell.component.scss']
 })
-export class LibraryShellComponent {}
+export class LibraryShellComponent {
+  private auth = inject(AuthService);
+  get isStudent(): boolean {
+    return this.auth.currentUser()?.role === 'Student';
+  }
+}

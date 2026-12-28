@@ -158,6 +158,29 @@
         </mat-card>
       </div>
     </mat-card>
+
+    <mat-card class="dashboard-stats">
+      <h2>Recent recipients</h2>
+      <p *ngIf="!smsUserStatusRows.length">No recipient activity in this period.</p>
+      <table *ngIf="smsUserStatusRows.length" class="recipient-table">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Phone</th>
+            <th>Last send</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of smsUserStatusRows">
+            <td>{{ row.user }}</td>
+            <td>{{ row.phone }}</td>
+            <td>{{ row.lastSms }}</td>
+            <td>{{ row.status }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </mat-card>
   </div>
 
   <!-- SMS tab: same container pattern as Templates (data-table + actions inside child) -->

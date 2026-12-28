@@ -88,18 +88,6 @@
       </button>
     </mat-menu>
     
-    <!-- Theme Selector - Desktop -->
-    <mat-form-field appearance="outline" class="header-toolbar-select theme-selector desktop-only" subscriptSizing="dynamic">
-      <mat-icon matPrefix class="header-select-prefix">palette</mat-icon>
-      <mat-label>Theme</mat-label>
-      <mat-select [(value)]="selectedTheme" (selectionChange)="onThemeChange($event.value)">
-        <mat-option *ngFor="let theme of themeOptions" [value]="theme.value">
-          <mat-icon class="theme-color-icon" [style.--icon-color]="theme.color">palette</mat-icon>
-          {{ theme.label }}
-        </mat-option>
-      </mat-select>
-    </mat-form-field>
-    
     <app-notification-bell></app-notification-bell>
     
     <button mat-button [matMenuTriggerFor]="userMenu" aria-label="User menu" class="user-avatar-btn">
@@ -297,8 +285,8 @@
   </ng-template>
 </mat-menu>
 
-<!-- Mobile/Desktop Theme Submenu -->
-<mat-menu #themeSubMenu="matMenu">
+<!-- Theme submenu: same color icons as the former header dropdown -->
+<mat-menu #themeSubMenu="matMenu" class="theme-menu-panel">
   <button mat-menu-item *ngFor="let theme of themeOptions" (click)="onThemeChange(theme.value)">
     <mat-icon class="theme-color-icon" [style.--icon-color]="theme.color">palette</mat-icon>
     <span>{{ theme.label }}</span>

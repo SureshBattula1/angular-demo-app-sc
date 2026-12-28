@@ -579,47 +579,7 @@ export class TimetableListComponent implements OnInit, OnDestroy {
     });
   }
 
-  onExport(format: 'excel' | 'pdf' | 'csv'): void {
-    if (this.rows.length === 0) {
-      this.errorHandler.showWarning('No class timetables to export.');
-      return;
-    }
-    const headers = [
-      'Code',
-      'Class',
-      'Branch',
-      'Active Days',
-      'Weekly Periods',
-      'Subjects',
-      'Day-to-Day Overrides',
-      'Room',
-      'Status'
-    ];
-    const csvLines = [
-      headers.join(','),
-      ...this.rows.map(r =>
-        [
-          r.class_code,
-          r.class_label,
-          r.branch_label,
-          r.active_days_label,
-          r.weekly_periods_count,
-          r.subjects_count,
-          r.daily_overrides_count,
-          r.room_number || '',
-          r.status_label
-        ]
-          .map(val => `"${String(val).replace(/"/g, '""')}"`)
-          .join(',')
-      )
-    ];
-    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `timetables_${format}_${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-    this.errorHandler.showSuccess('Timetables exported.');
+  onExport(_format: 'excel' | 'pdf' | 'csv'): void {
+    // DataTable downloads the selected rows when no server export is used.
   }
 }

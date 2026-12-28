@@ -10,6 +10,18 @@ import {
   UpdateAssignmentPayload
 } from '../../../core/models/assignment.model';
 
+export interface AssignmentSubmissionReview {
+  id: string;
+  student_id: string;
+  student_name: string;
+  submission_text?: string | null;
+  submitted_at?: string | null;
+  marks_obtained?: number | null;
+  feedback?: string | null;
+  status?: string | null;
+  graded_at?: string | null;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -58,6 +70,21 @@ export class AssignmentService {
       body.submission_text = submissionText.trim();
     }
     return this.apiService.post(`${this.ENDPOINT}/${id}/my-submission`, body);
+  }
+
+  listSubmissions(id: string | number): Observable<ApiResponse<AssignmentSubmissionReview[]>> {
+    return this.apiService.get<AssignmentSubmissionReview[]>(`${this.ENDPOINT}/${id}/submissions`);
+  }
+
+  gradeSubmission(
+    id: string | number,
+    submissionId: string | number,
+    data: { marks_obtained?: number | null; feedback?: string | null; status?: string }
+  ): Observable<ApiResponse<AssignmentSubmissionReview>> {
+    return this.apiService.put<AssignmentSubmissionReview>(
+      `${this.ENDPOINT}/${id}/submissions/${submissionId}`,
+      data
+    );
   }
 
   previewRecipients(body: {

@@ -60,6 +60,12 @@ export class ExamScheduleViewComponent implements OnInit {
   }
 
   onEdit(): void {
+    if (this.schedule?.batch_uuid) {
+      this.router.navigate(['/exams/schedule/edit-group', this.schedule.batch_uuid], {
+        queryParams: { returnTab: this.returnTab }
+      });
+      return;
+    }
     if (this.scheduleId) {
       this.router.navigate(['/exams/schedule/edit', this.scheduleId], {
         queryParams: { returnTab: this.returnTab }

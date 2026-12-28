@@ -10,10 +10,14 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { SharedModule } from '../../shared.module';
+import { RevertRemarksDialogComponent } from '../../../features/imports/components/revert-remarks-dialog/revert-remarks-dialog.component';
 import { AdvancedSearchConfig, SearchFieldConfig, SearchCriteria } from './search-field.interface';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { BranchService } from '../../../core/services/branch.service';
+import { isBranchSearchKey, matchBranchOptionValue } from '../../../core/utils/branch-selection.util';
 
 @Component({
   selector: 'app-advanced-search-sidebar',
@@ -39,14 +43,30 @@ export class AdvancedSearchSidebarComponent implements OnInit, OnChanges, OnDest
 
   private readonly destroy$ = new Subject<void>();
   private readonly formReset$ = new Subject<void>();
+  private branchLocked = false;
+  private lockedBranchId: string | number | null = null;
+  private lastLockedEmit = '';
 
-  constructor(private fb: FormBuilder) {}
+  constructor(
+    private fb: FormBuilder,
+    private branchService: BranchService,
+    private dialog: MatDialog
+  ) {}
 
   ngOnInit(): void {
     if (this.config) {
       this.initializeForm();
       this.groupFields();
     }
+
+    this.branchService.getAccessibleBranches()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(response => {
+        this.branchLocked = response?.can_select_branch !== true;
+        this.lockedBranchId = (response?.user_branch_id as string | number | null | undefined)
+          ?? this.branchService.getUserBranchId();
+        this.applyLockedBranchFilters();
+      });
   }
 
   ngOnDestroy(): void {
@@ -66,6 +86,7 @@ export class AdvancedSearchSidebarComponent implements OnInit, OnChanges, OnDest
         this.initializeForm();
       }
       this.groupFields();
+      this.applyLockedBranchFilters();
     }
   }
 
@@ -93,6 +114,7 @@ export class AdvancedSearchSidebarComponent implements OnInit, OnChanges, OnDest
 
     this.searchForm = this.fb.group(formControls);
     this.setupDependencies();
+    this.applyLockedBranchFilters();
   }
 
   setupDependencies(): void {
@@ -146,11 +168,13 @@ export class AdvancedSearchSidebarComponent implements OnInit, OnChanges, OnDest
   }
 
   onSearch(): void {
+    this.applyLockedBranchFilters();
     if (this.searchForm.valid) {
       const criteria: SearchCriteria = {};
+      const values = this.searchForm.getRawValue();
 
-      Object.keys(this.searchForm.value).forEach(key => {
-        let value = this.searchForm.value[key];
+      Object.keys(values).forEach(key => {
+        let value = values[key];
 
         const field = this.config.fields.find(f => f.key === key);
         if (field && field.type === 'date' && value instanceof Date) {
@@ -181,6 +205,7 @@ export class AdvancedSearchSidebarComponent implements OnInit, OnChanges, OnDest
   onReset(): void {
     this.resetForm();
     this.searchReset.emit();
+    this.applyLockedBranchFilters();
   }
 
   resetForm(): void {
@@ -196,15 +221,26 @@ export class AdvancedSearchSidebarComponent implements OnInit, OnChanges, OnDest
   }
 
   onSaveSearch(): void {
-    const searchName = prompt('Enter a name for this search:');
-    if (searchName) {
-      const criteria = this.searchForm.value;
-      this.searchSaved.emit({ name: searchName, criteria });
-    }
+    this.dialog.open(RevertRemarksDialogComponent, {
+      width: '420px',
+      data: {
+        title: 'Save search',
+        message: 'Enter a name for this search.',
+        label: 'Search name',
+        required: true,
+        confirmLabel: 'Save'
+      }
+    }).afterClosed().subscribe((searchName?: string) => {
+      if (searchName) {
+        const criteria = this.searchForm.value;
+        this.searchSaved.emit({ name: searchName, criteria });
+      }
+    });
   }
 
   loadSavedSearch(savedSearch: { criteria: SearchCriteria }): void {
     this.searchForm.patchValue(savedSearch.criteria);
+    this.applyLockedBranchFilters();
   }
 
   close(): void {
@@ -216,6 +252,10 @@ export class AdvancedSearchSidebarComponent implements OnInit, OnChanges, OnDest
   }
 
   isFieldVisible(field: SearchFieldConfig): boolean {
+    if (this.branchLocked && isBranchSearchKey(field.key)) {
+      return false;
+    }
+
     if (!field.dependsOn) {
       return true;
     }
@@ -230,5 +270,38 @@ export class AdvancedSearchSidebarComponent implements OnInit, OnChanges, OnDest
 
   getGroupKeys(): string[] {
     return this.groupKeys.length ? this.groupKeys : Object.keys(this.groupedFields);
+  }
+
+  /** BranchAdmin and lower roles stay on their own branch in search filters. */
+  private applyLockedBranchFilters(): void {
+    if (!this.branchLocked || !this.searchForm || !this.config?.fields) {
+      return;
+    }
+
+    this.config.fields.forEach(field => {
+      if (!isBranchSearchKey(field.key)) {
+        return;
+      }
+
+      const control = this.searchForm.get(field.key);
+      if (!control) {
+        return;
+      }
+
+      const value = matchBranchOptionValue(this.lockedBranchId, field.options || []);
+      if (value === null || value === undefined || value === '') {
+        return;
+      }
+
+      if (String(control.value ?? '') !== String(value)) {
+        control.setValue(value);
+      }
+
+      const emitKey = `${field.key}:${String(value)}:${(field.options || []).length}`;
+      if (this.lastLockedEmit !== emitKey) {
+        this.lastLockedEmit = emitKey;
+        this.fieldValueChanged.emit({ field: field.key, value });
+      }
+    });
   }
 }

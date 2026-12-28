@@ -8,6 +8,7 @@ export interface Event {
   title: string;
   description?: string;
   event_type: string;
+  event_date?: string;
   start_date: string;
   end_date?: string;
   start_time?: string;
@@ -39,7 +40,7 @@ export class EventService {
   /**
    * Get event by ID
    */
-  getEvent(id: number): Observable<ApiResponse<Event>> {
+  getEvent(id: number | string): Observable<ApiResponse<Event>> {
     return this.apiService.get<Event>(`${this.ENDPOINT}/${id}`);
   }
 
@@ -67,14 +68,14 @@ export class EventService {
   /**
    * Update event
    */
-  updateEvent(id: number, eventData: Partial<Event>): Observable<ApiResponse<Event>> {
+  updateEvent(id: number | string, eventData: Partial<Event>): Observable<ApiResponse<Event>> {
     return this.apiService.put<Event>(`${this.ENDPOINT}/${id}`, eventData);
   }
 
   /**
    * Delete event
    */
-  deleteEvent(id: number): Observable<ApiResponse> {
+  deleteEvent(id: number | string): Observable<ApiResponse> {
     return this.apiService.delete(`${this.ENDPOINT}/${id}`);
   }
 }

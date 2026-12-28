@@ -85,22 +85,26 @@ export const SETTINGS_ROUTES: Routes = [
       {
         path: 'academic-years',
         component: AcademicYearListComponent,
-        canActivate: [authGuard]
+        canActivate: [permissionGuard],
+        data: { permissions: ['settings.view', 'settings.edit'], permissionMode: 'any' }
       },
       {
         path: 'academic-years/create',
         component: AcademicYearFormComponent,
-        canActivate: [authGuard]
+        canActivate: [permissionGuard],
+        data: { permissions: 'settings.edit' }
       },
       {
         path: 'academic-years/edit/:id',
         component: AcademicYearFormComponent,
-        canActivate: [authGuard]
+        canActivate: [permissionGuard],
+        data: { permissions: 'settings.edit' }
       },
       {
         path: 'academic-years/view/:id',
         component: AcademicYearViewComponent,
-        canActivate: [authGuard]
+        canActivate: [permissionGuard],
+        data: { permissions: ['settings.view', 'settings.edit'], permissionMode: 'any' }
       },
       {
         path: 'promotions',
@@ -121,7 +125,12 @@ export const SETTINGS_ROUTES: Routes = [
           import('./pages/audit-logs/audit-log-list/audit-log-list.component').then(
             m => m.AuditLogListComponent
           ),
-        canActivate: [authGuard]
+        canActivate: [permissionGuard],
+        data: {
+          permissions: ['audit_logs.view', 'settings.view'],
+          permissionMode: 'any',
+          roles: ['SuperAdmin', 'BranchAdmin']
+        }
       }
     ]
   }

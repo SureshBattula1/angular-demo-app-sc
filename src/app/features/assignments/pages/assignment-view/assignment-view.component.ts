@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
 import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
-import { AssignmentService } from '../../services/assignment.service';
+import { AssignmentService, AssignmentSubmissionReview } from '../../services/assignment.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { MediaUrlService } from '../../../../core/services/media-url.service';
 import { ImagePreviewService } from '../../../../shared/services/image-preview.service';
@@ -29,6 +29,8 @@ export class AssignmentViewComponent implements OnInit {
   assignmentId?: string;
   submissionNote = '';
   submitting = false;
+  submissions: AssignmentSubmissionReview[] = [];
+  gradingId: string | null = null;
 
   constructor(
     private assignmentService: AssignmentService,
@@ -168,6 +170,43 @@ export class AssignmentViewComponent implements OnInit {
     });
   }
 
+  loadSubmissions(id: string): void {
+    this.assignmentService.listSubmissions(id).subscribe({
+      next: response => {
+        this.submissions = response.data || [];
+      },
+      error: () => {
+        this.submissions = [];
+      }
+    });
+  }
+
+  gradeSubmission(row: AssignmentSubmissionReview): void {
+    if (!this.assignmentId || this.gradingId) {
+      return;
+    }
+    this.gradingId = row.id;
+    this.assignmentService.gradeSubmission(this.assignmentId, row.id, {
+      marks_obtained: row.marks_obtained ?? null,
+      feedback: row.feedback ?? null,
+      status: 'Graded'
+    }).subscribe({
+      next: response => {
+        this.gradingId = null;
+        if (response.success) {
+          this.errorHandler.showSuccess('Submission graded');
+          this.loadSubmissions(this.assignmentId!);
+        } else {
+          this.errorHandler.showError(response.message || 'Could not grade submission');
+        }
+      },
+      error: error => {
+        this.gradingId = null;
+        this.errorHandler.showError(error);
+      }
+    });
+  }
+
   private loadAssignment(id: string): void {
     this.loading = true;
     this.assignmentService.getAssignment(id).subscribe({
@@ -175,6 +214,9 @@ export class AssignmentViewComponent implements OnInit {
         this.assignment = response.data || null;
         if (this.assignment && this.isStudentView()) {
           this.submissionNote = this.assignment.my_submission?.submission_text || '';
+        }
+        if (this.assignment && !this.isStudentView()) {
+          this.loadSubmissions(id);
         }
         if (!this.assignment) {
           this.errorHandler.showError('Assignment not found');

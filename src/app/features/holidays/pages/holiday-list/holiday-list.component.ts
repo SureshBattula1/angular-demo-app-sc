@@ -14,6 +14,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { DataTableComponent } from '../../../../shared/components/data-table/data-table.component';
 import { TableConfig } from '../../../../shared/components/data-table/data-table.interface';
 import { HolidayService } from '../../services/holiday.service';
+import { EventService } from '../../../events/services/event.service';
 import { Holiday, CalendarDay } from '../../../../core/models/holiday.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
@@ -65,9 +66,10 @@ export class HolidayListComponent implements OnInit, OnDestroy {
   holidayTypes = [
     { type: 'National', color: '#FF5733', icon: 'flag' },
     { type: 'State', color: '#FFA500', icon: 'location_city' },
-    { type: 'Local', color: '#3498DB', icon: 'place' },
-    { type: 'Festival', color: '#E91E63', icon: 'celebration' },
-    { type: 'Optional', color: '#9C27B0', icon: 'event_available' }
+    { type: 'School', color: '#3498DB', icon: 'place' },
+    { type: 'Optional', color: '#9B59B6', icon: 'event_available' },
+    { type: 'Restricted', color: '#95A5A6', icon: 'block' },
+    { type: 'Event', color: '#16A085', icon: 'event' }
   ];
 
   tableConfig: TableConfig = {
@@ -104,11 +106,12 @@ export class HolidayListComponent implements OnInit, OnDestroy {
         label: 'Delete Holiday',
         color: 'warn',
         action: (row: Holiday) => this.deleteHoliday(row),
-        show: (row: Holiday) => this.canDelete()
+        show: () => this.canDelete()
       }
     ],
     pagination: true,
     searchable: true,
+    selectable: true,
     exportable: true,
     responsive: true,
     pageSizeOptions: [10, 25, 50, 100],
@@ -117,6 +120,7 @@ export class HolidayListComponent implements OnInit, OnDestroy {
 
   constructor(
     private holidayService: HolidayService,
+    private eventService: EventService,
     private authService: AuthService,
     private router: Router,
     private errorHandler: ErrorHandlerService,
@@ -151,15 +155,20 @@ export class HolidayListComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.holidayService.getHolidays().subscribe({
       next: (response) => {
-        if (response.success && response.data) {
-          this.holidays = (response.data as Holiday[]).map(h => ({
+        const holidays = (response.success && response.data ? response.data as Holiday[] : []).map(h => ({
+          ...h,
+          source: 'holiday' as const,
+          is_active_display: this.toBoolean(h.is_active) ? 'Active' : 'Deactive'
+        }));
+        this.holidayService.withEvents(holidays).subscribe((merged) => {
+          this.holidays = merged.map(h => ({
             ...h,
             is_active_display: this.toBoolean(h.is_active) ? 'Active' : 'Deactive'
           }));
-        }
-        this.loading = false;
+          this.loading = false;
+        });
       },
-      error: (error) => {
+      error: () => {
         this.errorHandler.showError('Failed to load holidays');
         this.loading = false;
       }
@@ -176,13 +185,14 @@ export class HolidayListComponent implements OnInit, OnDestroy {
 
     this.holidayService.getCalendarData(year, month).subscribe({
       next: (response) => {
-        if (response.success && response.data) {
-          this.holidays = response.data;
+        const holidays = response.success && response.data ? response.data : [];
+        this.holidayService.withEvents(holidays).subscribe((merged) => {
+          this.holidays = merged;
           this.generateCalendar();
-        }
-        this.loading = false;
+          this.loading = false;
+        });
       },
-      error: (error) => {
+      error: () => {
         this.errorHandler.showError('Failed to load calendar');
         this.loading = false;
       }
@@ -201,7 +211,7 @@ export class HolidayListComponent implements OnInit, OnDestroy {
         }
         this.loadingUpcoming = false;
       },
-      error: (error) => {
+      error: () => {
         this.loadingUpcoming = false;
       }
     });
@@ -212,8 +222,7 @@ export class HolidayListComponent implements OnInit, OnDestroy {
    */
   generateCalendar(): void {
     const firstDay = new Date(this.currentYear, this.currentMonth, 1);
-    const lastDay = new Date(this.currentYear, this.currentMonth + 1, 0);
-    
+
     const startDate = new Date(firstDay);
     startDate.setDate(startDate.getDate() - firstDay.getDay());
     
@@ -298,20 +307,32 @@ export class HolidayListComponent implements OnInit, OnDestroy {
    */
   deleteHoliday(holiday: Holiday): void {
     if (confirm(`Are you sure you want to delete "${holiday.title}"?`)) {
-      this.holidayService.deleteHoliday(holiday.id).subscribe({
+      const eventId = this.eventRecordId(holiday);
+      const request = eventId
+        ? this.eventService.deleteEvent(eventId)
+        : this.holidayService.deleteHoliday(holiday.id);
+      request.subscribe({
         next: (response) => {
           if (response.success) {
-            this.errorHandler.showSuccess('Holiday deleted successfully');
+            this.errorHandler.showSuccess(eventId ? 'Event deleted successfully' : 'Holiday deleted successfully');
             this.loadHolidays();
           }
         },
-        error: (error) => {
-          this.errorHandler.showError('Failed to delete holiday');
+        error: () => {
+          this.errorHandler.showError(eventId ? 'Failed to delete event' : 'Failed to delete holiday');
         }
       });
     }
   }
 
+
+  private eventRecordId(holiday: Holiday): string | null {
+    const rawId = String(holiday.id || '');
+    if (holiday.source === 'event' || rawId.startsWith('event-')) {
+      return rawId.replace(/^event-/, '');
+    }
+    return null;
+  }
 
   /**
    * Check if user can edit holiday
@@ -320,7 +341,7 @@ export class HolidayListComponent implements OnInit, OnDestroy {
     const user = this.authService.currentUser();
     if (user?.role === 'SuperAdmin') return true;
     if (user?.role === 'BranchAdmin') {
-      return holiday.branch_id === user.branch_id;
+      return String(holiday.branch_id) === String(user.branch_id);
     }
     return false;
   }
@@ -448,6 +469,7 @@ export class HolidayListComponent implements OnInit, OnDestroy {
   onExport(format: 'excel' | 'pdf' | 'csv'): void {
     // Show loading message
     this.errorHandler.showInfo(`Exporting holidays as ${format.toUpperCase()}...`);
+    this.dataTable?.prepareExportSelection();
     
     // Call export service
     this.exportService.export(

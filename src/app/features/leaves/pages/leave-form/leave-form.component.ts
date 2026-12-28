@@ -241,7 +241,7 @@ export class LeaveFormComponent implements OnInit, AfterViewInit {
   }
 
   loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit().subscribe({
       next: (response: any) => {
         if (response.success) {
           this.branches = response.data || [];

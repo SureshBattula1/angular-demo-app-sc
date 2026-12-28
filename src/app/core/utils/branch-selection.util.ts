@@ -8,6 +8,33 @@ export function canShowBranchSelector(meta: BranchAccessMeta): boolean {
   return meta.can_select_branch === true;
 }
 
+export function isBranchSearchKey(key: string): boolean {
+  return key === 'branch_id' || key === 'filter_branch_id';
+}
+
+/** Match a locked branch id to the option value used by the current dropdown. */
+export function matchBranchOptionValue(
+  lockedId: string | number | null | undefined,
+  options: { value: unknown }[] = []
+): unknown {
+  if (lockedId !== null && lockedId !== undefined && String(lockedId).trim() !== '') {
+    const match = options.find(option => String(option.value) === String(lockedId));
+    if (match) {
+      return match.value;
+    }
+  }
+
+  if (options.length === 1) {
+    return options[0].value;
+  }
+
+  if (lockedId === null || lockedId === undefined || String(lockedId).trim() === '') {
+    return null;
+  }
+
+  return typeof options[0]?.value === 'number' ? Number(lockedId) : String(lockedId);
+}
+
 /**
  * Default branch for forms: locked users get their branch; selectors pick current or first listed.
  */

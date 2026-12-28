@@ -33,7 +33,7 @@
     <!-- Filters Row: Branch + Date Range (Always visible) -->
     <div *ngIf="!loading" class="filters-container">
       <!-- Branch Filter -->
-      <mat-form-field appearance="outline" class="branch-filter">
+      <mat-form-field appearance="outline" class="branch-filter" *ngIf="showBranchSelector">
         <mat-label>
           <mat-icon>business</mat-icon>
           Branch
@@ -384,7 +384,7 @@
             <mat-divider></mat-divider>
             <mat-card-content>
               <div class="selection-filters">
-                <mat-form-field appearance="outline" class="filter-field">
+                <mat-form-field appearance="outline" class="filter-field" *ngIf="showBranchSelector">
                   <mat-label>Branch</mat-label>
                   <mat-select [(value)]="selectedBranchForStudentClass" (selectionChange)="onBranchForStudentClassChange()">
                     <mat-option [value]="null">Select branch</mat-option>
@@ -542,7 +542,7 @@
             <mat-card-content>
               <!-- Branch Selection -->
               <div class="selection-filters">
-                <mat-form-field appearance="outline" class="filter-field">
+                <mat-form-field appearance="outline" class="filter-field" *ngIf="showBranchSelector">
                   <mat-label>Select Branch</mat-label>
                   <mat-select [(value)]="selectedBranchForTeachers" (selectionChange)="onBranchForTeachersChange()">
                     <mat-option value="">All Branches</mat-option>

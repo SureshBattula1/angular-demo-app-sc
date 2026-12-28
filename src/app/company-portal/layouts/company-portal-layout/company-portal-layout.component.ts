@@ -7,8 +7,6 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { CompanyAuthService, CompanyAdmin } from '../../services/company-auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { DEFAULT_THEME, THEME_OPTIONS } from '../../../shared/config/theme.config';
@@ -33,9 +31,7 @@ export interface CompanyPortalNavItem {
     MatToolbarModule,
     MatButtonModule,
     MatIconModule,
-    MatMenuModule,
-    MatFormFieldModule,
-    MatSelectModule
+    MatMenuModule
   ],
   templateUrl: './company-portal-layout.component.html',
   styleUrl: './company-portal-layout.component.scss'
@@ -57,6 +53,7 @@ export class CompanyPortalLayoutComponent implements OnInit, OnDestroy {
   readonly navItems: CompanyPortalNavItem[] = [
     { route: '/company-portal/dashboard', icon: 'dashboard', label: 'Dashboard', exact: true },
     { route: '/company-portal/schools', icon: 'school', label: 'Campuses', exact: false },
+    { route: '/company-portal/permissions', icon: 'shield', label: 'Permissions', exact: false },
     { route: '/company-portal/companies', icon: 'business', label: 'Companies', exact: false },
     { route: '/company-portal/impersonation', icon: 'person_search', label: 'Virtual Onboarding', exact: false }
   ];

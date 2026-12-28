@@ -197,8 +197,8 @@ export class BookFormComponent implements OnInit, OnDestroy {
     );
   }
 
-  private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+  private loadBranches(includeBranchId?: string | number | null): void {
+    this.branchService.getBranchesForEdit(includeBranchId).subscribe({
       next: (res) => {
         if (res.success && res.data) {
           this.branches = res.data.map(b => ({ id: b.id, name: b.name }));
@@ -279,6 +279,7 @@ export class BookFormComponent implements OnInit, OnDestroy {
           });
 
           // Branch can't change on edit
+          this.loadBranches(branchId);
           this.form.get('branch_id')?.disable();
 
           if (b.copies && b.copies.length > 0) {

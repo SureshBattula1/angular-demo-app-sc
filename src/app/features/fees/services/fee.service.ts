@@ -185,6 +185,22 @@ export class FeeService {
     });
   }
 
+  getFeeReport(
+    report: 'dues' | 'collection' | 'overdue' | 'aging-analysis',
+    filters?: Record<string, unknown>
+  ): Observable<ApiResponse<any>> {
+    let params = new HttpParams();
+    if (filters) {
+      Object.keys(filters).forEach(key => {
+        const value = filters[key];
+        if (value !== undefined && value !== null && value !== '') {
+          params = params.set(key, String(value));
+        }
+      });
+    }
+    return this.http.get<ApiResponse<any>>(`${this.apiUrl}/fee-reports/${report}`, { params });
+  }
+
   updateDue(dueId: string | number, data: { amount: number; due_date?: string | null }): Observable<ApiResponse<any>> {
     return this.http.put<ApiResponse<any>>(`${this.apiUrl}/fee-dues/${dueId}/inline-update`, data);
   }

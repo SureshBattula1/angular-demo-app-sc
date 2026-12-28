@@ -64,7 +64,7 @@
   </mat-card>
 
     <!-- Convert to Student Info Banner -->
-    <mat-card *ngIf="application && !application.student_id && (application.application_status !== 'Admitted' && application.admission_decision !== 'Approved' || !application.registration_fee_paid || !application.applying_for_grade)" 
+    <mat-card *ngIf="application && !application.student_id && (application.application_status !== 'Admitted' && application.admission_decision !== 'Approved' || !application.registration_fee_paid || !application.applying_for_grade || !application.applying_for_section)" 
               class="info-banner" 
               style="margin-bottom: 16px; background: #fff3cd; border-left: 4px solid #ffc107;">
       <mat-card-content style="padding: 12px;">
@@ -81,6 +81,9 @@
               </li>
               <li *ngIf="!application.applying_for_grade">
                 Class (Applying for Grade) must be set
+              </li>
+              <li *ngIf="!application.applying_for_section">
+                Section (Applying for Section) must be set
               </li>
             </ul>
             <p style="margin: 8px 0 0 0; font-size: 12px;">

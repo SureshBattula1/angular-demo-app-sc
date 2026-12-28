@@ -25,6 +25,10 @@ export const COMPANY_PORTAL_ROUTES: Routes = [
         loadChildren: () => import('./pages/schools/schools.routes').then(m => m.SCHOOLS_ROUTES)
       },
       {
+        path: 'permissions',
+        loadChildren: () => import('./pages/permissions/permissions.routes').then(m => m.PERMISSIONS_ROUTES)
+      },
+      {
         path: 'companies',
         loadChildren: () => import('./pages/companies/companies.routes').then(m => m.COMPANIES_ROUTES)
       },

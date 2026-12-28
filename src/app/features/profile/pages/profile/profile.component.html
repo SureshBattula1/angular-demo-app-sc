@@ -6,7 +6,7 @@
         <div>My Profile</div>
       </mat-card-title>
       <mat-card-subtitle>
-        View and update your account details
+        {{ canEditProfile ? 'View and update your account details' : 'View your account details' }}
       </mat-card-subtitle>
     </mat-card-header>
 
@@ -36,7 +36,7 @@
               </mat-chip>
             </div>
           </div>
-          <div class="hero-actions" *ngIf="!isEditMode">
+          <div class="hero-actions" *ngIf="!isEditMode && canEditProfile">
             <button mat-stroked-button color="primary" type="button" (click)="enableEdit()">
               <mat-icon>edit</mat-icon>
               Edit Profile
@@ -76,6 +76,14 @@
               <div class="info-value">{{ user.phone || 'Not set' }}</div>
             </div>
 
+            <div class="info-card" *ngIf="canEditAllFields">
+              <div class="info-label">
+                <mat-icon>smartphone</mat-icon>
+                Mobile
+              </div>
+              <div class="info-value">{{ user.mobile || 'Not set' }}</div>
+            </div>
+
             <div class="info-card">
               <div class="info-label">
                 <mat-icon>security</mat-icon>
@@ -110,6 +118,26 @@
           </h3>
 
           <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="profile-form">
+            <div class="avatar-edit" *ngIf="canEditAllFields">
+              <div class="avatar-circle" [class.has-image]="!!getAvatarUrl()">
+                <img *ngIf="getAvatarUrl()" [src]="getAvatarUrl()" [alt]="getFullName()" />
+                <span *ngIf="!getAvatarUrl()">{{ getInitials() }}</span>
+              </div>
+              <div class="avatar-edit-actions">
+                <div class="avatar-edit-label">Profile Photo</div>
+                <input
+                  #avatarInput
+                  type="file"
+                  accept="image/jpeg,image/png,image/jpg,image/gif,image/webp"
+                  hidden
+                  (change)="onAvatarSelected($event)" />
+                <button mat-stroked-button type="button" (click)="avatarInput.click()">
+                  <mat-icon>photo_camera</mat-icon>
+                  Change Photo
+                </button>
+              </div>
+            </div>
+
             <div class="form-row">
               <mat-form-field appearance="outline" class="form-field-half">
                 <mat-label>First Name</mat-label>
@@ -126,16 +154,65 @@
               </mat-form-field>
             </div>
 
-            <div class="form-row">
+            <div class="form-row" *ngIf="canEditAllFields">
               <mat-form-field appearance="outline" class="form-field-full">
+                <mat-label>Email</mat-label>
+                <input matInput type="email" formControlName="email" autocomplete="email" />
+                <mat-icon matPrefix>email</mat-icon>
+                <mat-error>{{ getProfileError('email') }}</mat-error>
+              </mat-form-field>
+            </div>
+
+            <div class="form-row">
+              <mat-form-field appearance="outline" [class.form-field-full]="!canEditAllFields" [class.form-field-half]="canEditAllFields">
                 <mat-label>Phone</mat-label>
                 <input matInput formControlName="phone" autocomplete="tel" />
                 <mat-icon matPrefix>phone</mat-icon>
                 <mat-error>{{ getProfileError('phone') }}</mat-error>
               </mat-form-field>
+
+              <mat-form-field appearance="outline" class="form-field-half" *ngIf="canEditAllFields">
+                <mat-label>Mobile</mat-label>
+                <input matInput formControlName="mobile" autocomplete="tel" />
+                <mat-icon matPrefix>smartphone</mat-icon>
+                <mat-error>{{ getProfileError('mobile') }}</mat-error>
+              </mat-form-field>
             </div>
 
-            <div class="form-hint">
+            <div class="form-row" *ngIf="canEditAllFields">
+              <mat-form-field appearance="outline" class="form-field-half">
+                <mat-label>Role</mat-label>
+                <input matInput formControlName="role" />
+                <mat-icon matPrefix>security</mat-icon>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="form-field-half">
+                <mat-label>Branch</mat-label>
+                <input matInput formControlName="branch" />
+                <mat-icon matPrefix>business</mat-icon>
+              </mat-form-field>
+            </div>
+
+            <div class="form-row" *ngIf="canEditAllFields">
+              <mat-form-field appearance="outline" class="form-field-half">
+                <mat-label>Status</mat-label>
+                <input matInput formControlName="status" />
+                <mat-icon matPrefix>check_circle</mat-icon>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="form-field-half">
+                <mat-label>Last Login</mat-label>
+                <input matInput formControlName="last_login" />
+                <mat-icon matPrefix>schedule</mat-icon>
+              </mat-form-field>
+            </div>
+
+            <div class="form-hint" *ngIf="canEditAllFields">
+              <mat-icon>info</mat-icon>
+              Role, branch, status, and last login are shown here. Change role, branch, or status from Users.
+            </div>
+
+            <div class="form-hint" *ngIf="!canEditAllFields">
               <mat-icon>info</mat-icon>
               Email and role cannot be changed from your profile.
             </div>

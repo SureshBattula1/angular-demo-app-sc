@@ -9,19 +9,22 @@ import { ThemeService } from './theme.service';
 import { AcademicYearContextService } from './academic-year-context.service';
 
 export interface User {
-  id: number;
+  id: string | number;
   first_name: string;
   last_name: string;
   email: string;
   phone?: string;
-  role: 'SuperAdmin' | 'BranchAdmin' | 'Teacher' | 'Student' | 'Parent' | 'Staff' | 'Driver';
-  branch_id?: number;
+  mobile?: string;
+  role: 'SuperAdmin' | 'BranchAdmin' | 'Admin' | 'Teacher' | 'Student' | 'Staff' | 'Accountant' | 'Driver';
+  branch_id?: string | number;
   branch?: unknown;
   avatar?: string;
   is_active: boolean;
   last_login?: string;
   full_name?: string;
   permissions?: string[];
+  enabled_features?: Record<string, boolean>;
+  enabled_permissions?: Record<string, boolean>;
   transportDriver?: unknown;
 }
 
@@ -154,9 +157,18 @@ export class AuthService {
           // Load user permissions and branches after successful login
           if (response.user && response.user.id) {
             const loginSlugs = response.user.permissions;
-            if (Array.isArray(loginSlugs) && loginSlugs.length > 0) {
+            if (Array.isArray(loginSlugs)) {
               this.permissionService.applyPermissionSlugs(loginSlugs);
             }
+            if (response.user.enabled_features) {
+              this.permissionService.applyEnabledFeatures(response.user.enabled_features);
+            }
+            if (response.user.enabled_permissions) {
+              this.permissionService.applyEnabledPermissions(response.user.enabled_permissions);
+            }
+            this.permissionService.setOperatingBranch(
+              response.user.role === 'SuperAdmin' ? 'all' : (response.user.branch_id ?? null)
+            );
             this.permissionService.loadUserPermissions(response.user.id).subscribe();
             this.permissionService.loadModules().subscribe();
             this.branchService.getAccessibleBranches().subscribe();
@@ -208,6 +220,20 @@ export class AuthService {
       tap(response => {
         if (response.success && response.data) {
           this.updateCurrentUser(response.data);
+          if (Array.isArray(response.data.permissions)) {
+            this.permissionService.applyPermissionSlugs(response.data.permissions);
+          }
+          if (response.data.enabled_features) {
+            this.permissionService.applyEnabledFeatures(response.data.enabled_features);
+          }
+          if (response.data.enabled_permissions) {
+            this.permissionService.applyEnabledPermissions(response.data.enabled_permissions);
+          }
+          if (!this.permissionService.operatingBranchId()) {
+            this.permissionService.setOperatingBranch(
+              response.data.role === 'SuperAdmin' ? 'all' : (response.data.branch_id ?? null)
+            );
+          }
         }
       })
     );
@@ -230,8 +256,12 @@ export class AuthService {
   /**
    * Update user profile
    */
-  updateProfile(data: Partial<User>): Observable<ApiResponse<User>> {
-    return this.apiService.put<User>('/profile', data).pipe(
+  updateProfile(data: Partial<User> | FormData): Observable<ApiResponse<User>> {
+    const request = data instanceof FormData
+      ? this.apiService.upload<User>('/profile', data)
+      : this.apiService.put<User>('/profile', data);
+
+    return request.pipe(
       tap(response => {
         const updated = (response.user || response.data) as User | undefined;
         if (response.success && updated) {

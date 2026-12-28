@@ -2,9 +2,14 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
+import { MatDialog } from '@angular/material/dialog';
 import { FeeService } from '../../services/fee.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { StudentFees } from '../../../../core/models/fee.model';
+import { ExportService } from '../../../../shared/services/export.service';
+import { EditDueDialogComponent } from '../../components/edit-due-dialog/edit-due-dialog.component';
+import { AuthService } from '../../../../core/services/auth.service';
+import { currentUserId, sameRecordId } from '../../../../core/utils/student-self.util';
 
 @Component({
   selector: 'app-fee-view',
@@ -26,7 +31,10 @@ export class FeeViewComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private feeService: FeeService,
-    private errorHandler: ErrorHandlerService
+    private errorHandler: ErrorHandlerService,
+    private exportService: ExportService,
+    private dialog: MatDialog,
+    private authService: AuthService
   ) {}
   
   ngOnInit(): void {
@@ -40,6 +48,12 @@ export class FeeViewComponent implements OnInit {
       this.returnTab = params['tab'] || 'payments';
     });
     
+    if (this.authService.currentUser()?.role === 'Student' && !sameRecordId(this.studentId, currentUserId(this.authService))) {
+      this.errorHandler.showError('You can only open your own fees.');
+      this.router.navigate(['/fees']);
+      return;
+    }
+
     if (this.studentId) {
       this.loadStudentFees();
     }
@@ -116,7 +130,13 @@ export class FeeViewComponent implements OnInit {
   }
   
   exportReport(format: string): void {
-    this.errorHandler.showInfo(`Exporting fees report as ${format.toUpperCase()}...`);
+    if (!this.studentId) {
+      return;
+    }
+    this.exportService.export(
+      { endpoint: '/fee-dues/export', filename: 'fee-dues' },
+      { format: format as 'excel' | 'pdf' | 'csv', filters: { student_id: this.studentId } }
+    );
   }
 
   onEditStudentProfile(): void {
@@ -128,37 +148,39 @@ export class FeeViewComponent implements OnInit {
   onEditDue(fee: any): void {
     const targetDueId = fee.fee_due_id || fee.id;
     const currentAmount = fee.remaining_amount ?? fee.amount ?? 0;
-    const newAmountStr = prompt(`Edit amount for ${fee.fee_type}:`, String(currentAmount));
-    if (newAmountStr === null) return; // Cancelled
-
-    const newAmount = parseFloat(newAmountStr);
-    if (isNaN(newAmount) || newAmount < 0) {
-      this.errorHandler.showError('Please enter a valid amount.');
-      return;
-    }
-
-    const currentDueDate = fee.due_date ? fee.due_date.substring(0, 10) : '';
-    const newDueDate = prompt(`Edit due date for ${fee.fee_type} (YYYY-MM-DD):`, currentDueDate);
-    if (newDueDate === null) return; // Cancelled
-
-    this.loading = true;
-    this.feeService.updateDue(targetDueId, {
-      amount: newAmount,
-      due_date: newDueDate ? newDueDate.trim() : null
-    }).subscribe({
-      next: (res) => {
-        this.loading = false;
-        if (res.success) {
-          this.errorHandler.showSuccess(`${fee.fee_type} updated successfully`);
-          this.loadStudentFees();
-        } else {
-          this.errorHandler.showError(res.message || 'Failed to update fee due');
-        }
-      },
-      error: (err) => {
-        this.loading = false;
-        this.errorHandler.showError(err);
+    const currentDueDate = fee.due_date ? String(fee.due_date).substring(0, 10) : '';
+    const dialogRef = this.dialog.open(EditDueDialogComponent, {
+      width: '400px',
+      data: {
+        feeType: fee.fee_type || 'Fee due',
+        amount: currentAmount,
+        dueDate: currentDueDate
       }
+    });
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (!result) {
+        return;
+      }
+      this.loading = true;
+      this.feeService.updateDue(targetDueId, {
+        amount: result.amount,
+        due_date: result.due_date
+      }).subscribe({
+        next: (res) => {
+          this.loading = false;
+          if (res.success) {
+            this.errorHandler.showSuccess(`${fee.fee_type} updated successfully`);
+            this.loadStudentFees();
+          } else {
+            this.errorHandler.showError(res.message || 'Failed to update fee due');
+          }
+        },
+        error: (err) => {
+          this.loading = false;
+          this.errorHandler.showError(err);
+        }
+      });
     });
   }
 

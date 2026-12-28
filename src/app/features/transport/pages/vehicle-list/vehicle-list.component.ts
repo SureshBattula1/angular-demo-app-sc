@@ -50,7 +50,7 @@ export class VehicleListComponent implements OnInit {
       { icon: 'edit', label: 'Edit', color: 'primary', action: (r) => this.router.navigate(['/transport/vehicles/edit', r.id]), permission: 'transport.edit' },
       { icon: 'delete', label: 'Delete', color: 'warn', action: (r) => this.remove(r), permission: 'transport.delete' }
     ],
-    selectable: false,
+    selectable: true,
     pagination: true,
     searchable: true,
     advancedSearch: true,

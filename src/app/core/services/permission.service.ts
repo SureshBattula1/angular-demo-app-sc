@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { Observable, BehaviorSubject, tap } from 'rxjs';
 import { ApiService, ApiResponse } from './api.service';
+import { isUnusedSchoolModule } from '../config/unused-school-modules';
 
 export interface Permission {
   id: number;
@@ -35,10 +36,16 @@ export interface Role {
 export class PermissionService {
   private readonly PERMISSIONS_KEY = 'user_permissions';
   private readonly MODULES_KEY = 'user_modules';
+  private readonly FEATURES_KEY = 'user_enabled_features';
+  private readonly PERMISSION_FLAGS_KEY = 'user_enabled_permissions';
+  private readonly OPERATING_BRANCH_KEY = 'operating_branch_id';
 
   // Signals for reactive state management
   public userPermissions = signal<string[]>([]);
   public availableModules = signal<Module[]>([]);
+  public enabledFeatures = signal<Record<string, boolean>>({});
+  public enabledPermissions = signal<Record<string, boolean>>({});
+  public operatingBranchId = signal<number | string | 'all' | null>(null);
   
   // BehaviorSubject for backward compatibility
   private permissionsSubject = new BehaviorSubject<string[]>([]);
@@ -51,8 +58,15 @@ export class PermissionService {
   /**
    * Load user permissions from API
    */
-  loadUserPermissions(userId: number): Observable<ApiResponse> {
-    return this.apiService.get(`/permissions/user/${userId}/permissions`).pipe(
+  loadUserPermissions(userId: string | number, branchId?: number | string | 'all' | null): Observable<ApiResponse> {
+    const operatingBranch = branchId ?? this.operatingBranchId();
+    const params = operatingBranch && operatingBranch !== 'all'
+      ? { branch_id: operatingBranch }
+      : operatingBranch === 'all'
+        ? { branch_id: 'all' }
+        : undefined;
+
+    return this.apiService.get(`/permissions/user/${userId}/permissions`, params).pipe(
       tap({
         next: (response) => {
           if (response.success && response.data) {
@@ -60,8 +74,14 @@ export class PermissionService {
             const permissions = data.permission_slugs || 
                               this.extractPermissionSlugs(data.permissions);
             
-            if (Array.isArray(permissions) && permissions.length > 0) {
+            if (Array.isArray(permissions)) {
               this.applyPermissionSlugs(permissions);
+            }
+            if (data.enabled_features && typeof data.enabled_features === 'object') {
+              this.applyEnabledFeatures(data.enabled_features);
+            }
+            if (data.enabled_permissions && typeof data.enabled_permissions === 'object') {
+              this.applyEnabledPermissions(data.enabled_permissions);
             }
           }
         },
@@ -90,11 +110,67 @@ export class PermissionService {
    * NO CACHING - Checks against loaded permissions from API
    */
   hasPermission(permission: string): boolean {
+    if (!this.isPermissionAllowed(permission)) {
+      return false;
+    }
+    if (!this.isModuleEnabled(this.moduleSlugFromPermission(permission))) {
+      return false;
+    }
     if (this.isSuperAdmin()) {
       return true;
     }
     const permissions = this.userPermissions();
     return permissions.includes(permission);
+  }
+
+  isPermissionAllowed(permission: string): boolean {
+    if (!permission) {
+      return true;
+    }
+    const moduleSlug = this.moduleSlugFromPermission(permission);
+    if (moduleSlug === 'dashboard' || moduleSlug === 'profile') {
+      return true;
+    }
+    const flags = this.enabledPermissions();
+    if (!flags || Object.keys(flags).length === 0) {
+      return true;
+    }
+    return flags[permission] !== false;
+  }
+
+  isModuleEnabled(moduleSlug: string): boolean {
+    if (!moduleSlug || moduleSlug === 'dashboard' || moduleSlug === 'profile') {
+      return true;
+    }
+    const features = this.enabledFeatures();
+    if (!features || Object.keys(features).length === 0) {
+      return true;
+    }
+    return features[moduleSlug] !== false;
+  }
+
+  moduleSlugFromPermission(permission: string): string {
+    const dot = permission.indexOf('.');
+    return dot === -1 ? permission : permission.slice(0, dot);
+  }
+
+  setOperatingBranch(branchId: number | string | 'all' | null): void {
+    this.operatingBranchId.set(branchId);
+    if (branchId === null) {
+      localStorage.removeItem(this.OPERATING_BRANCH_KEY);
+    } else {
+      localStorage.setItem(this.OPERATING_BRANCH_KEY, String(branchId));
+    }
+  }
+
+  applyEnabledFeatures(features: Record<string, boolean>): void {
+    this.enabledFeatures.set(features || {});
+    localStorage.setItem(this.FEATURES_KEY, JSON.stringify(features || {}));
+  }
+
+  applyEnabledPermissions(permissions: Record<string, boolean>): void {
+    this.enabledPermissions.set(permissions || {});
+    localStorage.setItem(this.PERMISSION_FLAGS_KEY, JSON.stringify(permissions || {}));
   }
 
   /**
@@ -135,12 +211,13 @@ export class PermissionService {
   getAccessibleModules(): Module[] {
     const modules = this.availableModules();
 
-    if (this.isSuperAdmin()) {
-      return modules;
-    }
-
     return modules.filter(module => {
-      // Check if user has at least one permission for this module
+      if (!this.isModuleEnabled(module.slug)) {
+        return false;
+      }
+      if (this.isSuperAdmin()) {
+        return true;
+      }
       const modulePermissions = module.permissions || [];
       return modulePermissions.some(perm => this.hasPermission(perm.slug));
     });
@@ -182,8 +259,10 @@ export class PermissionService {
    * Set available modules
    */
   private setModules(modules: Module[]): void {
-    this.availableModules.set(modules);
-    localStorage.setItem(this.MODULES_KEY, JSON.stringify(modules));
+    // Invoice module is unused in the current school app. Fees and Accounts cover finance.
+    const visibleModules = modules.filter(module => !isUnusedSchoolModule(module.slug));
+    this.availableModules.set(visibleModules);
+    localStorage.setItem(this.MODULES_KEY, JSON.stringify(visibleModules));
   }
 
   /**
@@ -192,9 +271,15 @@ export class PermissionService {
   clearPermissions(): void {
     this.userPermissions.set([]);
     this.availableModules.set([]);
+    this.enabledFeatures.set({});
+    this.enabledPermissions.set({});
+    this.operatingBranchId.set(null);
     this.permissionsSubject.next([]);
     localStorage.removeItem(this.PERMISSIONS_KEY);
     localStorage.removeItem(this.MODULES_KEY);
+    localStorage.removeItem(this.FEATURES_KEY);
+    localStorage.removeItem(this.PERMISSION_FLAGS_KEY);
+    localStorage.removeItem(this.OPERATING_BRANCH_KEY);
   }
 
   /**
@@ -203,6 +288,31 @@ export class PermissionService {
   private loadPermissionsFromStorage(): void {
     const permStr = localStorage.getItem(this.PERMISSIONS_KEY);
     const modulesStr = localStorage.getItem(this.MODULES_KEY);
+    const featuresStr = localStorage.getItem(this.FEATURES_KEY);
+    const permissionFlagsStr = localStorage.getItem(this.PERMISSION_FLAGS_KEY);
+    const operatingBranch = localStorage.getItem(this.OPERATING_BRANCH_KEY);
+
+    if (operatingBranch === 'all') {
+      this.operatingBranchId.set('all');
+    } else if (operatingBranch) {
+      this.operatingBranchId.set(operatingBranch);
+    }
+
+    if (featuresStr) {
+      try {
+        this.enabledFeatures.set(JSON.parse(featuresStr) || {});
+      } catch {
+        localStorage.removeItem(this.FEATURES_KEY);
+      }
+    }
+
+    if (permissionFlagsStr) {
+      try {
+        this.enabledPermissions.set(JSON.parse(permissionFlagsStr) || {});
+      } catch {
+        localStorage.removeItem(this.PERMISSION_FLAGS_KEY);
+      }
+    }
     
     if (permStr) {
       try {
@@ -217,7 +327,9 @@ export class PermissionService {
     
     if (modulesStr) {
       try {
-        this.availableModules.set(JSON.parse(modulesStr));
+        const storedModules = JSON.parse(modulesStr) as Module[];
+        // Invoice module is unused in the current school app. Fees and Accounts cover finance.
+        this.availableModules.set(storedModules.filter(module => !isUnusedSchoolModule(module.slug)));
       } catch {
         // Invalid JSON, clear it
         localStorage.removeItem(this.MODULES_KEY);
@@ -252,8 +364,18 @@ export class PermissionService {
   /**
    * Refresh permissions from server
    */
-  refreshPermissions(userId: number): Observable<ApiResponse> {
+  refreshPermissions(userId: string | number): Observable<ApiResponse> {
     return this.loadUserPermissions(userId);
+  }
+
+  /**
+   * Reload campus flags after the user picks a campus so action buttons follow that campus.
+   * All Branches keeps the union of enabled flags.
+   */
+  applyCampusSelection(userId: string | number, branchId: number | string | 'all' | null): Observable<ApiResponse> {
+    const operating = branchId && branchId !== 'all' ? branchId : 'all';
+    this.setOperatingBranch(operating);
+    return this.loadUserPermissions(userId, operating);
   }
 }
 

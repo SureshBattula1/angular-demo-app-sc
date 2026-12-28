@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, AfterViewInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ChangeDetectorRef } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -22,6 +22,8 @@ import { AcademicYearContextService } from '../../../../core/services/academic-y
 import { AcademicYearService, AcademicYear } from '../../../settings/services/academic-year.service';
 import { ExportService } from '../../../../shared/services/export.service';
 import { MatDialog } from '@angular/material/dialog';
+import { AdmissionStatusDialogComponent } from '../../components/admission-status-dialog/admission-status-dialog.component';
+import { hasCompleteDateRange, toLocalDateParam } from '../../../../core/utils/local-date.util';
 
 @Component({
   selector: 'app-admission-list',
@@ -39,7 +41,7 @@ import { MatDialog } from '@angular/material/dialog';
   templateUrl: './admission-list.component.html',
   styleUrls: ['./admission-list.component.scss']
 })
-export class AdmissionListComponent implements OnInit, OnDestroy, AfterViewInit {
+export class AdmissionListComponent implements OnInit, OnDestroy {
   @ViewChild('dataTable') dataTable!: DataTableComponent;
 
   loading = false;
@@ -197,10 +199,6 @@ export class AdmissionListComponent implements OnInit, OnDestroy, AfterViewInit 
     this.destroy$.complete();
   }
 
-  ngAfterViewInit(): void {
-    // Don't load applications here - only when user switches to applications tab
-  }
-
   switchTab(tab: 'dashboard' | 'applications'): void {
     this.activeTab = tab;
     this.router.navigate([], {
@@ -233,7 +231,7 @@ export class AdmissionListComponent implements OnInit, OnDestroy, AfterViewInit 
   }
 
   onDashboardCustomRangeChange(): void {
-    if (this.dashboardCustomFrom.value && this.dashboardCustomTo.value) {
+    if (hasCompleteDateRange(this.dashboardCustomFrom.value, this.dashboardCustomTo.value)) {
       this.loadDashboardStats();
     }
   }
@@ -241,10 +239,10 @@ export class AdmissionListComponent implements OnInit, OnDestroy, AfterViewInit 
   private getDashboardDateRange(): { from_date?: string; to_date?: string } {
     const period = this.dashboardPeriod.value || 'today';
     if (period === 'custom') {
-      if (this.dashboardCustomFrom.value && this.dashboardCustomTo.value) {
+      if (hasCompleteDateRange(this.dashboardCustomFrom.value, this.dashboardCustomTo.value)) {
         return {
-          from_date: this.formatDate(this.dashboardCustomFrom.value),
-          to_date: this.formatDate(this.dashboardCustomTo.value)
+          from_date: toLocalDateParam(this.dashboardCustomFrom.value),
+          to_date: toLocalDateParam(this.dashboardCustomTo.value)
         };
       }
       return {};
@@ -261,15 +259,13 @@ export class AdmissionListComponent implements OnInit, OnDestroy, AfterViewInit 
       from = new Date(now.getFullYear(), now.getMonth(), 1);
     }
     return {
-      from_date: this.formatDate(from),
-      to_date: this.formatDate(now)
+      from_date: toLocalDateParam(from),
+      to_date: toLocalDateParam(now)
     };
   }
 
   private formatDate(date: Date | null): string {
-    if (!date) return '';
-    const d = new Date(date);
-    return `${d.getFullYear()}-${('0' + (d.getMonth() + 1)).slice(-2)}-${('0' + d.getDate()).slice(-2)}`;
+    return toLocalDateParam(date);
   }
 
   loadDashboardStats(): void {
@@ -566,13 +562,39 @@ export class AdmissionListComponent implements OnInit, OnDestroy, AfterViewInit 
   }
 
   updateStatus(application: AdmissionApplication): void {
-    this.editApplication(application);
+    const dialogRef = this.dialog.open(AdmissionStatusDialogComponent, {
+      width: '420px',
+      data: { currentStatus: application.application_status }
+    });
+    dialogRef.afterClosed().subscribe((result) => {
+      if (!result?.status) {
+        return;
+      }
+      this.loading = true;
+      this.admissionService.updateStatus(application.id!, result.status, result.remarks || '').subscribe({
+        next: (response) => {
+          this.loading = false;
+          if (response.success) {
+            this.errorHandler.showSuccess(`Application status updated to "${result.status}" successfully!`);
+            this.loadApplications(this.currentFilters);
+            this.loadDashboardStats();
+          } else {
+            this.errorHandler.showWarning(response.message || 'Failed to update status');
+          }
+        },
+        error: (error) => {
+          this.loading = false;
+          this.errorHandler.handleError(error);
+        }
+      });
+    });
   }
 
   canConvertToStudent(application: AdmissionApplication): boolean {
     if (!application) return false;
     if (application.student_id) return false;
     if (!application.applying_for_grade?.trim()) return false;
+    if (!application.applying_for_section?.trim()) return false;
     if (application.application_status !== 'Admitted' && application.admission_decision !== 'Approved') {
       return false;
     }
@@ -587,6 +609,8 @@ export class AdmissionListComponent implements OnInit, OnDestroy, AfterViewInit 
         message = 'This application has already been converted to a student.';
       } else if (!application.applying_for_grade?.trim()) {
         message = 'Application must have Class (Applying for Grade) set before converting to student.';
+      } else if (!application.applying_for_section?.trim()) {
+        message = 'Application must have Section set before converting to student.';
       } else if (application.application_status !== 'Admitted' && application.admission_decision !== 'Approved') {
         message = 'Application must be approved/admitted before converting to student.';
       } else if (!application.registration_fee_paid) {
@@ -610,8 +634,13 @@ export class AdmissionListComponent implements OnInit, OnDestroy, AfterViewInit 
             const cls = (d.grade || d.section)
               ? ` Class ${d.grade || ''}${d.section ? '-' + d.section : ''}`
               : '';
+            const login = d.login_email || d.email;
+            const password = d.temporary_password;
+            const credentials = login && password
+              ? ` Login: ${login} / Temporary password: ${password}`
+              : '';
             this.errorHandler.showSuccess(
-              `Application converted to student successfully! User created with Student role.${cls}`
+              `Application converted to student successfully! User created with Student role.${cls}${credentials}`
             );
             this.loadApplications(this.currentFilters);
             this.loadDashboardStats();

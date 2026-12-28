@@ -1,0 +1,25 @@
+:host {
+  display: block;
+}
+
+.reports-section {
+  display: block;
+}
+
+.report-actions {
+  padding: 0;
+  margin-left: auto;
+  align-self: center;
+}
+
+@media (max-width: 767px) {
+  .report-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .report-actions button {
+    width: 100%;
+  }
+}

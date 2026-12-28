@@ -27,6 +27,8 @@ export class ProfileComponent implements OnInit {
   isSavingProfile = false;
   isChangingPassword = false;
   isEditMode = false;
+  avatarFile: File | null = null;
+  avatarPreview = '';
 
   profileForm!: FormGroup;
   passwordForm!: FormGroup;
@@ -47,11 +49,27 @@ export class ProfileComponent implements OnInit {
     this.loadProfile();
   }
 
+  get canEditAllFields(): boolean {
+    const role = this.user?.role || this.authService.currentUser()?.role || '';
+    return role === 'SuperAdmin' || role === 'BranchAdmin' || role === 'Admin';
+  }
+
+  get canEditProfile(): boolean {
+    const role = this.user?.role || this.authService.currentUser()?.role || '';
+    return role !== 'Student';
+  }
+
   private initForms(): void {
     this.profileForm = this.fb.group({
       first_name: ['', [Validators.required, Validators.minLength(2), Validators.pattern(/^[a-zA-Z\s]+$/)]],
       last_name: ['', [Validators.required, Validators.minLength(2), Validators.pattern(/^[a-zA-Z\s]+$/)]],
-      phone: ['', [Validators.pattern(/^[0-9+\-\s()]*$/)]]
+      email: ['', [Validators.email]],
+      phone: ['', [Validators.pattern(/^[0-9+\-\s()]*$/)]],
+      mobile: ['', [Validators.pattern(/^[0-9+\-\s()]*$/)]],
+      role: [{ value: '', disabled: true }],
+      branch: [{ value: '', disabled: true }],
+      status: [{ value: '', disabled: true }],
+      last_login: [{ value: '', disabled: true }]
     });
 
     this.passwordForm = this.fb.group(
@@ -119,14 +137,38 @@ export class ProfileComponent implements OnInit {
     this.profileForm.patchValue({
       first_name: user.first_name || '',
       last_name: user.last_name || '',
-      phone: user.phone || ''
+      email: user.email || '',
+      phone: user.phone || '',
+      mobile: user.mobile || '',
+      role: this.getRoleLabel(),
+      branch: this.getBranchName(),
+      status: user.is_active ? 'Active' : 'Inactive',
+      last_login: user.last_login ? new Date(user.last_login).toLocaleString() : 'Not available'
     });
+    this.applyAdminFieldValidators();
+  }
+
+  private applyAdminFieldValidators(): void {
+    const email = this.profileForm.get('email');
+    if (!email) {
+      return;
+    }
+    if (this.canEditAllFields) {
+      email.setValidators([Validators.required, Validators.email]);
+    } else {
+      email.setValidators([Validators.email]);
+    }
+    email.updateValueAndValidity({ emitEvent: false });
   }
 
   enableEdit(): void {
+    if (!this.canEditProfile) {
+      return;
+    }
     if (this.user) {
       this.patchProfileForm(this.user);
     }
+    this.clearAvatarSelection();
     this.isEditMode = true;
   }
 
@@ -134,23 +176,67 @@ export class ProfileComponent implements OnInit {
     if (this.user) {
       this.patchProfileForm(this.user);
     }
+    this.clearAvatarSelection();
     this.profileForm.markAsPristine();
     this.isEditMode = false;
   }
 
+  onAvatarSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) {
+      return;
+    }
+    this.avatarFile = file;
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.avatarPreview = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  }
+
   saveProfile(): void {
+    this.applyAdminFieldValidators();
     if (this.profileForm.invalid) {
       this.profileForm.markAllAsTouched();
       return;
     }
 
     this.isSavingProfile = true;
-    const payload = {
-      first_name: this.profileForm.value.first_name?.trim(),
-      last_name: this.profileForm.value.last_name?.trim(),
-      phone: this.profileForm.value.phone?.trim() || undefined
-    };
+    const firstName = this.profileForm.value.first_name?.trim();
+    const lastName = this.profileForm.value.last_name?.trim();
+    const phone = this.profileForm.value.phone?.trim() || '';
+    const mobile = this.profileForm.value.mobile?.trim() || '';
+    const email = this.profileForm.value.email?.trim();
 
+    if (this.canEditAllFields && this.avatarFile) {
+      const formData = new FormData();
+      formData.append('first_name', firstName);
+      formData.append('last_name', lastName);
+      formData.append('phone', phone);
+      formData.append('mobile', mobile);
+      if (email) {
+        formData.append('email', email);
+      }
+      formData.append('avatar', this.avatarFile);
+      this.submitProfile(formData);
+      return;
+    }
+
+    const payload: Partial<User> = {
+      first_name: firstName,
+      last_name: lastName,
+      phone: phone || undefined
+    };
+    if (this.canEditAllFields) {
+      payload.email = email;
+      payload.mobile = mobile || undefined;
+    }
+
+    this.submitProfile(payload);
+  }
+
+  private submitProfile(payload: Partial<User> | FormData): void {
     this.authService.updateProfile(payload).subscribe({
       next: (response) => {
         if (response.success) {
@@ -161,6 +247,7 @@ export class ProfileComponent implements OnInit {
           } else {
             this.loadProfile();
           }
+          this.clearAvatarSelection();
           this.isEditMode = false;
           this.errorHandler.showSuccess(response.message || 'Profile updated successfully');
         }
@@ -214,6 +301,9 @@ export class ProfileComponent implements OnInit {
   }
 
   getAvatarUrl(): string {
+    if (this.avatarPreview) {
+      return this.avatarPreview;
+    }
     return this.mediaUrl.resolve(this.user?.avatar);
   }
 
@@ -233,9 +323,9 @@ export class ProfileComponent implements OnInit {
     const labels: Record<string, string> = {
       SuperAdmin: 'Super Admin',
       BranchAdmin: 'Branch Admin',
+      Admin: 'Admin',
       Teacher: 'Teacher',
       Student: 'Student',
-      Parent: 'Parent',
       Staff: 'Staff',
       Driver: 'Driver',
       Accountant: 'Accountant',
@@ -252,11 +342,14 @@ export class ProfileComponent implements OnInit {
     if (control.hasError('required')) {
       return 'This field is required';
     }
+    if (control.hasError('email')) {
+      return 'Enter a valid email address';
+    }
     if (control.hasError('minlength')) {
       return 'Must be at least 2 characters';
     }
     if (control.hasError('pattern')) {
-      return field === 'phone' ? 'Enter a valid phone number' : 'Letters and spaces only';
+      return field === 'phone' || field === 'mobile' ? 'Enter a valid phone number' : 'Letters and spaces only';
     }
     return '';
   }
@@ -279,5 +372,10 @@ export class ProfileComponent implements OnInit {
       return 'Passwords do not match';
     }
     return '';
+  }
+
+  private clearAvatarSelection(): void {
+    this.avatarFile = null;
+    this.avatarPreview = '';
   }
 }

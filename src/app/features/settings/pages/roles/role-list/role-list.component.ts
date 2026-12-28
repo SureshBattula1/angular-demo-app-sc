@@ -112,7 +112,7 @@ export class RoleListComponent implements OnInit {
     advancedSearch: true,
     filterable: true,
     exportable: true,
-    selectable: false,
+    selectable: true,
     responsive: true
   };
 
@@ -133,8 +133,7 @@ export class RoleListComponent implements OnInit {
           { value: '2', label: 'Level 2 (Branch Admin)' },
           { value: '3', label: 'Level 3 (Teacher)' },
           { value: '4', label: 'Level 4 (Staff/Accountant)' },
-          { value: '5', label: 'Level 5 (Student)' },
-          { value: '6', label: 'Level 6 (Parent)' }
+          { value: '5', label: 'Level 5 (Student)' }
         ]
       },
       {

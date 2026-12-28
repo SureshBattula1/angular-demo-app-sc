@@ -8,7 +8,16 @@ export const TRANSPORT_ROUTES: Routes = [
     loadComponent: () => import('./pages/transport-shell/transport-shell.component').then(m => m.TransportShellComponent),
     canActivate: [authGuard],
     children: [
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./pages/transport-entry/transport-entry.component').then(m => m.TransportEntryComponent)
+      },
+      {
+        path: 'my',
+        loadComponent: () => import('./pages/student-own-transport/student-own-transport.component').then(m => m.StudentOwnTransportComponent),
+        canActivate: [permissionGuard]
+      },
 
       // 1. Dashboard
       {

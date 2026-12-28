@@ -19,7 +19,7 @@ export class VehicleFormComponent implements OnInit {
   form!: FormGroup;
   isEdit = false;
   saving = false;
-  branches: Array<{ id: string | number; name: string }> = [];
+  branches: { id: string | number; name: string }[] = [];
   drivers: TransportDriver[] = [];
   routes: TransportRoute[] = [];
   private vehicleId: string | null = null;
@@ -51,7 +51,7 @@ export class VehicleFormComponent implements OnInit {
   }
 
   private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({ next: (res) => { this.branches = (res.success && res.data) ? res.data.map(b => ({ id: b.id, name: b.name })) : []; }, error: () => {} });
+    this.branchService.getBranchesForEdit().subscribe({ next: (res) => { this.branches = (res.success && res.data) ? res.data.map(b => ({ id: b.id, name: b.name })) : []; }, error: () => {} });
   }
   private loadDrivers(): void {
     this.transport.getDrivers({ per_page: 200 }).subscribe({ next: (res) => { this.drivers = res.data || []; }, error: () => {} });

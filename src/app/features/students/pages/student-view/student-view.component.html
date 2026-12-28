@@ -1,6 +1,6 @@
 <div class="view-container" *ngIf="!isLoading && student">
   <!-- Action Bar - Hide for students viewing their own profile -->
-  <div class="view-action-bar" *ngIf="!isStudentView">
+  <div class="view-action-bar" *ngIf="!isStudentView && !isStudent">
     <button mat-button (click)="onBack()">
       <mat-icon>arrow_back</mat-icon>
       Back to List

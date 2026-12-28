@@ -1,0 +1,71 @@
+.own-page {
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+}
+
+.own-page h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.own-page p.lead {
+  margin: 0;
+  color: #64748b;
+}
+
+.own-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.own-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.own-stat {
+  background: #f8fafc;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.own-stat .label {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.own-stat .value {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.own-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.own-table th,
+.own-table td {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 13px;
+}
+
+.own-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.own-error {
+  color: #b91c1c;
+}
+
+.own-empty {
+  color: #64748b;
+}

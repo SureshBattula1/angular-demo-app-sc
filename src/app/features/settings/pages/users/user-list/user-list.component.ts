@@ -115,7 +115,7 @@ export class UserListComponent implements OnInit {
     filterable: true,
     exportable: true,
     exportButtonPermission: 'users.view',
-    selectable: false,
+    selectable: true,
     responsive: true
   };
 
@@ -180,7 +180,7 @@ export class UserListComponent implements OnInit {
     this.roleService.getAllRoles().subscribe({
       next: (response) => {
         if (response.success) {
-          this.roles = response.data || [];
+          this.roles = (response.data || []).filter((role: { name?: string }) => String(role?.name || '').toLowerCase() !== 'parent');
           const roleField = this.advancedSearchConfig.fields.find(f => f.key === 'role');
           if (roleField && this.roles.length > 0) {
             // Map role names to match users table enum values
@@ -190,7 +190,6 @@ export class UserListComponent implements OnInit {
               'Admin': 'SuperAdmin',
               'Teacher': 'Teacher',
               'Student': 'Student',
-              'Parent': 'Parent',
               'Staff': 'Staff',
               'Accountant': 'Accountant'
             };

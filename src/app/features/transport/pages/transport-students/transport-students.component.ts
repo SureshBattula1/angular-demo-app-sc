@@ -57,7 +57,7 @@ export class TransportStudentsComponent implements OnInit {
         permission: 'transport.edit'
       }
     ],
-    selectable: false,
+    selectable: true,
     pagination: true,
     searchable: true,
     advancedSearch: true,

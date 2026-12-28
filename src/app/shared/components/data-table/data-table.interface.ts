@@ -1,5 +1,4 @@
 import { TemplateRef } from '@angular/core';
-import { ServerTableRequest, TableState } from '../../interfaces/api.interface';
 
 export interface TableColumn {
   key: string;                    // Property key from data object
@@ -12,6 +11,8 @@ export interface TableColumn {
   pipe?: string;                  // Pipe to format data (e.g., 'date', 'currency')
   customTemplate?: TemplateRef<any>; // For custom cell rendering
   cellClass?: string | ((row: any) => string); // Dynamic cell classes
+  hideable?: boolean;             // Allow hiding from the column picker (default: true)
+  locked?: boolean;               // Keep visible and skip picker hide (default: false)
 }
 
 export interface TableAction {
@@ -29,7 +30,7 @@ export type ExportFormat = 'excel' | 'pdf' | 'csv';
 export interface TableConfig {
   columns: TableColumn[];
   actions?: TableAction[];
-  selectable?: boolean;           // Enable row selection
+  selectable?: boolean;           // Enable row selection (default: true)
   expandable?: boolean;           // Enable row expansion
   pagination?: boolean;           // Enable pagination
   pageSizeOptions?: number[];     // Page size options
@@ -49,11 +50,18 @@ export interface TableConfig {
   primaryButtonLabel?: string;
   /** Material icon for the primary button (default: `add`) */
   primaryButtonIcon?: string;
+  /** Stable id for saved column prefs. Falls back to route + title. */
+  tableId?: string;
+  /** Show the column picker icon (default: true) */
+  columnPicker?: boolean;
 }
 
-export interface SearchCriteria {
-  [key: string]: any;             // Dynamic search values
+export interface TableColumnPreference {
+  order: string[];
+  hidden: string[];
 }
+
+export type SearchCriteria = Record<string, any>;
 
 // Server-side table events
 export interface TableEvent {
@@ -76,6 +84,6 @@ export interface SortEvent {
 // Server-side search event
 export interface SearchEvent {
   query: string;
-  filters?: { [key: string]: any };
+  filters?: Record<string, any>;
 }
 

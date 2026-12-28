@@ -22,6 +22,7 @@ import { StudentAttendanceComponent } from './components/student-attendance/stud
 import { StudentLeavesComponent } from './components/student-leaves/student-leaves.component';
 import { StudentExamsComponent } from './components/student-exams/student-exams.component';
 import { StudentFeesComponent } from './components/student-fees/student-fees.component';
+import { hasCompleteDateRange, isDateInInclusiveRange, toLocalDateParam } from '../../../../core/utils/local-date.util';
 
 @Component({
   selector: 'app-student-view',
@@ -128,6 +129,7 @@ export class StudentViewComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.isStudent = this.authService.currentUser()?.role === 'Student';
     this.route.params.subscribe(params => {
       if (params['id']) {
         this.studentId = params['id'];
@@ -185,6 +187,15 @@ export class StudentViewComponent implements OnInit {
       next: (response) => {
         if (response.success && response.data) {
           this.student = response.data;
+          if (this.isStudent) {
+            const ownUserId = String(this.authService.currentUser()?.id ?? '');
+            const recordUserId = String(this.student.user_id ?? this.student.user?.id ?? '');
+            if (ownUserId && recordUserId && ownUserId !== recordUserId) {
+              this.errorHandler.showError('You can only open your own profile.');
+              this.router.navigate(['/dashboard']);
+              return;
+            }
+          }
           
           // Initialize profile picture
           const imageCandidate =
@@ -274,21 +285,11 @@ export class StudentViewComponent implements OnInit {
     
     this.attendanceLoading = true;
     
-    // Calculate date range for last 90 days
-    const toDate = new Date();
-    const fromDate = new Date();
-    fromDate.setDate(fromDate.getDate() - 90);
-    
-    // IMPORTANT: Use user_id, not student table id
-    // student_attendance.student_id references users.id, not students.id
     const userId = this.student.user_id || this.student.id;
     
-
-    
-    // Call real API to fetch student attendance
     this.attendanceService.getStudentAttendance(userId, {
-      from_date: fromDate.toISOString().split('T')[0],
-      to_date: toDate.toISOString().split('T')[0]
+      from_date: toLocalDateParam(this.filterStartDate),
+      to_date: toLocalDateParam(this.filterEndDate)
     }).subscribe({
       next: (response) => {
         // Backend returns: { success: true, data: [...], summary: {...} }
@@ -353,10 +354,9 @@ export class StudentViewComponent implements OnInit {
     if (!this.recentAttendance.length) return;
     
     // First filter by date range
-    let filtered = this.recentAttendance.filter(record => {
-      const recordDate = new Date(record.date);
-      return recordDate >= this.filterStartDate && recordDate <= this.filterEndDate;
-    });
+    let filtered = this.recentAttendance.filter(record =>
+      isDateInInclusiveRange(record.date, this.filterStartDate, this.filterEndDate)
+    );
     
     // Then filter by status if not 'all'
     if (this.statusFilter !== 'all') {
@@ -453,13 +453,15 @@ export class StudentViewComponent implements OnInit {
     }
     
     if (preset !== 'custom') {
-      this.applyDateFilter();
+      this.loadAttendanceData();
     }
   }
   
   onDateRangeChange(): void {
     this.filterPreset = 'custom';
-    this.applyDateFilter();
+    if (hasCompleteDateRange(this.filterStartDate, this.filterEndDate)) {
+      this.loadAttendanceData();
+    }
   }
   
   onStatusFilterChange(status: string): void {
@@ -490,7 +492,7 @@ export class StudentViewComponent implements OnInit {
   canEdit(): boolean {
     // Add your permission logic here
     // For now, return true for demonstration
-    return true;
+    return !this.isStudent;
   }
   
   // Generate monthly calendars from attendance data
@@ -784,7 +786,7 @@ export class StudentViewComponent implements OnInit {
     
     this.libraryLoading = true;
     
-    this.libraryService.getStudentIssues(this.student.id).subscribe({
+    this.libraryService.getStudentIssues(this.student.user_id || this.student.id).subscribe({
       next: (response) => {
         if (response.success && response.data) {
           this.bookIssues = response.data || [];

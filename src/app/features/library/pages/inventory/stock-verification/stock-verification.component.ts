@@ -6,6 +6,8 @@ import { LibraryService } from '../../../services/library.service';
 import { LibraryStockVerification } from '../../../../../core/models/library.model';
 import { ErrorHandlerService } from '../../../../../core/services/error-handler.service';
 import { AuthService } from '../../../../../core/services/auth.service';
+import { MatDialog } from '@angular/material/dialog';
+import { RevertRemarksDialogComponent } from '../../../../imports/components/revert-remarks-dialog/revert-remarks-dialog.component';
 
 @Component({
   selector: 'app-stock-verification',
@@ -23,7 +25,8 @@ export class StockVerificationComponent implements OnInit {
   constructor(
     private libraryService: LibraryService,
     private auth: AuthService,
-    private errorHandler: ErrorHandlerService
+    private errorHandler: ErrorHandlerService,
+    private dialog: MatDialog
   ) {}
 
   ngOnInit(): void {
@@ -42,17 +45,35 @@ export class StockVerificationComponent implements OnInit {
   }
 
   startSession(): void {
-    const title = prompt('Enter title for this stock verification session:', `Audit Session ${new Date().toLocaleDateString()}`);
-    if (!title) { return; }
+    const defaultTitle = `Audit Session ${new Date().toLocaleDateString()}`;
+    this.dialog.open(RevertRemarksDialogComponent, {
+      width: '420px',
+      data: {
+        title: 'Start audit session',
+        message: 'Enter a title for this stock verification session.',
+        label: 'Session title',
+        required: true,
+        confirmLabel: 'Start'
+      }
+    }).afterClosed().subscribe((title?: string) => {
+      const sessionTitle = (title || '').trim() || defaultTitle;
+      if (!title) {
+        return;
+      }
 
-    const branchId = this.auth.currentUser()?.branch_id || 1;
-    this.libraryService.startStockAudit({ branch_id: branchId, session_title: title }).subscribe({
-      next: (res) => {
-        this.activeSession = res.data || null;
-        this.recentScans = [];
-        this.loadSessions();
-      },
-      error: (e) => this.errorHandler.showError(e)
+      const branchId = this.auth.currentUser()?.branch_id;
+      if (branchId === null || branchId === undefined || branchId === '') {
+        this.errorHandler.showError('Campus is required to start a stock audit.');
+        return;
+      }
+      this.libraryService.startStockAudit({ branch_id: branchId, session_title: sessionTitle }).subscribe({
+        next: (res) => {
+          this.activeSession = res.data || null;
+          this.recentScans = [];
+          this.loadSessions();
+        },
+        error: (e) => this.errorHandler.showError(e)
+      });
     });
   }
 

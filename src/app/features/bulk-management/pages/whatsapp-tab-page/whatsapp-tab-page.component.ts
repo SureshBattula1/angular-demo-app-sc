@@ -57,7 +57,6 @@ export type SmsQueueTableRow = SmsBulkQueueRow & {
     DataTableComponent,
     SmsSendPanelComponent
   ],
-  inputs: ['branchId', 'shellBranches'],
   templateUrl: './whatsapp-tab-page.component.html',
   styleUrls: ['./whatsapp-tab-page.component.scss']
 })
@@ -73,10 +72,10 @@ export class WhatsAppTabPageComponent implements OnInit, OnChanges {
   private route = inject(ActivatedRoute);
   private academicYearContext = inject(AcademicYearContextService);
 
-  branchId: number | string | null = null;
+  @Input() branchId: number | string | null = null;
 
   /** Branches from bulk shell (already loaded) — avoids duplicate fetch + branch loading spinner. */
-  shellBranches: Branch[] = [];
+  @Input() shellBranches: Branch[] = [];
 
   @Input() canViewAllBranches = false;
 
@@ -84,7 +83,7 @@ export class WhatsAppTabPageComponent implements OnInit, OnChanges {
   view: 'delivery' | 'send' = 'delivery';
 
   /** From URL `waQueue` — when set, show full-page batch recipients (separate from list). */
-  batchDetailQueueId: number | null = null;
+  batchDetailQueueId: string | number | null = null;
 
   branches: Branch[] = [];
   selectedBranchId: string | number | null = null;
@@ -114,7 +113,7 @@ export class WhatsAppTabPageComponent implements OnInit, OnChanges {
     totalCount: 0,
     pageSizeOptions: [10, 15, 25, 50],
     defaultPageSize: 15,
-    selectable: false,
+    selectable: true,
     primaryButtonLabel: 'Send WhatsApp',
     primaryButtonIcon: 'send'
   };
@@ -255,17 +254,14 @@ export class WhatsAppTabPageComponent implements OnInit, OnChanges {
     return q != null && String(q).trim() !== '' && b != null && String(b).trim() !== '';
   }
 
-  private normalizeBranchId(v: number | string | null): number | null {
+  private normalizeBranchId(v: number | string | null): string | number | null {
     if (v === '' || v === null || v === undefined) {
       return null;
     }
-    const n = typeof v === 'string' ? parseInt(v, 10) : v;
-    return Number.isFinite(n) ? n : null;
+    return v;
   }
 
-  get canResend(): boolean {
-    return true;
-  }
+  readonly canResend = true;
 
   /** Apply branch list and load queue log (shared by shell hydration and API). */
   private finalizeBranchesList(branchList: Branch[]): void {
@@ -377,9 +373,8 @@ export class WhatsAppTabPageComponent implements OnInit, OnChanges {
     if (this.canViewAllBranches && (rawBranch === '' || rawBranch === null || rawBranch === undefined)) {
       this.selectedBranchId = null;
     } else if (rawBranch !== undefined && rawBranch !== null && rawBranch !== '') {
-      const n = typeof rawBranch === 'number' ? rawBranch : parseInt(String(rawBranch), 10);
-      if (!Number.isNaN(n) && this.branches.some(b => String(b.id) === String(n))) {
-        this.selectedBranchId = n;
+      if (this.branches.some(b => String(b.id) === String(rawBranch))) {
+        this.selectedBranchId = rawBranch as string | number;
       }
     }
     this.queueSearchQuery = ev.query ?? '';
@@ -417,17 +412,13 @@ export class WhatsAppTabPageComponent implements OnInit, OnChanges {
   private applyWaQueryParams(params: Record<string, string | undefined>): void {
     const rawQ = params['waQueue'];
     if (rawQ != null && rawQ !== '') {
-      const n = parseInt(String(rawQ), 10);
-      this.batchDetailQueueId = !Number.isNaN(n) ? n : null;
+      this.batchDetailQueueId = String(rawQ);
     } else {
       this.batchDetailQueueId = null;
     }
     const rawB = params['waBranch'];
     if (rawB != null && rawB !== '') {
-      const b = parseInt(String(rawB), 10);
-      if (!Number.isNaN(b)) {
-        this.selectedBranchId = b;
-      }
+      this.selectedBranchId = String(rawB);
     }
   }
 
@@ -520,10 +511,7 @@ export class WhatsAppTabPageComponent implements OnInit, OnChanges {
     let branchParam: string | number | null | undefined = this.selectedBranchId;
     const fb = this.queueFilters['branch_id'];
     if (fb !== undefined && fb !== null && String(fb).trim() !== '') {
-      const n = typeof fb === 'number' ? fb : parseInt(String(fb), 10);
-      if (!Number.isNaN(n)) {
-        branchParam = n;
-      }
+      branchParam = fb as string | number;
     }
     this.logApi
       .listLogs(

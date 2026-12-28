@@ -7,6 +7,7 @@ import { RoleService } from '../../../services/role.service';
 import { PermissionService as SettingsPermissionService } from '../../../services/permission.service';
 import { Permission } from '../../../../../core/models/role.model';
 import { ErrorHandlerService } from '../../../../../core/services/error-handler.service';
+import { isUnusedSchoolModule } from '../../../../../core/config/unused-school-modules';
 
 @Component({
   selector: 'app-role-form',
@@ -68,6 +69,10 @@ export class RoleFormComponent implements OnInit {
   groupPermissionsByModule(): void {
     this.permissionsByModule = {};
     this.allPermissions.forEach(permission => {
+      // Invoice module is unused in the current school app. Fees and Accounts cover finance.
+      if (isUnusedSchoolModule(permission.module) || isUnusedSchoolModule(permission.slug?.split('.')[0])) {
+        return;
+      }
       const moduleKey = permission.module || 'general';
       if (!this.permissionsByModule[moduleKey]) {
         this.permissionsByModule[moduleKey] = [];

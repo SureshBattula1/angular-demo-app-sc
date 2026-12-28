@@ -1,0 +1,199 @@
+<div class="reports-section">
+  <div class="filters-container">
+    <mat-form-field appearance="outline" class="branch-filter" *ngIf="showBranchSelector">
+      <mat-label>
+        <mat-icon>business</mat-icon>
+        Branch
+      </mat-label>
+      <mat-select [(ngModel)]="selectedBranch" (selectionChange)="onBranchChange()">
+        <mat-option value="">All Branches</mat-option>
+        <mat-option *ngFor="let branch of branches" [value]="branch.id">{{ branch.name }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filter-field">
+      <mat-label>
+        <mat-icon>school</mat-icon>
+        Class / Grade
+      </mat-label>
+      <mat-select [(ngModel)]="selectedGrade" (selectionChange)="onGradeChange()">
+        <mat-option value="">All Grades</mat-option>
+        <mat-option *ngFor="let grade of grades" [value]="grade.value">{{ grade.label }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filter-field">
+      <mat-label>
+        <mat-icon>class</mat-icon>
+        Section
+      </mat-label>
+      <mat-select [(ngModel)]="selectedSection" (selectionChange)="onFilterChange()">
+        <mat-option value="">All Sections</mat-option>
+        <mat-option *ngFor="let section of sections" [value]="section.value">{{ section.label }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filter-field">
+      <mat-label>
+        <mat-icon>category</mat-icon>
+        Fee Type
+      </mat-label>
+      <mat-select [(ngModel)]="selectedFeeType" (selectionChange)="onFilterChange()">
+        <mat-option value="">All Fee Types</mat-option>
+        <mat-option *ngFor="let feeType of feeTypes" [value]="feeType">{{ feeType }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="filter-field" *ngIf="activeReport !== 'collection'">
+      <mat-label>
+        <mat-icon>info</mat-icon>
+        Status
+      </mat-label>
+      <mat-select [(ngModel)]="selectedStatus" (selectionChange)="onFilterChange()">
+        <mat-option value="">All Statuses</mat-option>
+        <mat-option value="Pending">Pending</mat-option>
+        <mat-option value="PartiallyPaid">Partially Paid</mat-option>
+        <mat-option value="Overdue">Overdue</mat-option>
+        <mat-option value="Paid">Paid</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <div class="date-range-selector">
+      <mat-button-toggle-group [value]="activeReport" (change)="selectReport($event.value)" class="period-toggle">
+        <mat-button-toggle value="dues">
+          <mat-icon>receipt_long</mat-icon>
+          <span class="toggle-label">Dues</span>
+        </mat-button-toggle>
+        <mat-button-toggle value="collection">
+          <mat-icon>payments</mat-icon>
+          <span class="toggle-label">Collection</span>
+        </mat-button-toggle>
+        <mat-button-toggle value="overdue">
+          <mat-icon>warning</mat-icon>
+          <span class="toggle-label">Overdue</span>
+        </mat-button-toggle>
+        <mat-button-toggle value="aging-analysis">
+          <mat-icon>timeline</mat-icon>
+          <span class="toggle-label">Aging</span>
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+  </div>
+
+  <div class="custom-range-row">
+    <mat-form-field appearance="outline" class="date-field">
+      <mat-label>{{ activeReport === 'collection' ? 'From Date' : 'Due From' }}</mat-label>
+      <input matInput [matDatepicker]="fromPicker" [formControl]="fromDateControl" (dateChange)="onDateRangeChange()">
+      <mat-datepicker-toggle matIconSuffix [for]="fromPicker"></mat-datepicker-toggle>
+      <mat-datepicker #fromPicker></mat-datepicker>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="date-field">
+      <mat-label>{{ activeReport === 'collection' ? 'To Date' : 'Due To' }}</mat-label>
+      <input matInput [matDatepicker]="toPicker" [formControl]="toDateControl" (dateChange)="onDateRangeChange()">
+      <mat-datepicker-toggle matIconSuffix [for]="toPicker"></mat-datepicker-toggle>
+      <mat-datepicker #toPicker></mat-datepicker>
+    </mat-form-field>
+    <div class="module-action-bar report-actions">
+      <button mat-stroked-button color="primary" type="button" (click)="resetFilters()">
+        <mat-icon>refresh</mat-icon>
+        Reset filters
+      </button>
+      <button mat-flat-button color="primary" type="button" (click)="exportCurrentReport('excel')" [disabled]="loading">
+        <mat-icon>download</mat-icon>
+        {{ activeReport === 'dues' ? 'Export fee dues' : 'Export report' }}
+      </button>
+    </div>
+  </div>
+
+  <div class="summary-section">
+    <mat-card class="summary-card count-card" *ngIf="activeReport === 'dues' || activeReport === 'aging-analysis'">
+      <mat-card-content>
+        <div class="summary-icon">
+          <mat-icon>assignment</mat-icon>
+        </div>
+        <div class="summary-details">
+          <h3 class="summary-label">Open dues</h3>
+          <p class="summary-value">{{ summaryValue('total_count') }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="summary-card total-card" *ngIf="activeReport === 'dues' || activeReport === 'aging-analysis'">
+      <mat-card-content>
+        <div class="summary-icon">
+          <mat-icon>account_balance_wallet</mat-icon>
+        </div>
+        <div class="summary-details">
+          <h3 class="summary-label">Outstanding balance</h3>
+          <p class="summary-value">₹{{ summaryValue('total_balance') | indianCurrency }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="summary-card count-card" *ngIf="activeReport === 'collection'">
+      <mat-card-content>
+        <div class="summary-icon">
+          <mat-icon>receipt_long</mat-icon>
+        </div>
+        <div class="summary-details">
+          <h3 class="summary-label">Transactions</h3>
+          <p class="summary-value">{{ summaryValue('total_transactions') }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="summary-card total-card" *ngIf="activeReport === 'collection'">
+      <mat-card-content>
+        <div class="summary-icon">
+          <mat-icon>payments</mat-icon>
+        </div>
+        <div class="summary-details">
+          <h3 class="summary-label">Collected</h3>
+          <p class="summary-value">₹{{ summaryValue('total_collected') | indianCurrency }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="summary-card count-card" *ngIf="activeReport === 'overdue'">
+      <mat-card-content>
+        <div class="summary-icon">
+          <mat-icon>warning</mat-icon>
+        </div>
+        <div class="summary-details">
+          <h3 class="summary-label">Overdue items</h3>
+          <p class="summary-value">{{ summaryValue('total_count') }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="summary-card total-card" *ngIf="activeReport === 'overdue'">
+      <mat-card-content>
+        <div class="summary-icon">
+          <mat-icon>schedule</mat-icon>
+        </div>
+        <div class="summary-details">
+          <h3 class="summary-label">Overdue amount</h3>
+          <p class="summary-value">₹{{ summaryValue('total_overdue') | indianCurrency }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <div class="summary-section" *ngIf="agingBuckets.length">
+    <mat-card class="summary-card count-card" *ngFor="let bucket of agingBuckets">
+      <mat-card-content>
+        <div class="summary-icon">
+          <mat-icon>timeline</mat-icon>
+        </div>
+        <div class="summary-details">
+          <h3 class="summary-label">{{ bucket.key }} days</h3>
+          <p class="summary-value">₹{{ bucket.amount | indianCurrency }}</p>
+          <span class="summary-meta">{{ bucket.count }} records</span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <app-data-table
+    [data]="rows"
+    [config]="tableConfig"
+    [title]="reportTitle"
+    [loading]="loading"
+    (exportClicked)="exportCurrentReport($event)">
+  </app-data-table>
+</div>

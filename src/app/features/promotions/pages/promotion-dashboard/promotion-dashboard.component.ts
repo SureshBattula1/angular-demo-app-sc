@@ -8,6 +8,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { PromotionService, PromotionDashboardStats } from '../../services/promotion.service';
 import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
+import { moduleBasePath } from '../../../../core/utils/settings-module-path.util';
 
 @Component({
   selector: 'app-promotion-dashboard',
@@ -44,7 +45,7 @@ export class PromotionDashboardComponent implements OnInit {
     this.error = null;
 
     const rawYearId = this.academicYearContext.selectedYearId;
-    const academicYearId = rawYearId ? Number(rawYearId) : undefined;
+    const academicYearId = rawYearId || undefined;
 
     this.promotionService.getDashboardStats({ academic_year_id: academicYearId }).subscribe({
       next: (res: any) => {
@@ -59,15 +60,15 @@ export class PromotionDashboardComponent implements OnInit {
   }
 
   startPromotion(): void {
-    this.router.navigate(['/promotions/promote']);
+    this.router.navigate([`${moduleBasePath(this.router, 'promotions')}/promote`]);
   }
 
   viewHistory(): void {
-    this.router.navigate(['/promotions/history']);
+    this.router.navigate([`${moduleBasePath(this.router, 'promotions')}/history`]);
   }
 
   viewBatch(batchId: string): void {
-    this.router.navigate(['/promotions/view', batchId]);
+    this.router.navigate([`${moduleBasePath(this.router, 'promotions')}/view`, batchId]);
   }
 
   formatDate(date: string | null | undefined): string {

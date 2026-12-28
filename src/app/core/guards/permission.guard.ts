@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import { catchError, map, of } from 'rxjs';
 import { PermissionService } from '../services/permission.service';
 import { AuthService } from '../services/auth.service';
 
@@ -10,8 +11,7 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
 
   const requiredPermissions = route.data['permissions'] as string | string[];
   const mode = route.data['permissionMode'] as 'any' | 'all' || 'any';
-  
-  // Get current user
+
   const user = authService.currentUser();
   const storedRole = user?.role || readStoredUserRole();
   const allowedRoles = route.data['roles'] as string[] | undefined;
@@ -22,23 +22,123 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
     return false;
   }
 
-  // SPECIAL CASE: Allow students to view their own profile
-  // Check if this is a student trying to access /students/view/* with studentView=true
-  const isStudentRole = user?.role === 'Student';
-  const isStudentsRoute = state.url.includes('/students/view/');
-  const hasStudentViewParam = state.url.includes('studentView=true');
-  
-  if (isStudentRole && isStudentsRoute && hasStudentViewParam) {
-    return true;
+  const isStudentRole = user?.role === 'Student' || storedRole === 'Student';
+  if (isStudentRole) {
+    return evaluateStudentOwnRecord(state, router);
   }
-  
-  // Also allow if URL contains /students/view/ and user is a student (even without query param yet)
-  if (isStudentRole && isStudentsRoute) {
+
+  const evaluate = () => evaluatePermission(route, state, requiredPermissions, mode, permissionService, authService, router, storedRole);
+
+  if (user?.id && authService.isLoggedIn()) {
+    return permissionService.refreshPermissions(user.id).pipe(
+      map(() => evaluate()),
+      catchError(() => of(evaluate()))
+    );
+  }
+
+  return evaluate();
+};
+
+function evaluateStudentOwnRecord(state: RouterStateSnapshot, router: Router): boolean {
+  const path = (state.url.split('?')[0] || '').replace(/\/+$/, '') || '/';
+
+  if (studentMayOpen(path)) {
     return true;
   }
 
-  // Driver Portal Access: Driver role or transport.view permission
+  router.navigate(['/dashboard'], {
+    queryParams: { error: 'permission_denied' }
+  });
+  return false;
+}
+
+function studentMayOpen(path: string): boolean {
+  if (
+    path === '/dashboard' ||
+    path.startsWith('/dashboard/') ||
+    path === '/holidays' ||
+    path.startsWith('/holidays/') ||
+    path === '/notifications' ||
+    path.startsWith('/notifications/') ||
+    path === '/profile' ||
+    path.startsWith('/profile/')
+  ) {
+    return true;
+  }
+
+  if (path === '/assignments' || path.startsWith('/assignments/')) {
+    return !path.includes('/create') && !path.includes('/edit');
+  }
+
+  if (path === '/timetable' || path.startsWith('/timetable/')) {
+    return !path.includes('/create') && !path.includes('/edit');
+  }
+
+  if (path === '/attendance') {
+    return true;
+  }
+
+  if (path === '/fees') {
+    return true;
+  }
+
+  if (path.startsWith('/fees/student/')) {
+    const requestedId = path.slice('/fees/student/'.length);
+    const ownId = readStoredUserId();
+    return !!ownId && requestedId === ownId;
+  }
+
+  if (path === '/exams') {
+    return true;
+  }
+
+  if (path === '/leaves') {
+    return true;
+  }
+
+  if (path === '/library' || path === '/library/my') {
+    return true;
+  }
+
+  if (path === '/transport' || path === '/transport/my') {
+    return true;
+  }
+
+  if (path === '/id-cards') {
+    return true;
+  }
+
+  if (path === '/students' || path.startsWith('/students/view/')) {
+    return true;
+  }
+
+  return false;
+}
+
+function evaluatePermission(
+  route: ActivatedRouteSnapshot,
+  state: RouterStateSnapshot,
+  requiredPermissions: string | string[] | undefined,
+  mode: 'any' | 'all',
+  permissionService: PermissionService,
+  authService: AuthService,
+  router: Router,
+  storedRole: string | null
+): boolean {
+  const user = authService.currentUser();
   const isDriverRole = user?.role === 'Driver' || storedRole === 'Driver';
+  if (isDriverRole && state.url.startsWith('/transport')) {
+    if (
+      state.url.includes('/transport/boarding') ||
+      state.url.includes('/transport/driver-portal') ||
+      state.url === '/transport' ||
+      state.url === '/transport/'
+    ) {
+      return true;
+    }
+    router.navigate(['/transport/boarding']);
+    return false;
+  }
   if (state.url.includes('/transport/driver-portal')) {
     if (isDriverRole || permissionService.hasPermission('transport.view')) {
       return true;
@@ -47,34 +147,49 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
     return false;
   }
 
-  // If no permissions required, allow access
   if (!requiredPermissions) {
     return true;
   }
 
-  const permissions = Array.isArray(requiredPermissions) 
-    ? requiredPermissions 
+  const permissions = Array.isArray(requiredPermissions)
+    ? requiredPermissions
     : [requiredPermissions];
 
-  // Get current user permissions
   const userPermissions = permissionService.userPermissions();
   const hasToken = authService.isLoggedIn();
 
-  // Hard reload (Access Campus / impersonation) hydrates the user on the next tick.
-  // Allow the shell to render until permissions arrive instead of leaving a blank outlet.
   if (hasToken && (!user || userPermissions.length === 0)) {
     return true;
   }
 
-  // School SuperAdmin: dashboard, assignments, timetable, notification campaigns.
+  const moduleEnabled = (permission: string) =>
+    permissionService.isPermissionAllowed(permission) &&
+    permissionService.isModuleEnabled(permissionService.moduleSlugFromPermission(permission));
+
+  const modulesOk = mode === 'all'
+    ? permissions.every(moduleEnabled)
+    : permissions.some(moduleEnabled);
+  if (!modulesOk) {
+    if (route.url[0]?.path !== 'dashboard') {
+      router.navigate(['/dashboard'], {
+        queryParams: {
+          error: 'permission_denied',
+          required: permissions.join(',')
+        }
+      });
+    }
+    return false;
+  }
+
   if (
     storedRole === 'SuperAdmin' &&
     permissions.some(
       p =>
-        p === 'dashboard.view' ||
+        (p === 'dashboard.view' ||
         p.startsWith('assignments.') ||
         p.startsWith('timetable.') ||
-        p.startsWith('notifications.')
+        p.startsWith('notifications.')) &&
+        moduleEnabled(p)
     )
   ) {
     return true;
@@ -84,14 +199,14 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
   if (
     storedRole &&
     assignmentRoles.includes(storedRole) &&
-    permissions.some(p => p.startsWith('assignments.'))
+    permissions.some(p => p.startsWith('assignments.') && moduleEnabled(p))
   ) {
     return true;
   }
 
   const timetableViewRoles = ['SuperAdmin', 'BranchAdmin', 'Teacher', 'Student', 'Staff'];
   const timetableManageRoles = ['SuperAdmin', 'BranchAdmin', 'Teacher', 'Staff'];
-  if (storedRole && permissions.some(p => p.startsWith('timetable.'))) {
+  if (storedRole && permissions.some(p => p.startsWith('timetable.') && moduleEnabled(p))) {
     const allowsView = permissions.includes('timetable.view') && timetableViewRoles.includes(storedRole);
     const allowsWrite =
       permissions.some(p => p === 'timetable.create' || p === 'timetable.edit' || p === 'timetable.manage') &&
@@ -110,10 +225,9 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
       router.navigate(['/transport/boarding']);
       return false;
     }
-    // Don't redirect to dashboard if we're already there or it would cause loop
     if (route.url[0]?.path !== 'dashboard') {
       router.navigate(['/dashboard'], {
-        queryParams: { 
+        queryParams: {
           error: 'permission_denied',
           required: permissions.join(',')
         }
@@ -123,7 +237,7 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
   }
 
   return true;
-};
+}
 
 function readStoredUserRole(): string | null {
   const raw = localStorage.getItem('current_user');
@@ -137,3 +251,15 @@ function readStoredUserRole(): string | null {
   }
 }
 
+function readStoredUserId(): string | null {
+  const raw = localStorage.getItem('current_user');
+  if (!raw) {
+    return null;
+  }
+  try {
+    const id = JSON.parse(raw)?.id;
+    return id === undefined || id === null ? null : String(id);
+  } catch {
+    return null;
+  }
+}

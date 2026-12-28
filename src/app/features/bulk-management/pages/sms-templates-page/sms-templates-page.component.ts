@@ -115,7 +115,7 @@ export class SmsTemplatesPageComponent implements OnInit {
         action: (row: SmsTemplateRow) => this.deleteTemplate(row)
       }
     ],
-    selectable: false,
+    selectable: true,
     pagination: false,
     searchable: true,
     advancedSearch: true,

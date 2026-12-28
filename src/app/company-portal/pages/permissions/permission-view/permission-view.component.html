@@ -1,0 +1,126 @@
+<div class="role-view-container">
+  <div *ngIf="isLoading" class="loading-overlay">
+    <mat-spinner diameter="50"></mat-spinner>
+  </div>
+
+  <div *ngIf="!isLoading && access">
+    <mat-card class="view-card">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon class="header-icon">shield</mat-icon>
+          <div>
+            Permission Details
+          </div>
+        </mat-card-title>
+        <mat-card-subtitle>
+          View branch permission access for the same CRUD permissions used in the school
+        </mat-card-subtitle>
+      </mat-card-header>
+
+      <mat-card-content>
+        <div class="info-section">
+          <h3 class="section-title">
+            <mat-icon>info</mat-icon>
+            Basic Information
+          </h3>
+
+          <div class="info-grid">
+            <div class="info-item">
+              <span class="info-label">
+                <mat-icon>school</mat-icon>
+                Campus
+              </span>
+              <span class="info-value">{{ access.school?.name }}</span>
+            </div>
+
+            <div class="info-item">
+              <span class="info-label">
+                <mat-icon>business</mat-icon>
+                Branch
+              </span>
+              <span class="info-value">{{ access.branch.name }}</span>
+            </div>
+
+            <div class="info-item">
+              <span class="info-label">
+                <mat-icon>qr_code</mat-icon>
+                Branch Code
+              </span>
+              <span class="info-value">{{ access.branch.code }}</span>
+            </div>
+
+            <div class="info-item">
+              <span class="info-label">
+                <mat-icon>apartment</mat-icon>
+                Company
+              </span>
+              <span class="info-value">{{ access.company?.name || '—' }}</span>
+            </div>
+
+            <div class="info-item">
+              <span class="info-label">
+                <mat-icon>shield</mat-icon>
+                Enabled Permissions
+              </span>
+              <span class="info-value badge">{{ getEnabledCount() }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="permissions-section">
+          <h3 class="section-title">
+            <mat-icon>lock</mat-icon>
+            Assigned Permissions
+            <span class="permission-count">({{ getEnabledCount() }} total)</span>
+          </h3>
+
+          <div *ngIf="getEnabledCount() === 0" class="empty-state">
+            <mat-icon>shield_off</mat-icon>
+            <h4>No Permissions Enabled</h4>
+            <p>This branch currently has no enabled permissions. Click Edit to assign permissions.</p>
+          </div>
+
+          <div *ngIf="getEnabledCount() > 0" class="modules-grid">
+            <div *ngFor="let moduleKey of getModules()" class="module-card">
+              <div class="module-header">
+                <mat-icon class="module-icon">{{ getModuleIcon(moduleKey) }}</mat-icon>
+                <div class="module-info">
+                  <h4 class="module-title">{{ getModuleDisplayName(moduleKey) }}</h4>
+                  <span class="module-subtitle">
+                    {{ permissionsByModule[moduleKey].length }}
+                    {{ permissionsByModule[moduleKey].length === 1 ? 'Permission' : 'Permissions' }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="permissions-list">
+                <div *ngFor="let permission of permissionsByModule[moduleKey]" class="permission-item">
+                  <mat-icon class="check-icon">check_circle</mat-icon>
+                  <div class="permission-details">
+                    <span class="permission-name">{{ permission.name }}</span>
+                    <span class="permission-description" *ngIf="permission.slug">
+                      {{ permission.slug }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </mat-card-content>
+
+      <mat-card-actions>
+        <button mat-stroked-button (click)="goBack()">
+          <mat-icon>arrow_back</mat-icon>
+          Back to List
+        </button>
+        <div class="action-buttons">
+          <button mat-raised-button color="primary" (click)="editAccess()">
+            <mat-icon>edit</mat-icon>
+            Edit Permissions
+          </button>
+        </div>
+      </mat-card-actions>
+    </mat-card>
+  </div>
+</div>

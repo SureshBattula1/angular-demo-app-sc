@@ -17,7 +17,9 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ImportService } from '../../services/import.service';
+import { moduleBasePath } from '../../../../core/utils/settings-module-path.util';
 import { ApiService } from '../../../../core/services/api.service';
+import { BranchService } from '../../../branches/services/branch.service';
 import { ImportContext, ImportRecord, ValidationResult } from '../../../../core/models/import.model';
 import { RoleService } from '../../../settings/services/role.service';
 import { Role } from '../../../../core/models/role.model';
@@ -127,6 +129,7 @@ export class TeacherImportComponent implements OnInit {
     private router: Router,
     private importService: ImportService,
     private apiService: ApiService,
+    private branchService: BranchService,
     private roleService: RoleService,
     private snackBar: MatSnackBar
   ) {
@@ -192,11 +195,10 @@ export class TeacherImportComponent implements OnInit {
   }
 
   loadBranches(): void {
-    this.apiService.get('/branches/accessible').subscribe({
-      next: (response: any) => {
-        this.branches = response.data || response;
-        
-        // Auto-select branch for restricted users
+    this.branchService.getBranches({ is_active: true }).subscribe({
+      next: (response) => {
+        this.branches = response.data || [];
+
         if (response.can_select_branch === false && response.user_branch_id) {
           this.contextForm.patchValue({ branch_id: response.user_branch_id });
         }
@@ -294,7 +296,7 @@ export class TeacherImportComponent implements OnInit {
         ) || null;
 
         if (this.teacherRole && !this.selectedBulkRoleId) {
-          this.selectedBulkRoleId = Number(this.teacherRole.id);
+          this.selectedBulkRoleId = this.teacherRole.id;
           this.selectedBulkRoleName = this.teacherRole.name;
         }
       },
@@ -323,7 +325,7 @@ export class TeacherImportComponent implements OnInit {
   }
 
   selectBulkRole(role: Role): void {
-    const roleId = Number(role.id);
+    const roleId = role.id;
     this.selectedBulkRoleId = roleId;
     this.selectedBulkRoleName = role.name;
     this.isCustomRoleMode = false;
@@ -354,8 +356,8 @@ export class TeacherImportComponent implements OnInit {
   }
 
   onRowRoleChange(record: any, roleId: any): void {
-    const roleIdNum = Number(roleId);
-    const roleObj = this.roles.find(r => Number(r.id) === roleIdNum);
+    const roleIdNum = String(roleId);
+    const roleObj = this.roles.find(r => String(r.id) === roleIdNum);
     const roleName = roleObj?.name || 'Teacher';
     record.role_id = roleIdNum;
     record.role_name = roleName;
@@ -411,7 +413,7 @@ export class TeacherImportComponent implements OnInit {
 
   isTeacherRoleId(roleId: any): boolean {
     if (!roleId) return true;
-    const role = this.roles.find(r => Number(r.id) === Number(roleId));
+    const role = this.roles.find(r => String(r.id) === String(roleId));
     if (!role) return true;
     return role.name?.toLowerCase() === 'teacher' || role.slug?.toLowerCase().includes('teacher') || false;
   }
@@ -427,8 +429,8 @@ export class TeacherImportComponent implements OnInit {
 
         // Ensure each record has normalized role and section values
         this.previewData = (preview.data || []).map(r => {
-          const roleId = r.role_id ? Number(r.role_id) : (this.selectedBulkRoleId || (this.teacherRole ? Number(this.teacherRole.id) : null));
-          const roleObj = this.roles.find(x => Number(x.id) === roleId);
+          const roleId = r.role_id ? String(r.role_id) : (this.selectedBulkRoleId || (this.teacherRole ? this.teacherRole.id : null));
+          const roleObj = this.roles.find(x => String(x.id) === String(roleId));
           const roleName = r.role_name || roleObj?.name || (this.isTeacherRoleId(roleId) ? 'Teacher' : 'Staff');
 
           // Lazy load branch sections if not loaded
@@ -488,7 +490,7 @@ export class TeacherImportComponent implements OnInit {
         this.isImporting = false;
         this.showSuccess(`Successfully imported ${result.imported_count} staff/teacher records`);
         setTimeout(() => {
-          this.router.navigate(['/imports/history']);
+          this.router.navigate([`${moduleBasePath(this.router, 'imports')}/history`]);
         }, 1500);
       },
       error: () => {
@@ -500,7 +502,7 @@ export class TeacherImportComponent implements OnInit {
 
   cancelImport(): void {
     if (!this.currentBatchId) {
-      this.router.navigate(['/imports']);
+      this.router.navigate([moduleBasePath(this.router, 'imports')]);
       return;
     }
 
@@ -508,7 +510,7 @@ export class TeacherImportComponent implements OnInit {
       this.importService.cancelImport('teacher', this.currentBatchId).subscribe({
         next: () => {
           this.showSuccess('Import cancelled');
-          this.router.navigate(['/imports']);
+          this.router.navigate([moduleBasePath(this.router, 'imports')]);
         },
         error: () => {
           this.showError('Failed to cancel import');
@@ -537,7 +539,7 @@ export class TeacherImportComponent implements OnInit {
       last_name: record.last_name || '',
       email: record.email || '',
       phone: record.phone || '',
-      role_id: record.role_id || this.selectedBulkRoleId || (this.teacherRole ? Number(this.teacherRole.id) : ''),
+      role_id: record.role_id || this.selectedBulkRoleId || (this.teacherRole ? this.teacherRole.id : ''),
       class_teacher_of_section: record.class_teacher_of_section || '',
       employee_id: record.employee_id || '',
       joining_date: record.joining_date ? record.joining_date.substring(0, 10) : '',
@@ -564,8 +566,8 @@ export class TeacherImportComponent implements OnInit {
 
     this.isUpdatingRecord = true;
     const formVal = this.editForm.value;
-    const roleId = formVal.role_id ? Number(formVal.role_id) : null;
-    const roleObj = this.roles.find(r => Number(r.id) === roleId);
+    const roleId = formVal.role_id ? String(formVal.role_id) : null;
+    const roleObj = this.roles.find(r => String(r.id) === String(roleId));
     const roleName = roleObj?.name || (roleId ? 'Teacher' : '');
 
     const updatePayload = {

@@ -18,6 +18,10 @@ export class TransportShellComponent implements OnInit {
     return this.auth.currentUser()?.role === 'Driver';
   }
 
+  get isStudent(): boolean {
+    return this.auth.currentUser()?.role === 'Student';
+  }
+
   ngOnInit(): void {
     if (this.isDriver && (this.router.url === '/transport' || this.router.url === '/transport/dashboard')) {
       this.router.navigate(['/transport/boarding']);

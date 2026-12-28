@@ -248,6 +248,8 @@ export class AdmissionFormComponent implements OnInit {
             if (ay) data.academic_year_id = ay.id;
           }
           this.admissionForm.patchValue(data);
+          this.loadBranches();
+          this.admissionForm.get('branch_id')?.disable({ emitEvent: false });
           // setupGradeLoading will load grades for branch; loadSectionsForBranchAndGrade loads sections
           this.loadSectionsForBranchAndGrade();
           this.ensureGradeControlEnabled();
@@ -267,7 +269,7 @@ export class AdmissionFormComponent implements OnInit {
   }
 
   private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit(this.admissionForm?.get('branch_id')?.value).subscribe({
       next: (response) => {
         if (response.success) {
           this.branches = response.data || [];
@@ -321,7 +323,7 @@ export class AdmissionFormComponent implements OnInit {
         this.ensureGradeControlEnabled();
         this.cdr.markForCheck();
       },
-      error: (error) => {
+      error: () => {
         this.loadingGrades = false;
         this.grades = [];
         this.ensureGradeControlEnabled();
@@ -441,7 +443,7 @@ export class AdmissionFormComponent implements OnInit {
         this.ensureSectionControlEnabled();
         setTimeout(() => this.cdr.detectChanges(), 0);
       },
-      error: (err) => {
+      error: () => {
         const currentBranchId = this.admissionForm.get('branch_id')?.value;
         const currentGrade = this.admissionForm.get('applying_for_grade')?.value;
         if (currentBranchId !== requestedBranchId || String(currentGrade) !== requestedGrade) {
@@ -471,7 +473,7 @@ export class AdmissionFormComponent implements OnInit {
 
     this.isLoading = true;
     this.globalLoading.show();
-    const formData = { ...this.admissionForm.value };
+    const formData = { ...this.admissionForm.getRawValue() };
     
     // Convert empty strings to null for optional fields
     Object.keys(formData).forEach(key => {

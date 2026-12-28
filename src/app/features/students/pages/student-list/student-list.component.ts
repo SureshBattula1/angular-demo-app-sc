@@ -12,6 +12,7 @@ import { BranchService } from '../../../branches/services/branch.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { PermissionService } from '../../../../core/services/permission.service';
 import { ExportService } from '../../../../shared/services/export.service';
 import { Student } from '../../../../core/models/student.model';
 @Component({
@@ -23,7 +24,7 @@ import { Student } from '../../../../core/models/student.model';
       #dataTable
       [data]="students"
       [config]="tableConfig"
-      [advancedSearchConfig]="advancedSearchConfig"
+      [advancedSearchConfig]="showAdvancedSearch ? advancedSearchConfig : undefined"
       [title]="'Students'"
       [loading]="loading"
       (actionClicked)="onAction($event)"
@@ -43,6 +44,7 @@ export class StudentListComponent implements OnInit, OnDestroy {
   @ViewChild('dataTable') dataTable!: DataTableComponent;
   
   loading = false;
+  showAdvancedSearch = true;
   students: Student[] = [];
   selectedStudents: Student[] = [];
   currentFilters: Record<string, unknown> = {};
@@ -225,11 +227,23 @@ export class StudentListComponent implements OnInit, OnDestroy {
     private errorHandler: ErrorHandlerService,
     private exportService: ExportService,
     private academicYearContext: AcademicYearContextService,
-    private authService: AuthService
+    private authService: AuthService,
+    private permissionService: PermissionService
   ) {}
   
   ngOnInit(): void {
-    this.loadBranchesForFilters();
+    const isStudent = this.authService.currentUser()?.role === 'Student';
+    if (isStudent) {
+      this.showAdvancedSearch = false;
+      this.tableConfig = {
+        ...this.tableConfig,
+        advancedSearch: false,
+        exportable: false,
+        selectable: false
+      };
+    } else {
+      this.loadBranchesForFilters();
+    }
     // Reload when toolbar academic year changes (including initial value from context)
     this.academicYearSub = this.academicYearContext.selectedYearId$.subscribe(() => this.loadStudents());
   }
@@ -254,6 +268,11 @@ export class StudentListComponent implements OnInit, OnDestroy {
         }
         this.setGradeOptions([]);
         this.setSectionOptions([]);
+        const options = branchField?.options || [];
+        if (this.selectedBranchId && !options.some(opt => String(opt.value) === String(this.selectedBranchId))) {
+          this.selectedBranchId = null;
+          delete this.currentFilters['branch_id'];
+        }
       },
       error: (error) => {
         this.loadingBranches = false;
@@ -327,6 +346,10 @@ export class StudentListComponent implements OnInit, OnDestroy {
             full_name: this.getFullName(student),
             student_status: student.enrollment_status === 'Promoted' ? 'Promoted' : (student.student_status || 'Active')
           }));
+          if (this.authService.currentUser()?.role === 'Student' && this.students[0]?.id) {
+            this.router.navigate(['/students/view', String(this.students[0].id)]);
+            return;
+          }
           if (response.meta) {
             this.tableConfig = { ...this.tableConfig, totalCount: response.meta.total };
           }
@@ -344,6 +367,10 @@ export class StudentListComponent implements OnInit, OnDestroy {
     if (event.field === 'branch_id') {
       const branchId = event.value;
       this.selectedBranchId = branchId || null;
+      const user = this.authService.currentUser();
+      if (user?.id) {
+        this.permissionService.applyCampusSelection(user.id, branchId || 'all').subscribe();
+      }
       // Clear dependent filters in current filters so API doesn't receive stale values
       delete this.currentFilters['grade'];
       delete this.currentFilters['section'];

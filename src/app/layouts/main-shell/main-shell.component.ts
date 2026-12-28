@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { MaterialModule } from '../../shared/modules/material/material.module';
@@ -9,6 +9,7 @@ import { AuthService } from '../../core/services/auth.service';
 import type { User } from '../../core/services/auth.service';
 import { ErrorHandlerService } from '../../core/services/error-handler.service';
 import { PermissionService } from '../../core/services/permission.service';
+import { BranchService } from '../../features/branches/services/branch.service';
 import { UserPreferenceService } from '../../core/services/user-preference.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { AcademicYearContextService } from '../../core/services/academic-year-context.service';
@@ -90,6 +91,7 @@ export class MainShellComponent implements OnInit, OnDestroy {
         { icon: 'dashboard', label: 'Dashboard', route: '/dashboard', permission: 'dashboard.view' },
         { icon: 'how_to_reg', label: 'Admissions', route: '/admissions', permission: ['admissions.view', 'admissions.create'], permissionMode: 'any' },
         { icon: 'school', label: 'Students', route: '/students', permission: ['students.view', 'students.create'], permissionMode: 'any' },
+        { icon: 'person', label: 'My Profile', route: '/students', public: false, roles: ['Student'] },
         { icon: 'person', label: 'Teachers', route: '/teachers', permission: 'teachers.view' },
         { icon: 'groups', label: 'Groups', route: '/groups', permission: 'groups.view' }
       ]
@@ -133,8 +135,12 @@ export class MainShellComponent implements OnInit, OnDestroy {
         { icon: 'fact_check', label: 'Attendance', route: '/attendance', permission: ['student_attendance.view', 'student_attendance.mark', 'teacher_attendance.view', 'teacher_attendance.mark'], permissionMode: 'any' },
         { icon: 'event_busy', label: 'Leaves', route: '/leaves', permission: ['leaves.view', 'leaves.create'], permissionMode: 'any' },
         { icon: 'event', label: 'Holidays', route: '/holidays', permission: 'holidays.view' },
-        { icon: 'payments', label: 'Fees', route: '/fees', permission: ['fees.view', 'fees.collect'], permissionMode: 'any' },
+        { icon: 'badge', label: 'ID Cards', route: '/id-cards', permission: ['id_cards.view', 'id_cards.verify'], permissionMode: 'any' },
+        { icon: 'payments', label: 'Fees', route: '/fees', permission: ['fees.view', 'fees.collect', 'fees.report'], permissionMode: 'any' },
         { icon: 'account_balance', label: 'Accounts', route: '/accounts', permission: ['accounts.view', 'transactions.view'], permissionMode: 'any' },
+        // Invoice module is unused in the current school app. Fees and Accounts cover finance.
+        // { icon: 'receipt_long', label: 'Invoices', route: '/invoices', permission: ['invoices.view', 'invoices.create'], permissionMode: 'any' },
+        { icon: 'swap_horiz', label: 'Branch Transfers', route: '/branch-transfers', permission: 'branches.view', roles: ['SuperAdmin', 'BranchAdmin'] },
         { icon: 'local_library', label: 'Library', route: '/library', permission: ['library.view', 'library.create'], permissionMode: 'any' },
         { icon: 'directions_bus', label: 'Transport', route: '/transport', permission: ['transport.view', 'transport.create'], permissionMode: 'any' }
       ]
@@ -146,12 +152,19 @@ export class MainShellComponent implements OnInit, OnDestroy {
       type: 'category',
       items: [
         {
-          icon: 'notifications_active',
+          icon: 'notifications',
           label: 'Notifications',
+          route: '/notifications',
+          permission: 'notifications.view',
+          roles: ['Student', 'Teacher']
+        },
+        {
+          icon: 'notifications_active',
+          label: 'Campaigns',
           route: '/notification-campaigns',
           permission: ['notifications.view', 'notifications.create'],
           permissionMode: 'any',
-          roles: ['SuperAdmin', 'BranchAdmin', 'Teacher', 'Staff']
+          roles: ['SuperAdmin', 'BranchAdmin', 'Staff']
         },
         { icon: 'hub', label: 'Bulk Management', route: '/bulk-management', permission: 'bulk_management.view', tooltip: 'Bulk Management' },
         {
@@ -202,7 +215,8 @@ export class MainShellComponent implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef,
     private impersonationService: ImpersonationService,
     private companyAuthService: CompanyAuthService,
-    private academicYearContext: AcademicYearContextService
+    private academicYearContext: AcademicYearContextService,
+    private branchService: BranchService
   ) {
     this.isHandset$ = this.breakpointObserver.observe(Breakpoints.Handset)
       .pipe(map(result => result.matches));
@@ -234,6 +248,7 @@ export class MainShellComponent implements OnInit, OnDestroy {
       this.currentRoute = event.urlAfterRedirects || event.url;
       this.hideSidebar = this.readHideSidebar();
       this.syncExpandedCategory();
+      this.refreshPermissionFlags();
       // Force change detection to update active states
       this.cdr.detectChanges();
     });
@@ -395,6 +410,41 @@ export class MainShellComponent implements OnInit, OnDestroy {
     });
   }
   
+  @HostListener('window:focus')
+  onWindowFocus(): void {
+    this.refreshPermissionFlags();
+  }
+
+  private refreshPermissionFlags(): void {
+    const currentUser = this.authService.currentUser();
+    if (!currentUser?.id) {
+      return;
+    }
+    this.permissionService.refreshPermissions(currentUser.id).subscribe({
+      next: () => this.resetDisallowedOperatingCampus()
+    });
+  }
+
+  private resetDisallowedOperatingCampus(): void {
+    const operating = this.permissionService.operatingBranchId();
+    if (!operating || operating === 'all') {
+      return;
+    }
+    this.branchService.getBranches({ is_active: true }).subscribe({
+      next: (response) => {
+        const branches = response.data || [];
+        const stillAllowed = branches.some(branch => String(branch.id) === String(operating));
+        if (!stillAllowed) {
+          const fallback = response.can_select_branch ? 'all' : (branches[0]?.id ?? null);
+          const user = this.authService.currentUser();
+          if (user?.id) {
+            this.permissionService.applyCampusSelection(user.id, fallback).subscribe();
+          }
+        }
+      }
+    });
+  }
+
   ngOnDestroy() {
     this.clearFlyoutTimer();
     // Clean up subscriptions to prevent memory leaks
@@ -421,7 +471,7 @@ export class MainShellComponent implements OnInit, OnDestroy {
     if (menuRoute === '/dashboard') {
       return currentPath === menuRoute || currentPath === '/' || currentPath === '';
     }
-    
+
     // For other routes:
     // 1. Current path must start with menu route
     // 2. Next character must be '/' or end of string (prevents partial matches)
@@ -1026,13 +1076,44 @@ export class MainShellComponent implements OnInit, OnDestroy {
       return item.route === '/transport';
     }
 
+    if (this.isStudentRole()) {
+      if (item.label === 'Students') {
+        return false;
+      }
+      const studentRoutes = new Set([
+        '/dashboard',
+        '/students',
+        '/timetable',
+        '/assignments',
+        '/exams',
+        '/attendance',
+        '/leaves',
+        '/holidays',
+        '/id-cards',
+        '/fees',
+        '/library',
+        '/transport',
+        '/notifications'
+      ]);
+      return studentRoutes.has(item.route);
+    }
+
     if (item.public) {
       return true;
     }
 
     const role = this.authService.currentUser()?.role;
     if (item.roles?.length) {
-      return !!role && item.roles.includes(role);
+      if (!role || !item.roles.includes(role)) {
+        return false;
+      }
+      if (!item.permission) {
+        return true;
+      }
+      const rolePermissions = Array.isArray(item.permission) ? item.permission : [item.permission];
+      return rolePermissions.some(permission =>
+        this.permissionService.isModuleEnabled(this.permissionService.moduleSlugFromPermission(permission))
+      );
     }
 
     if (!item.permission) {

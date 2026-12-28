@@ -569,6 +569,12 @@ export class ExamListComponent implements OnInit, OnDestroy {
   }
 
   editSchedule(schedule: ExamSchedule): void {
+    if (schedule.batch_uuid) {
+      this.router.navigate(['/exams/schedule/edit-group', schedule.batch_uuid], {
+        queryParams: { returnTab: this.activeTab }
+      });
+      return;
+    }
     this.router.navigate(['/exams/schedule/edit', schedule.id], {
       queryParams: { returnTab: this.activeTab }
     });

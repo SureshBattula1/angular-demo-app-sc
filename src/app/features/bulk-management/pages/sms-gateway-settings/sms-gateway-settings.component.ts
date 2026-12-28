@@ -13,13 +13,13 @@ import {
 } from '../../services/sms-gateway-config.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 
-type ProviderTab = {
+interface ProviderTab {
   id: SmsProvider;
   label: string;
   brandTitle: string;
   brandSubtitle: string;
   website: string;
-};
+}
 
 @Component({
   selector: 'app-sms-gateway-settings',
@@ -157,21 +157,19 @@ export class SmsGatewaySettingsComponent implements OnInit, OnChanges {
     if (v === '' || v == null) {
       return;
     }
-    const id = Number(v);
-    if (isNaN(id) || String(id) === String(this.branchId)) {
+    if (String(v) === String(this.branchId)) {
       return;
     }
-    if (this.branches.some(b => String(b.id) === String(id))) {
-      this.branchId = id;
+    if (this.branches.some(b => String(b.id) === String(v))) {
+      this.branchId = v;
       this.loadConfigs();
     }
   }
 
   private resolveInitialBranchId(list: Branch[]): string | number {
     if (this.useExternalBranchFilter && this.externalBranchId !== '' && this.externalBranchId != null) {
-      const id = Number(this.externalBranchId);
-      if (!isNaN(id) && list.some(b => String(b.id) === String(id))) {
-        return id;
+      if (list.some(b => String(b.id) === String(this.externalBranchId))) {
+        return this.externalBranchId;
       }
     }
     return list[0].id;

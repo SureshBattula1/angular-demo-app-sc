@@ -17,9 +17,11 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { ImportService } from '../../services/import.service';
+import { moduleBasePath } from '../../../../core/utils/settings-module-path.util';
 import { ImportHistory, ImportRecord } from '../../../../core/models/import.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { RevertConfirmDialogComponent } from '../../components/revert-confirm-dialog/revert-confirm-dialog.component';
+import { RevertRemarksDialogComponent } from '../../components/revert-remarks-dialog/revert-remarks-dialog.component';
 
 @Component({
   selector: 'app-import-view',
@@ -165,7 +167,7 @@ export class ImportViewComponent implements OnInit {
   }
 
   onBack(): void {
-    this.router.navigate(['/imports/history']);
+    this.router.navigate([`${moduleBasePath(this.router, 'imports')}/history`]);
   }
 
   revertBatch(): void {
@@ -228,54 +230,71 @@ export class ImportViewComponent implements OnInit {
 
   approveRevert(): void {
     if (!this.batch) return;
-    const remarks = prompt(`Approve revert for batch "${this.batch.batch_id}"?\n\nEnter optional remarks (or leave empty):`);
-    if (remarks === null) {
-      return;
-    }
-
-    this.isReverting = true;
-    this.importService.approveRevertRequest(this.batch.batch_id, remarks).subscribe({
-      next: (res) => {
-        this.isReverting = false;
-        this.snackBar.open(res.message || 'Revert approved and executed successfully.', 'Close', { duration: 5000 });
-        this.loadBatchDetails();
-      },
-      error: (err) => {
-        this.isReverting = false;
-        const errMsg = err?.error?.message || 'Failed to approve revert request';
-        this.snackBar.open(errMsg, 'Close', { duration: 6000 });
+    const dialogRef = this.dialog.open(RevertRemarksDialogComponent, {
+      width: '440px',
+      data: {
+        title: 'Approve revert',
+        message: `Approve revert for batch "${this.batch.batch_id}"? Optional remarks can be left empty.`,
+        label: 'Remarks',
+        required: false,
+        confirmLabel: 'Approve'
       }
+    });
+    dialogRef.afterClosed().subscribe(remarks => {
+      if (remarks === undefined) {
+        return;
+      }
+      this.isReverting = true;
+      this.importService.approveRevertRequest(this.batch!.batch_id, remarks).subscribe({
+        next: (res) => {
+          this.isReverting = false;
+          this.snackBar.open(res.message || 'Revert approved and executed successfully.', 'Close', { duration: 5000 });
+          this.loadBatchDetails();
+        },
+        error: (err) => {
+          this.isReverting = false;
+          const errMsg = err?.error?.message || 'Failed to approve revert request';
+          this.snackBar.open(errMsg, 'Close', { duration: 6000 });
+        }
+      });
     });
   }
 
   rejectRevert(): void {
     if (!this.batch) return;
-    const reason = prompt(`Reject revert request for batch "${this.batch.batch_id}":\n\nPlease provide a rejection reason:`);
-    if (!reason || reason.trim().length === 0) {
-      if (reason !== null) {
-        this.snackBar.open('Rejection reason is required.', 'Close', { duration: 4000 });
+    const dialogRef = this.dialog.open(RevertRemarksDialogComponent, {
+      width: '440px',
+      data: {
+        title: 'Reject revert',
+        message: `Reject revert request for batch "${this.batch.batch_id}". A rejection reason is required.`,
+        label: 'Rejection reason',
+        required: true,
+        confirmLabel: 'Reject'
       }
-      return;
-    }
-
-    this.isReverting = true;
-    this.importService.rejectRevertRequest(this.batch.batch_id, reason.trim()).subscribe({
-      next: (res) => {
-        this.isReverting = false;
-        this.snackBar.open(res.message || 'Revert request rejected.', 'Close', { duration: 5000 });
-        this.loadBatchDetails();
-      },
-      error: (err) => {
-        this.isReverting = false;
-        const errMsg = err?.error?.message || 'Failed to reject revert request';
-        this.snackBar.open(errMsg, 'Close', { duration: 6000 });
+    });
+    dialogRef.afterClosed().subscribe(reason => {
+      if (reason === undefined) {
+        return;
       }
+      this.isReverting = true;
+      this.importService.rejectRevertRequest(this.batch!.batch_id, reason).subscribe({
+        next: (res) => {
+          this.isReverting = false;
+          this.snackBar.open(res.message || 'Revert request rejected.', 'Close', { duration: 5000 });
+          this.loadBatchDetails();
+        },
+        error: (err) => {
+          this.isReverting = false;
+          const errMsg = err?.error?.message || 'Failed to reject revert request';
+          this.snackBar.open(errMsg, 'Close', { duration: 6000 });
+        }
+      });
     });
   }
 
   editBatch(): void {
     if (!this.batch) return;
-    const route = this.batch.entity_type === 'teacher' ? '/imports/teachers' : '/imports/students';
+    const route = `${moduleBasePath(this.router, 'imports')}/${this.batch.entity_type === 'teacher' ? 'teachers' : 'students'}`;
     this.router.navigate([route], { queryParams: { batch_id: this.batch.batch_id } });
   }
 

@@ -75,7 +75,7 @@ export class ExamTermFormComponent implements OnInit {
   }
 
   loadBranches(): void {
-    this.branchService.getBranches().subscribe({
+    this.branchService.getBranchesForEdit(this.termForm?.get('branch_id')?.value).subscribe({
       next: (response) => {
         if (response.success) {
           this.branches = response.data || [];
@@ -117,6 +117,8 @@ export class ExamTermFormComponent implements OnInit {
       next: (response) => {
         if (response.success && response.data) {
           this.termForm.patchValue(response.data);
+          this.loadBranches();
+          this.termForm.get('branch_id')?.disable({ emitEvent: false });
         }
       },
       error: (error) => this.errorHandler.showError(error)
@@ -127,7 +129,7 @@ export class ExamTermFormComponent implements OnInit {
     if (this.termForm.invalid) return;
 
     this.saving = true;
-    const formData = this.termForm.value;
+    const formData = this.termForm.getRawValue();
 
     const request = this.isEditMode
       ? this.examTermService.updateExamTerm(this.termId!, formData)

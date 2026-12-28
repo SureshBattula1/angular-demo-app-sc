@@ -102,7 +102,7 @@ export class UserFormComponent implements OnInit {
     this.roleService.getAllRoles().subscribe({
       next: (response) => {
         if (response.success) {
-          this.roles = response.data;
+          this.roles = (response.data || []).filter((role: { name?: string }) => String(role?.name || '').toLowerCase() !== 'parent');
           // Load user after roles are loaded (for edit mode)
           if (this.isEditMode && this.userId) {
             this.loadUser();
@@ -145,7 +145,6 @@ export class UserFormComponent implements OnInit {
               'BranchAdmin': 'Branch Admin',
               'Teacher': 'Teacher',
               'Student': 'Student',
-              'Parent': 'Parent',
               'Staff': 'Staff',
               'Accountant': 'Accountant'
             };

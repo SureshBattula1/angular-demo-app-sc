@@ -23,6 +23,7 @@ import { GradeService } from '../../../grades/services/grade.service';
 import { AcademicYearService, AcademicYear } from '../../../settings/services/academic-year.service';
 import { AcademicYearContextService } from '../../../../core/services/academic-year-context.service';
 import { ApiService } from '../../../../core/services/api.service';
+import { moduleBasePath } from '../../../../core/utils/settings-module-path.util';
 import { Student } from '../../../../core/models/student.model';
 
 @Component({
@@ -131,7 +132,7 @@ export class StudentPromotionWizardComponent implements OnInit {
     // Handle deep-link query params if provided
     this.route.queryParams.subscribe(params => {
       if (params['branch_id']) {
-        this.contextForm.patchValue({ branch_id: Number(params['branch_id']) });
+        this.contextForm.patchValue({ branch_id: params['branch_id'] });
       }
       if (params['from_grade']) {
         this.contextForm.patchValue({ from_grade: params['from_grade'] });
@@ -348,7 +349,7 @@ export class StudentPromotionWizardComponent implements OnInit {
     const formVals = this.contextForm.value;
 
     const payload = {
-      student_ids: Array.from(this.selectedStudentIds).map(id => Number(id)),
+      student_ids: Array.from(this.selectedStudentIds).map(id => String(id)),
       from_grade: formVals.from_grade,
       to_grade: formVals.to_grade,
       from_section: formVals.from_section || null,
@@ -414,7 +415,7 @@ export class StudentPromotionWizardComponent implements OnInit {
     const formVals = this.contextForm.value;
 
     const payload = {
-      student_ids: Array.from(this.selectedStudentIds).map(id => Number(id)),
+      student_ids: Array.from(this.selectedStudentIds).map(id => String(id)),
       from_grade: formVals.from_grade,
       to_grade: formVals.to_grade,
       from_section: formVals.from_section || null,
@@ -442,12 +443,12 @@ export class StudentPromotionWizardComponent implements OnInit {
 
   viewBatchDetails(): void {
     if (this.executionResult?.batch_id) {
-      this.router.navigate(['/promotions/view', this.executionResult.batch_id]);
+      this.router.navigate([`${moduleBasePath(this.router, 'promotions')}/view`, this.executionResult.batch_id]);
     }
   }
 
   goToHistory(): void {
-    this.router.navigate(['/promotions/history']);
+    this.router.navigate([`${moduleBasePath(this.router, 'promotions')}/history`]);
   }
 
   resetWizard(): void {
@@ -459,7 +460,7 @@ export class StudentPromotionWizardComponent implements OnInit {
   }
 
   cancelWizard(): void {
-    this.router.navigate(['/promotions']);
+    this.router.navigate([moduleBasePath(this.router, 'promotions')]);
   }
 
   getAcademicYearName(id: any): string {

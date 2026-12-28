@@ -9,7 +9,7 @@ import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { filter, finalize } from 'rxjs/operators';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
-import { BranchService as BranchAccessService } from '../../../../core/services/branch.service';
+import { BranchService } from '../../../branches/services/branch.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import {
@@ -37,7 +37,7 @@ interface SectionChoice {
   grade: string;
   section: string;
   /** Teacher attendance grid: branch user id. */
-  userId?: number;
+  userId?: string | number;
   personName?: string;
   personSubtitle?: string;
   student_count: number;
@@ -140,7 +140,7 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
   /** From eligible-targets meta — only template rows for assignment statuses on this date. */
   assignmentStatusKeys: string[] = [];
 
-  staffGroups: { key: string; label: string; people: { user_id: number; name: string; subtitle: string }[] }[] =
+  staffGroups: { key: string; label: string; people: { user_id: string | number; name: string; subtitle: string }[] }[] =
     [];
   /** Custom campaigns: uploaded files linked to inbox notifications after send. */
   customAttachments: {
@@ -159,10 +159,10 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
     showFileList: true
   };
   loadingStaff = false;
-  selectedStaffUserIds: number[] = [];
+  selectedStaffUserIds: (string | number)[] = [];
   staffTemplateId: number | null = null;
   /** Teacher attendance tab: teachers, admins, staff, accounts (with search per card). */
-  selectedTeacherAttendanceUserIds: number[] = [];
+  selectedTeacherAttendanceUserIds: (string | number)[] = [];
   /** Per role-group search on teacher attendance class cards. */
   teacherGroupSearch: Record<string, string> = {};
 
@@ -175,7 +175,7 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
   constructor(
     private route: ActivatedRoute,
     private router: Router,
-    private branchAccess: BranchAccessService,
+    private branchService: BranchService,
     private auth: AuthService,
     private campaigns: NotificationCampaignService,
     private errorHandler: ErrorHandlerService
@@ -188,7 +188,7 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.module = this.route.snapshot.paramMap.get('module') || 'attendance';
     this.clampEventDateToPolicy();
-    this.branchAccess.getAccessibleBranches().subscribe({
+    this.branchService.getBranches({ is_active: true }).subscribe({
       next: response => {
         this.branches = (response.data || []).map(branch => ({
           id: branch.id,
@@ -280,7 +280,7 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
   }
 
   get holidayTeacherGroup():
-    | { key: string; label: string; people: { user_id: number; name: string; subtitle: string }[] }
+    | { key: string; label: string; people: { user_id: string | number; name: string; subtitle: string }[] }
     | undefined {
     return this.staffGroups.find(group => group.key === 'teachers');
   }
@@ -736,29 +736,29 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
     });
   }
 
-  selectedIdsForStaffGroup(groupKey: string): number[] {
+  selectedIdsForStaffGroup(groupKey: string): (string | number)[] {
     const people = this.staffGroups.find(g => g.key === groupKey)?.people ?? [];
-    const allowed = new Set(people.map(p => p.user_id));
-    return this.selectedStaffUserIds.filter(id => allowed.has(id));
+    const allowed = new Set(people.map(p => String(p.user_id)));
+    return this.selectedStaffUserIds.filter(id => allowed.has(String(id)));
   }
 
-  onStaffGroupSelectionChange(groupKey: string, ids: number[]): void {
+  onStaffGroupSelectionChange(groupKey: string, ids: (string | number)[]): void {
     const people = this.staffGroups.find(g => g.key === groupKey)?.people ?? [];
-    const allowed = new Set(people.map(p => p.user_id));
-    const kept = this.selectedStaffUserIds.filter(id => !allowed.has(id));
+    const allowed = new Set(people.map(p => String(p.user_id)));
+    const kept = this.selectedStaffUserIds.filter(id => !allowed.has(String(id)));
     this.selectedStaffUserIds = [...kept, ...ids];
   }
 
-  selectedIdsForTeacherAttendanceGroup(groupKey: string): number[] {
+  selectedIdsForTeacherAttendanceGroup(groupKey: string): (string | number)[] {
     const people = this.staffGroups.find(g => g.key === groupKey)?.people ?? [];
-    const allowed = new Set(people.map(p => p.user_id));
-    return this.selectedTeacherAttendanceUserIds.filter(id => allowed.has(id));
+    const allowed = new Set(people.map(p => String(p.user_id)));
+    return this.selectedTeacherAttendanceUserIds.filter(id => allowed.has(String(id)));
   }
 
-  onTeacherAttendanceGroupSelectionChange(groupKey: string, ids: number[]): void {
+  onTeacherAttendanceGroupSelectionChange(groupKey: string, ids: (string | number)[]): void {
     const people = this.staffGroups.find(g => g.key === groupKey)?.people ?? [];
-    const allowed = new Set(people.map(p => p.user_id));
-    const kept = this.selectedTeacherAttendanceUserIds.filter(id => !allowed.has(id));
+    const allowed = new Set(people.map(p => String(p.user_id)));
+    const kept = this.selectedTeacherAttendanceUserIds.filter(id => !allowed.has(String(id)));
     this.selectedTeacherAttendanceUserIds = [...kept, ...ids];
     this.applyTeacherSelectionToGrid();
   }
@@ -846,7 +846,7 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
         }
       });
     });
-    const allStaff: number[] = [];
+    const allStaff: (string | number)[] = [];
     this.staffGroups.forEach(group => {
       group.people.forEach(p => allStaff.push(p.user_id));
     });
@@ -1281,7 +1281,7 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
       return value;
     }
     if (typeof value === 'number') {
-      const option = this.examOptions.find(item => Number(item.exam_id) === value);
+      const option = this.examOptions.find(item => String(item.exam_id) === String(value));
       return option ? this.examFieldDisplay(option) : '';
     }
     if (typeof value === 'object' && 'exam_id' in value) {
@@ -1296,7 +1296,7 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
       return;
     }
     if (typeof value === 'number') {
-      const option = this.examOptions.find(item => Number(item.exam_id) === value);
+      const option = this.examOptions.find(item => String(item.exam_id) === String(value));
       this.examFilterQuery = option ? this.examFieldDisplay(option) : '';
       return;
     }
@@ -1365,7 +1365,7 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
       if (a.list_state !== b.list_state) {
         return a.list_state === 'active' ? -1 : 1;
       }
-      return Number(b.exam_id) - Number(a.exam_id);
+      return String(b.exam_id).localeCompare(String(a.exam_id));
     });
   }
 
@@ -2694,7 +2694,7 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
       key: string;
       label: string;
       people: {
-        user_id: number;
+        user_id: string | number;
         name: string;
         subtitle: string;
         attendance_marked?: boolean;
@@ -2704,11 +2704,11 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
       }[];
     }[],
     deliveryByUser: Record<
-      number,
+      string,
       { notification_status?: SectionNotificationStatus; campaign_id?: number }
     >
   ): ClassGroup[] {
-    const selectedSet = new Set(this.selectedTeacherAttendanceUserIds);
+    const selectedSet = new Set(this.selectedTeacherAttendanceUserIds.map(id => String(id)));
 
     return groups
       .map(group => ({
@@ -2716,7 +2716,7 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
         className: group.label,
         sections: group.people.map(person => {
           const userId = person.user_id;
-          const delivery = deliveryByUser[userId];
+          const delivery = deliveryByUser[String(userId)];
           const attendanceMarked = person.attendance_marked ?? false;
           const notificationStatus: SectionNotificationStatus =
             delivery?.notification_status ?? 'not_sent';
@@ -2734,7 +2734,7 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
             tallyPresent: person.present ?? 0,
             tallyAbsent: person.absent ?? 0,
             tallyLeave: person.leave ?? 0,
-            selected: selectable && selectedSet.has(userId),
+            selected: selectable && selectedSet.has(String(userId)),
             selectable,
             attendanceMarked,
             notificationStatus,
@@ -2760,21 +2760,21 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
     this.selectedTeacherAttendanceUserIds = this.classGroups
       .flatMap(group => group.sections)
       .filter(section => section.selected && section.userId != null)
-      .map(section => section.userId as number);
+      .map(section => section.userId as string | number);
   }
 
   private applyTeacherSelectionToGrid(): void {
     if (!this.isTeacherAttendanceTab) {
       return;
     }
-    const selectedSet = new Set(this.selectedTeacherAttendanceUserIds);
+    const selectedSet = new Set(this.selectedTeacherAttendanceUserIds.map(id => String(id)));
     this.classGroups.forEach(group => {
       group.sections.forEach(section => {
         if (!section.selectable) {
           section.selected = false;
           return;
         }
-        section.selected = section.userId != null && selectedSet.has(section.userId);
+        section.selected = section.userId != null && selectedSet.has(String(section.userId));
       });
     });
   }
@@ -2791,13 +2791,12 @@ export class CampaignScheduleComponent implements OnInit, OnDestroy {
 
   private normalizeDeliveryByUser(
     raw: Record<string, { notification_status?: SectionNotificationStatus; campaign_id?: number }>
-  ): Record<number, { notification_status?: SectionNotificationStatus; campaign_id?: number }> {
-    const out: Record<number, { notification_status?: SectionNotificationStatus; campaign_id?: number }> =
+  ): Record<string, { notification_status?: SectionNotificationStatus; campaign_id?: number }> {
+    const out: Record<string, { notification_status?: SectionNotificationStatus; campaign_id?: number }> =
       {};
     Object.entries(raw || {}).forEach(([key, value]) => {
-      const userId = parseInt(key, 10);
-      if (userId > 0) {
-        out[userId] = value;
+      if (key) {
+        out[String(key)] = value;
       }
     });
     return out;

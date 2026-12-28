@@ -8,6 +8,9 @@ import { TableConfig, TableColumn, SearchEvent, PaginationEvent, SortEvent } fro
 import { AdvancedSearchConfig } from '../../../../shared/components/advanced-search-sidebar/search-field.interface';
 import { AttendanceService } from '../../services/attendance.service';
 import { BranchService } from '../../../branches/services/branch.service';
+import { BranchService as BranchAccessService } from '../../../../core/services/branch.service';
+import { matchBranchOptionValue } from '../../../../core/utils/branch-selection.util';
+import { hasCompleteDateRange, toLocalDateParam } from '../../../../core/utils/local-date.util';
 import { GradeService } from '../../../grades/services/grade.service';
 import { SectionService } from '../../../sections/services/section.service';
 import { DepartmentService } from '../../../departments/services/department.service';
@@ -62,6 +65,7 @@ export class AttendanceListComponent implements OnInit {
   currentFilters: Record<string, unknown> = {};
   dashboardFilters: Record<string, unknown> = {};
   branches: any[] = [];
+  showBranchSelector = false;
   grades: any[] = [];
   allSections: Section[] = [];
   sections: any[] = [];
@@ -236,6 +240,7 @@ export class AttendanceListComponent implements OnInit {
     private router: Router,
     private route: ActivatedRoute,
     private branchService: BranchService,
+    private branchAccess: BranchAccessService,
     private gradeService: GradeService,
     private sectionService: SectionService,
     private departmentService: DepartmentService
@@ -339,10 +344,10 @@ export class AttendanceListComponent implements OnInit {
     // Add custom date range if selected
     if (this.selectedPeriod.value === 'custom') {
       if (this.customFromDate.value) {
-        dateFilters['from_date'] = this.formatDate(this.customFromDate.value);
+        dateFilters['from_date'] = toLocalDateParam(this.customFromDate.value);
       }
       if (this.customToDate.value) {
-        dateFilters['to_date'] = this.formatDate(this.customToDate.value);
+        dateFilters['to_date'] = toLocalDateParam(this.customToDate.value);
       }
     }
 
@@ -436,7 +441,7 @@ export class AttendanceListComponent implements OnInit {
   }
 
   onCustomRangeChange(): void {
-    if (this.customFromDate.value && this.customToDate.value) {
+    if (hasCompleteDateRange(this.customFromDate.value, this.customToDate.value)) {
       if (this.activeTab === 'dashboard') {
         this.loadDashboardData();
         // Reload branch-wise teacher attendance if branch is selected
@@ -505,10 +510,10 @@ export class AttendanceListComponent implements OnInit {
     // Add custom date range if selected
     if (this.selectedPeriod.value === 'custom') {
       if (this.customFromDate.value) {
-        filters['from_date'] = this.formatDate(this.customFromDate.value);
+        filters['from_date'] = toLocalDateParam(this.customFromDate.value);
       }
       if (this.customToDate.value) {
-        filters['to_date'] = this.formatDate(this.customToDate.value);
+        filters['to_date'] = toLocalDateParam(this.customToDate.value);
       }
     }
 
@@ -568,12 +573,7 @@ export class AttendanceListComponent implements OnInit {
 
   // Format date for API
   formatDate(date: Date | string): string {
-    if (!date) return '';
-    const d = typeof date === 'string' ? new Date(date) : date;
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return toLocalDateParam(date);
   }
 
   // Get grade label
@@ -616,10 +616,10 @@ export class AttendanceListComponent implements OnInit {
     // Add custom date range if selected
     if (this.selectedPeriod.value === 'custom') {
       if (this.customFromDate.value) {
-        filters['from_date'] = this.formatDate(this.customFromDate.value);
+        filters['from_date'] = toLocalDateParam(this.customFromDate.value);
       }
       if (this.customToDate.value) {
-        filters['to_date'] = this.formatDate(this.customToDate.value);
+        filters['to_date'] = toLocalDateParam(this.customToDate.value);
       }
     }
 
@@ -832,6 +832,8 @@ export class AttendanceListComponent implements OnInit {
           if (teacherBranchField) {
             teacherBranchField.options = branchOptions;
           }
+
+          this.applyLockedBranchFilters();
 
           if (this.selectedBranchForStudentClass) {
             this.loadGradesForStudentClassSection();
@@ -1065,10 +1067,8 @@ export class AttendanceListComponent implements OnInit {
     });
   }
 
-  deleteAttendance(attendance: StudentAttendance | TeacherAttendance): void {
-    if (confirm(`Are you sure you want to delete this attendance record for ${attendance.first_name} ${attendance.last_name}?`)) {
-      this.errorHandler.showInfo('Delete functionality will be implemented with backend integration');
-    }
+  deleteAttendance(_attendance: StudentAttendance | TeacherAttendance): void {
+    this.errorHandler.showInfo('Attendance records cannot be deleted. Edit the status instead.');
   }
 
   viewStudentReport(attendance: StudentAttendance | TeacherAttendance): void {
@@ -1090,6 +1090,33 @@ export class AttendanceListComponent implements OnInit {
   markStudentAttendance(): void {
     this.router.navigate(['/attendance/mark'], {
       queryParams: { type: 'student' }
+    });
+  }
+
+  private applyLockedBranchFilters(): void {
+    this.branchAccess.getAccessibleBranches().subscribe(response => {
+      this.showBranchSelector = response?.can_select_branch === true;
+      if (this.showBranchSelector || !this.branches.length) {
+        return;
+      }
+
+      const locked = matchBranchOptionValue(
+        (response?.user_branch_id as string | number | null | undefined) ?? this.branchAccess.getUserBranchId(),
+        this.branches.map((branch: { id: string | number }) => ({ value: branch.id }))
+      );
+      if (locked === null || locked === undefined || locked === '') {
+        return;
+      }
+
+      this.selectedBranch = locked as string | number;
+      if (!this.selectedBranchForStudentClass) {
+        this.selectedBranchForStudentClass = locked as string | number;
+        this.loadGradesForStudentClassSection();
+      }
+      if (!this.selectedBranchForTeachers) {
+        this.selectedBranchForTeachers = locked as string | number;
+        this.loadTeacherAttendanceByBranch();
+      }
     });
   }
 

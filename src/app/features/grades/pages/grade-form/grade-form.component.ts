@@ -20,7 +20,7 @@ export class GradeFormComponent implements OnInit {
   isLoading = false;
   gradeValue?: string;
   currentGrade?: Grade;
-  branchId?: number;
+  branchId?: string | number;
   
   // Predefined grade options
   gradeValueOptions = [
@@ -76,7 +76,7 @@ export class GradeFormComponent implements OnInit {
 
     this.route.queryParamMap.subscribe(qp => {
       const raw = qp.get('branch_id');
-      this.branchId = raw ? Number(raw) : undefined;
+      this.branchId = raw || undefined;
     });
     
     // Check if edit mode

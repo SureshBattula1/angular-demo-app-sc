@@ -9,6 +9,8 @@ import { LibraryService } from '../../services/library.service';
 import { Book } from '../../../../core/models/book.model';
 import { BranchService } from '../../../branches/services/branch.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
+import { AuthService } from '../../../../core/services/auth.service';
+import { PermissionService } from '../../../../core/services/permission.service';
 import { IssueBookDialogComponent } from '../issue-book-dialog/issue-book-dialog.component';
 
 @Component({
@@ -44,7 +46,7 @@ export class BookListComponent implements OnInit {
       { icon: 'edit', label: 'Edit', color: 'primary', action: (row) => this.editBook(row), permission: 'library.edit' },
       { icon: 'delete', label: 'Delete', color: 'warn', action: (row) => this.deleteBook(row), permission: 'library.delete' }
     ],
-    selectable: false,
+    selectable: true,
     pagination: true,
     searchable: true,
     advancedSearch: true,
@@ -77,7 +79,9 @@ export class BookListComponent implements OnInit {
     private branchService: BranchService,
     private router: Router,
     private dialog: MatDialog,
-    private errorHandler: ErrorHandlerService
+    private errorHandler: ErrorHandlerService,
+    private authService: AuthService,
+    private permissionService: PermissionService
   ) {}
 
   ngOnInit(): void {
@@ -127,6 +131,11 @@ export class BookListComponent implements OnInit {
 
   onAdvancedSearchChange(e: SearchEvent): void {
     this.filters = { ...e.filters, search: e.query, page: 1 };
+    const user = this.authService.currentUser();
+    if (user?.id) {
+      const branchId = (e.filters?.['branch_id'] as string | number | undefined) || 'all';
+      this.permissionService.applyCampusSelection(user.id, branchId).subscribe();
+    }
     this.loadBooks();
   }
 

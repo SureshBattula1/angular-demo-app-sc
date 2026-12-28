@@ -1,5 +1,5 @@
 <div class="transport-shell">
-  <ng-container *ngIf="!isDriver">
+  <ng-container *ngIf="!isDriver && !isStudent">
     <nav mat-tab-nav-bar [tabPanel]="tabPanel" class="transport-tabs" mat-stretch-tabs="false">
       <a mat-tab-link routerLink="dashboard" routerLinkActive #dash="routerLinkActive" [active]="dash.isActive">
         <mat-icon>dashboard</mat-icon> Dashboard
@@ -43,13 +43,14 @@
     </mat-tab-nav-panel>
   </ng-container>
 
+  <div class="student-shell-wrapper" *ngIf="isStudent">
+    <router-outlet></router-outlet>
+  </div>
+
   <div class="driver-shell-wrapper" *ngIf="isDriver">
     <nav mat-tab-nav-bar [tabPanel]="driverPanel" class="transport-tabs driver-tabs" mat-stretch-tabs="false">
       <a mat-tab-link routerLink="boarding" routerLinkActive #brd="routerLinkActive" [active]="brd.isActive">
         <mat-icon>how_to_reg</mat-icon> Passenger Boarding
-      </a>
-      <a mat-tab-link routerLink="trips" routerLinkActive #trp="routerLinkActive" [active]="trp.isActive">
-        <mat-icon>commute</mat-icon> Trips
       </a>
     </nav>
 

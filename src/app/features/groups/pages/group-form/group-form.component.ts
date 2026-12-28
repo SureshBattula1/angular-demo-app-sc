@@ -101,6 +101,8 @@ export class GroupFormComponent implements OnInit {
             if (ay) data.academic_year_id = ay.id;
           }
           this.groupForm.patchValue(data);
+          this.loadBranches();
+          this.groupForm.get('branch_id')?.disable({ emitEvent: false });
           this.isLoading = false;
         }
       },
@@ -113,7 +115,7 @@ export class GroupFormComponent implements OnInit {
   }
 
   private loadBranches(): void {
-    this.branchService.getBranches({ is_active: true }).subscribe({
+    this.branchService.getBranchesForEdit(this.groupForm?.get('branch_id')?.value).subscribe({
       next: (response) => {
         if (response.success) {
           this.branches = response.data || [];
@@ -135,7 +137,7 @@ export class GroupFormComponent implements OnInit {
     }
 
     this.isLoading = true;
-    const formData = this.groupForm.value;
+    const formData = this.groupForm.getRawValue();
 
     const request = this.isEditMode && this.groupId
       ? this.groupService.updateGroup(this.groupId, formData)

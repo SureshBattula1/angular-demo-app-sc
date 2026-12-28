@@ -499,30 +499,6 @@ export class LiveBoardingComponent implements OnInit, OnDestroy {
     }
   }
 
-  simulateGpsPing(): void {
-    if (!this.selectedTripId) return;
-    const currStop = this.currentStop;
-    const baseLat = parseFloat(String(currStop?.latitude ?? '16.5175')) || 16.5175;
-    const baseLng = parseFloat(String(currStop?.longitude ?? '81.7253')) || 81.7253;
-    const newLat = parseFloat((baseLat + (Math.random() - 0.5) * 0.003).toFixed(7));
-    const newLng = parseFloat((baseLng + (Math.random() - 0.5) * 0.003).toFixed(7));
-    const newSpeed = Math.floor(25 + Math.random() * 20);
-
-    this.transport.updateTripGps(this.selectedTripId, {
-      latitude: newLat,
-      longitude: newLng,
-      speed: newSpeed
-    }).subscribe({
-      next: (res) => {
-        if (res.success) {
-          this.errorHandler.showSuccess(`GPS Ping simulated: ${newLat.toFixed(5)}, ${newLng.toFixed(5)} (${newSpeed} km/h)`);
-          this.pollLiveTelemetry();
-        }
-      },
-      error: (e) => this.errorHandler.showError(e)
-    });
-  }
-
   // ── Custom Mode: Stop Selection ────────────────────────────────────────────
   selectStop(stopId: string | number | null): void {
     if (this.selectedStopId === stopId && this.filterByStopOnly) {

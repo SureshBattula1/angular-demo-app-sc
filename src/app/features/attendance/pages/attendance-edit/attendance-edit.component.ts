@@ -44,13 +44,10 @@ export class AttendanceEditComponent implements OnInit {
     this.route.params.subscribe(params => {
       if (params['id']) {
         this.attendanceId = params['id'];
-        
-        // Capture the returnTab query param
         this.route.queryParams.subscribe(queryParams => {
           this.returnTab = queryParams['returnTab'] || 'student';
+          this.loadAttendance();
         });
-        
-        this.loadAttendance();
       }
     });
   }
@@ -67,7 +64,7 @@ export class AttendanceEditComponent implements OnInit {
     
     this.isLoading = true;
     
-    this.attendanceService.getAttendanceById(this.attendanceId).subscribe({
+    this.attendanceService.getAttendanceById(this.attendanceId, this.returnTab).subscribe({
       next: (response) => {
         if (response.success && response.data) {
           this.attendance = response.data as StudentAttendance;
@@ -95,7 +92,7 @@ export class AttendanceEditComponent implements OnInit {
     
     this.isLoading = true;
     
-    const updateData = this.attendanceForm.value;
+    const updateData = { ...this.attendanceForm.value, type: this.returnTab };
     
     this.attendanceService.updateAttendance(this.attendanceId, updateData).subscribe({
       next: (response) => {

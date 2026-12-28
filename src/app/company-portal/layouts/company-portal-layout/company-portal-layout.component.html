@@ -10,20 +10,6 @@
     <span class="app-title" title="Company Portal">Company Portal</span>
     <span class="spacer"></span>
 
-    <mat-form-field
-      appearance="outline"
-      class="header-toolbar-select theme-selector desktop-only"
-      subscriptSizing="dynamic">
-      <mat-icon matPrefix class="header-select-prefix">palette</mat-icon>
-      <mat-label>Theme</mat-label>
-      <mat-select [value]="selectedTheme" (selectionChange)="onThemeChange($event.value)">
-        <mat-option *ngFor="let theme of themeOptions" [value]="theme.value">
-          <mat-icon class="theme-color-icon" [style.--icon-color]="theme.color">palette</mat-icon>
-          {{ theme.label }}
-        </mat-option>
-      </mat-select>
-    </mat-form-field>
-
     <button mat-button [matMenuTriggerFor]="userMenu" aria-label="User menu" class="user-avatar-btn">
       <span class="header-user-chip">
         <span class="header-user-avatar" aria-hidden="true">
@@ -112,9 +98,22 @@
       </div>
     </header>
 
+    <button mat-menu-item [matMenuTriggerFor]="themeSubMenu">
+      <mat-icon>palette</mat-icon>
+      <span>Theme</span>
+    </button>
+
     <button mat-menu-item (click)="logout()" class="logout-menu-item">
       <mat-icon>logout</mat-icon>
       <span>Logout</span>
     </button>
   </ng-template>
+</mat-menu>
+
+<mat-menu #themeSubMenu="matMenu" class="theme-menu-panel">
+  <button mat-menu-item *ngFor="let theme of themeOptions" (click)="onThemeChange(theme.value)">
+    <mat-icon class="theme-color-icon" [style.--icon-color]="theme.color">palette</mat-icon>
+    <span>{{ theme.label }}</span>
+    <mat-icon *ngIf="theme.value === selectedTheme" color="primary">check</mat-icon>
+  </button>
 </mat-menu>

@@ -8,8 +8,8 @@ import { ErrorHandlerService } from '../../../../core/services/error-handler.ser
 import { ApiService } from '../../../../core/services/api.service';
 
 interface StudentMark {
-  id: number;
-  student_id: number;
+  id: number | string;
+  student_id: number | string;
   roll_number: string;
   name: string;
   admission_number: string;
@@ -188,11 +188,11 @@ export class EnterMarksComponent implements OnInit {
     this.loadExistingMarks();
   }
 
-  onMarkChange(_studentId: number): void {
+  onMarkChange(_studentId: number | string): void {
     this.updateStatistics();
   }
 
-  onMarksInput(event: any, studentId: number): void {
+  onMarksInput(event: any, studentId: number | string): void {
     let value = event.target.value;
     const maxMarks = Number(this.schedule?.total_marks) || 100;
     const numericValue = Number(value);
@@ -217,7 +217,7 @@ export class EnterMarksComponent implements OnInit {
     this.updateStatistics();
   }
 
-  onMarksBlur(event: any, studentId: number): void {
+  onMarksBlur(event: any, studentId: number | string): void {
     const value = event.target.value;
     const maxMarks = Number(this.schedule?.total_marks) || 100;
     const numericValue = Number(value);
@@ -258,17 +258,17 @@ export class EnterMarksComponent implements OnInit {
     return 'F';
   }
 
-  onGradeInput(event: any, studentId: number): void {
+  onGradeInput(event: any, studentId: number | string): void {
     const value = event.target.value;
     this.marksForm.get(`student_${studentId}`)?.get('grade')?.patchValue(value);
   }
 
-  onRemarksInput(event: any, studentId: number): void {
+  onRemarksInput(event: any, studentId: number | string): void {
     const value = event.target.value;
     this.marksForm.get(`student_${studentId}`)?.get('remarks')?.patchValue(value);
   }
 
-  onAbsentToggle(event: any, studentId: number): void {
+  onAbsentToggle(event: any, studentId: number | string): void {
     const checked = event.checked;
     const control = this.marksForm.get(`student_${studentId}`);
     control?.get('is_absent')?.patchValue(checked);

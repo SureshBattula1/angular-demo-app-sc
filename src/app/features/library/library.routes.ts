@@ -8,7 +8,16 @@ export const LIBRARY_ROUTES: Routes = [
     loadComponent: () => import('./pages/library-shell/library-shell.component').then(m => m.LibraryShellComponent),
     canActivate: [authGuard],
     children: [
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./pages/library-entry/library-entry.component').then(m => m.LibraryEntryComponent)
+      },
+      {
+        path: 'my',
+        loadComponent: () => import('./pages/student-own-library/student-own-library.component').then(m => m.StudentOwnLibraryComponent),
+        canActivate: [permissionGuard]
+      },
 
       // 1. Dashboard
       {

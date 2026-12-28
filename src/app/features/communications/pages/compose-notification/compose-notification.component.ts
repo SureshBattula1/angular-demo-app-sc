@@ -73,7 +73,7 @@ export class ComposeNotificationComponent implements OnInit {
   loadingStaff = false;
   submitting = false;
 
-  branchIdValue: number | undefined;
+  branchIdValue: string | number | undefined;
   sectionSearch = '';
   studentSearch = '';
   staffGroups: StaffRecipientGroup[] = [];
@@ -82,7 +82,7 @@ export class ComposeNotificationComponent implements OnInit {
   selectedSectionKeys = new Set<string>();
   eligibleStudents: EligibleStudentRow[] = [];
   selectedStudentIds = new Set<number | string>();
-  selectedStaffIds: number[] = [];
+  selectedStaffIds: (string | number)[] = [];
   attachments: NotificationAttachment[] = [];
 
   form = this.fb.nonNullable.group({
@@ -289,7 +289,7 @@ export class ComposeNotificationComponent implements OnInit {
       staff_audience_mode: v.staff_audience_mode,
       targets: v.include_students ? targets : [],
       student_ids: v.include_students && v.student_audience_mode === 'custom'
-        ? [...this.selectedStudentIds].map((id) => Number(id))
+        ? [...this.selectedStudentIds]
         : [],
       staff_user_ids: v.include_staff && v.staff_audience_mode === 'custom' ? [...this.selectedStaffIds] : [],
       attachments: this.attachments,
@@ -312,7 +312,7 @@ export class ComposeNotificationComponent implements OnInit {
     });
   }
 
-  private async branchId(): Promise<number | undefined> {
+  private async branchId(): Promise<string | number | undefined> {
     const user = await firstValueFrom(this.authService.getCurrentUser());
     return user?.data?.branch_id ?? undefined;
   }
