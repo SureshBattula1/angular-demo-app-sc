@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { Observable, BehaviorSubject, tap } from 'rxjs';
+import { Observable, BehaviorSubject, tap, shareReplay, finalize } from 'rxjs';
 import { ApiService, ApiResponse } from './api.service';
 import { isUnusedSchoolModule } from '../config/unused-school-modules';
 
@@ -48,6 +48,7 @@ export class PermissionService {
   public operatingBranchId = signal<number | string | 'all' | null>(null);
   
   // BehaviorSubject for backward compatibility
+  private permissionsInflight = new Map<string, Observable<ApiResponse>>();
   private permissionsSubject = new BehaviorSubject<string[]>([]);
   public permissions$ = this.permissionsSubject.asObservable();
 
@@ -66,7 +67,13 @@ export class PermissionService {
         ? { branch_id: 'all' }
         : undefined;
 
-    return this.apiService.get(`/permissions/user/${userId}/permissions`, params).pipe(
+    const inflightKey = `${userId}:${operatingBranch ?? ''}`;
+    const existing = this.permissionsInflight.get(inflightKey);
+    if (existing) {
+      return existing;
+    }
+
+    const request = this.apiService.get(`/permissions/user/${userId}/permissions`, params).pipe(
       tap({
         next: (response) => {
           if (response.success && response.data) {
@@ -88,8 +95,13 @@ export class PermissionService {
         error: () => {
           // Keep cached slugs so the sidebar does not go blank on a failed refresh.
         }
-      })
+      }),
+      finalize(() => this.permissionsInflight.delete(inflightKey)),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
+
+    this.permissionsInflight.set(inflightKey, request);
+    return request;
   }
 
   /**
