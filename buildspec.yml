@@ -11,6 +11,7 @@ phases:
     commands:
       - echo "Installing frontend dependencies"
       - node -v
+      - npm install -g npm@10.9.9
       - npm -v
       - npm ci
   build:
