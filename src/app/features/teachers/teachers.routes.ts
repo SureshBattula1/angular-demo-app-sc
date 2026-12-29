@@ -7,7 +7,7 @@ export const TEACHERS_ROUTES: Routes = [
     path: '',
     loadComponent: () => import('./pages/teacher-list/teacher-list.component').then(m => m.TeacherListComponent),
     canActivate: [authGuard, permissionGuard],
-    data: { permissions: 'teachers.view' }
+    data: { permissions: ['teachers.view', 'accounts.view'], permissionMode: 'any' }
   },
   {
     path: 'create',
@@ -19,7 +19,7 @@ export const TEACHERS_ROUTES: Routes = [
     path: 'view/:id',
     loadComponent: () => import('./pages/teacher-view/teacher-view.component').then(m => m.TeacherViewComponent),
     canActivate: [authGuard, permissionGuard],
-    data: { permissions: 'teachers.view' }
+    data: { permissions: ['teachers.view', 'accounts.view'], permissionMode: 'any' }
   },
   {
     path: 'edit/:id',

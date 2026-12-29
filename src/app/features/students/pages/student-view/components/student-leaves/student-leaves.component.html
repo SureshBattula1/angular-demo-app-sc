@@ -1,89 +1,88 @@
-<!-- Loading State -->
-<div class="leaves-loading" *ngIf="isLoading">
-  <div class="loading-container">
-    <mat-spinner diameter="40"></mat-spinner>
-    <p>Loading leave records...</p>
-  </div>
+<div class="tab-loading" *ngIf="isLoading">
+  <mat-spinner diameter="40"></mat-spinner>
+  <p>Loading leave records...</p>
 </div>
 
-<!-- Leave Summary -->
-<div class="leave-summary" *ngIf="!isLoading && leavesSummary">
-  <div class="summary-card">
-    <mat-icon>event_note</mat-icon>
-    <div class="summary-content">
-      <h4>Total Leaves</h4>
-      <p class="summary-value">{{ leavesSummary.total_leaves || 0 }}</p>
-    </div>
+<div class="student-360-tab" *ngIf="!isLoading">
+  <div class="summary-section" *ngIf="leavesSummary">
+    <mat-card class="summary-card count-card">
+      <mat-card-content>
+        <div class="summary-icon"><mat-icon>event_note</mat-icon></div>
+        <div class="summary-details">
+          <h3 class="summary-label">Total leaves</h3>
+          <p class="summary-value">{{ leavesSummary.total_leaves || 0 }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="summary-card count-card">
+      <mat-card-content>
+        <div class="summary-icon"><mat-icon>calendar_today</mat-icon></div>
+        <div class="summary-details">
+          <h3 class="summary-label">Total days</h3>
+          <p class="summary-value">{{ leavesSummary.total_days_taken || 0 }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="summary-card total-card">
+      <mat-card-content>
+        <div class="summary-icon"><mat-icon>check_circle</mat-icon></div>
+        <div class="summary-details">
+          <h3 class="summary-label">Approved</h3>
+          <p class="summary-value">{{ leavesSummary.approved || 0 }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="summary-card count-card">
+      <mat-card-content>
+        <div class="summary-icon"><mat-icon>schedule</mat-icon></div>
+        <div class="summary-details">
+          <h3 class="summary-label">Pending</h3>
+          <p class="summary-value">{{ leavesSummary.pending || 0 }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="summary-card count-card">
+      <mat-card-content>
+        <div class="summary-icon"><mat-icon>cancel</mat-icon></div>
+        <div class="summary-details">
+          <h3 class="summary-label">Rejected</h3>
+          <p class="summary-value">{{ leavesSummary.rejected || 0 }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
   </div>
-  <div class="summary-card">
-    <mat-icon>calendar_today</mat-icon>
-    <div class="summary-content">
-      <h4>Total Days</h4>
-      <p class="summary-value">{{ leavesSummary.total_days_taken || 0 }}</p>
-    </div>
-  </div>
-  <div class="summary-card approved">
-    <mat-icon>check_circle</mat-icon>
-    <div class="summary-content">
-      <h4>Approved</h4>
-      <p class="summary-value">{{ leavesSummary.approved || 0 }}</p>
-    </div>
-  </div>
-  <div class="summary-card pending">
-    <mat-icon>schedule</mat-icon>
-    <div class="summary-content">
-      <h4>Pending</h4>
-      <p class="summary-value">{{ leavesSummary.pending || 0 }}</p>
-    </div>
-  </div>
-  <div class="summary-card rejected">
-    <mat-icon>cancel</mat-icon>
-    <div class="summary-content">
-      <h4>Rejected</h4>
-      <p class="summary-value">{{ leavesSummary.rejected || 0 }}</p>
-    </div>
-  </div>
-</div>
 
-<!-- Leave Records List -->
-<div class="leave-records" *ngIf="!isLoading && studentLeaves.length > 0">
-  <h3>Leave History</h3>
-  <div class="leave-list">
-    <div class="leave-item" *ngFor="let leave of studentLeaves">
-      <div class="leave-header">
-        <div class="leave-type">
-          <mat-icon>event_busy</mat-icon>
-          <span>{{ leave.leave_type }}</span>
-        </div>
-        <mat-chip [style.background-color]="getLeaveStatusColor(leave.status)">
-          {{ leave.status }}
-        </mat-chip>
-      </div>
-      <div class="leave-dates">
-        <div class="date-item">
-          <mat-icon>date_range</mat-icon>
-          <span>{{ leave.from_date | date: 'mediumDate' }} - {{ leave.to_date | date: 'mediumDate' }}</span>
-        </div>
-        <div class="days-count">
-          <mat-icon>schedule</mat-icon>
-          <span>{{ leave.total_days }} day(s)</span>
-        </div>
-      </div>
-      <div class="leave-reason" *ngIf="leave.reason">
-        <strong>Reason:</strong> {{ leave.reason }}
-      </div>
-      <div class="leave-remarks" *ngIf="leave.remarks">
-        <strong>Remarks:</strong> {{ leave.remarks }}
-      </div>
-      <div class="leave-footer">
-        <small>Applied: {{ leave.created_at | date: 'short' }}</small>
+  <section class="tab-section" *ngIf="studentLeaves.length > 0">
+    <div class="tab-section-header">
+      <div class="section-icon"><mat-icon>event_busy</mat-icon></div>
+      <div class="section-title">
+        <h3>Leave History</h3>
+        <p>Leave requests recorded for this student</p>
       </div>
     </div>
-  </div>
-</div>
+    <div class="tab-section-body">
+      <div class="record-list">
+        <article class="record-card" *ngFor="let leave of studentLeaves">
+          <div class="record-card-header">
+            <div>
+              <h4>{{ leave.leave_type }}</h4>
+              <div class="record-meta">
+                <span><mat-icon>date_range</mat-icon>{{ leave.from_date | date:'mediumDate' }} – {{ leave.to_date | date:'mediumDate' }}</span>
+                <span><mat-icon>schedule</mat-icon>{{ leave.total_days }} day(s)</span>
+              </div>
+            </div>
+            <span class="status-chip" [ngClass]="getLeaveStatusClass(leave.status)">{{ leave.status }}</span>
+          </div>
+          <p class="record-meta" *ngIf="leave.reason"><strong>Reason:</strong> {{ leave.reason }}</p>
+          <p class="record-meta" *ngIf="leave.remarks"><strong>Remarks:</strong> {{ leave.remarks }}</p>
+          <div class="record-meta">Applied: {{ leave.created_at | date:'short' }}</div>
+        </article>
+      </div>
+    </div>
+  </section>
 
-<!-- No Leaves Message -->
-<div class="no-leaves" *ngIf="!isLoading && studentLeaves.length === 0">
-  <mat-icon>event_available</mat-icon>
-  <p>No leave records found for this student.</p>
+  <div class="tab-empty" *ngIf="studentLeaves.length === 0">
+    <mat-icon>event_available</mat-icon>
+    <p>No leave records found for this student.</p>
+  </div>
 </div>

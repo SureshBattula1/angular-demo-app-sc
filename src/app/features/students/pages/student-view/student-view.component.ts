@@ -6,6 +6,7 @@ import { MaterialModule } from '../../../../shared/modules/material/material.mod
 import { StudentCrudService } from '../../services/student-crud.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { ProfileVisibilityService } from '../../../../core/services/profile-visibility.service';
 import { Student } from '../../../../core/models/student.model';
 import { AttendanceService } from '../../../attendance/services/attendance.service';
 import { LeaveService } from '../../../leaves/services/leave.service';
@@ -22,6 +23,7 @@ import { StudentAttendanceComponent } from './components/student-attendance/stud
 import { StudentLeavesComponent } from './components/student-leaves/student-leaves.component';
 import { StudentExamsComponent } from './components/student-exams/student-exams.component';
 import { StudentFeesComponent } from './components/student-fees/student-fees.component';
+import { StudentTransportComponent } from './components/student-transport/student-transport.component';
 import { hasCompleteDateRange, isDateInInclusiveRange, toLocalDateParam } from '../../../../core/utils/local-date.util';
 
 @Component({
@@ -36,7 +38,8 @@ import { hasCompleteDateRange, isDateInInclusiveRange, toLocalDateParam } from '
     StudentAttendanceComponent,
     StudentLeavesComponent,
     StudentExamsComponent,
-    StudentFeesComponent
+    StudentFeesComponent,
+    StudentTransportComponent
   ],
   templateUrl: './student-view.component.html',
   styleUrls: ['./student-view.component.scss']
@@ -49,7 +52,7 @@ export class StudentViewComponent implements OnInit {
   profilePictureUrl = '';
   
   // Menu management with lazy loading
-  activeMenu: 'info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'library' = 'info';
+  activeMenu: 'info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'transport' | 'library' = 'info';
   loadedMenus = new Set<string>(['info']);
   
   // Flag to check if this is a student viewing their own profile
@@ -120,7 +123,8 @@ export class StudentViewComponent implements OnInit {
     private router: Router,
     private errorHandler: ErrorHandlerService,
     private authService: AuthService,
-    private mediaUrl: MediaUrlService
+    private mediaUrl: MediaUrlService,
+    private visibility: ProfileVisibilityService
   ) {
     // Initialize date filters to current month
     const now = new Date();
@@ -150,7 +154,14 @@ export class StudentViewComponent implements OnInit {
    * Handle menu click - implement lazy loading
    * Only load data when user clicks on a menu item for the first time
    */  
-  onMenuClick(menu: 'info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'library'): void {
+  get visibleMenus(): ('info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'transport' | 'library')[] {
+    return this.visibility.studentTabs(this.isStudent || this.visibility.isOwnStudent(this.student?.user_id));
+  }
+
+  onMenuClick(menu: 'info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'transport' | 'library'): void {
+    if (!this.visibleMenus.includes(menu)) {
+      return;
+    }
     this.activeMenu = menu;
     
     // Lazy load data only if not already loaded
@@ -169,6 +180,8 @@ export class StudentViewComponent implements OnInit {
           break;
         case 'fees':
           this.loadFeesData();
+          break;
+        case 'transport':
           break;
         case 'library':
           this.loadLibraryData();

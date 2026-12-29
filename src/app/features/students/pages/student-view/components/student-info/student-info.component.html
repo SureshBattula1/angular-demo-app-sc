@@ -407,20 +407,24 @@
             <div class="info-value">{{ student.father_designation || 'N/A' }}</div>
           </div>
           
-          <div class="info-item">
+          <div class="info-item" *ngIf="canSeeIncome">
             <div class="info-label">
               <mat-icon>attach_money</mat-icon>
               <span>Annual Income</span>
             </div>
-            <div class="info-value">{{ student.father_annual_income ? ('₹' + (student.father_annual_income | number)) : 'N/A' }}</div>
+            <div class="info-value">
+              <app-sensitive-value [value]="student.father_annual_income ? ('₹' + (student.father_annual_income | number)) : ''"></app-sensitive-value>
+            </div>
           </div>
           
-          <div class="info-item">
+          <div class="info-item" *ngIf="isAdmin">
             <div class="info-label">
               <mat-icon>fingerprint</mat-icon>
               <span>Aadhaar Number</span>
             </div>
-            <div class="info-value">{{ student.father_aadhaar || 'N/A' }}</div>
+            <div class="info-value">
+              <app-sensitive-value [value]="student.father_aadhaar"></app-sensitive-value>
+            </div>
           </div>
         </div>
       </div>
@@ -488,20 +492,24 @@
             <div class="info-value">{{ student.mother_designation || 'N/A' }}</div>
           </div>
           
-          <div class="info-item">
+          <div class="info-item" *ngIf="canSeeIncome">
             <div class="info-label">
               <mat-icon>attach_money</mat-icon>
               <span>Annual Income</span>
             </div>
-            <div class="info-value">{{ student.mother_annual_income ? ('₹' + (student.mother_annual_income | number)) : 'N/A' }}</div>
+            <div class="info-value">
+              <app-sensitive-value [value]="student.mother_annual_income ? ('₹' + (student.mother_annual_income | number)) : ''"></app-sensitive-value>
+            </div>
           </div>
           
-          <div class="info-item">
+          <div class="info-item" *ngIf="isAdmin">
             <div class="info-label">
               <mat-icon>fingerprint</mat-icon>
               <span>Aadhaar Number</span>
             </div>
-            <div class="info-value">{{ student.mother_aadhaar || 'N/A' }}</div>
+            <div class="info-value">
+              <app-sensitive-value [value]="student.mother_aadhaar"></app-sensitive-value>
+            </div>
           </div>
         </div>
       </div>
@@ -569,12 +577,14 @@
             <div class="info-value address-text">{{ student.guardian_address || 'N/A' }}</div>
           </div>
           
-          <div class="info-item">
+          <div class="info-item" *ngIf="canSeeIncome">
             <div class="info-label">
               <mat-icon>attach_money</mat-icon>
               <span>Annual Income</span>
             </div>
-            <div class="info-value">{{ student.guardian_annual_income ? ('₹' + (student.guardian_annual_income | number)) : 'N/A' }}</div>
+            <div class="info-value">
+              <app-sensitive-value [value]="student.guardian_annual_income ? ('₹' + (student.guardian_annual_income | number)) : ''"></app-sensitive-value>
+            </div>
           </div>
         </div>
       </div>
@@ -918,12 +928,14 @@
           <div class="info-value">{{ student.admission_status || 'N/A' }}</div>
         </div>
         
-        <div class="info-item full-width">
+        <div class="info-item full-width" *ngIf="canSeeRemarks">
           <div class="info-label">
             <mat-icon>note</mat-icon>
             <span>Remarks</span>
           </div>
-          <div class="info-value">{{ student.remarks || 'N/A' }}</div>
+          <div class="info-value">
+            <app-sensitive-value [value]="student.remarks"></app-sensitive-value>
+          </div>
         </div>
         
         <!-- Fee & Scholarship -->
@@ -971,20 +983,24 @@
           <div class="info-value">{{ student.scholarship_details || 'N/A' }}</div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="canSeeIncome">
           <div class="info-label">
             <mat-icon>account_balance</mat-icon>
             <span>Economic Status</span>
           </div>
-          <div class="info-value">{{ student.economic_status || 'N/A' }}</div>
+          <div class="info-value">
+            <app-sensitive-value [value]="student.economic_status"></app-sensitive-value>
+          </div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="canSeeIncome">
           <div class="info-label">
             <mat-icon>attach_money</mat-icon>
             <span>Family Annual Income</span>
           </div>
-          <div class="info-value">{{ student.family_annual_income ? ('₹' + (student.family_annual_income | number)) : 'N/A' }}</div>
+          <div class="info-value">
+            <app-sensitive-value [value]="student.family_annual_income ? ('₹' + (student.family_annual_income | number)) : ''"></app-sensitive-value>
+          </div>
         </div>
         
         <!-- Additional Activities -->
@@ -1053,35 +1069,41 @@
           </div>
         </div>
         
-        <div class="info-item full-width">
+        <div class="info-item full-width" *ngIf="canSeeRemarks">
           <div class="info-label">
             <mat-icon>description</mat-icon>
             <span>Behavior Records</span>
           </div>
-          <div class="info-value">{{ student.behavior_records || 'N/A' }}</div>
+          <div class="info-value">
+            <app-sensitive-value [value]="student.behavior_records"></app-sensitive-value>
+          </div>
         </div>
         
-        <div class="info-item full-width">
+        <div class="info-item full-width" *ngIf="canSeeRemarks">
           <div class="info-label">
             <mat-icon>psychology</mat-icon>
             <span>Counselor Notes</span>
           </div>
-          <div class="info-value">{{ student.counselor_notes || 'N/A' }}</div>
+          <div class="info-value">
+            <app-sensitive-value [value]="student.counselor_notes"></app-sensitive-value>
+          </div>
         </div>
         
-        <div class="info-item full-width">
+        <div class="info-item full-width" *ngIf="canSeeRemarks">
           <div class="info-label">
             <mat-icon>info</mat-icon>
             <span>Special Instructions</span>
           </div>
-          <div class="info-value">{{ student.special_instructions || 'N/A' }}</div>
+          <div class="info-value">
+            <app-sensitive-value [value]="student.special_instructions"></app-sensitive-value>
+          </div>
         </div>
       </div>
     </div>
   </div>
   
   <!-- Identity Documents Section -->
-  <div class="info-section identity-docs">
+  <div class="info-section identity-docs" *ngIf="canSeeIdentity">
     <div class="section-header">
       <div class="section-icon">
         <mat-icon>badge</mat-icon>
@@ -1099,87 +1121,87 @@
             <mat-icon>fingerprint</mat-icon>
             <span>Aadhaar Number</span>
           </div>
-          <div class="info-value">{{ student.aadhaar_number || 'N/A' }}</div>
+          <div class="info-value"><app-sensitive-value [value]="student.aadhaar_number"></app-sensitive-value></div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="isAdmin">
           <div class="info-label">
             <mat-icon>card_membership</mat-icon>
             <span>PEN Number</span>
           </div>
-          <div class="info-value">{{ student.pen_number || 'N/A' }}</div>
+          <div class="info-value"><app-sensitive-value [value]="student.pen_number"></app-sensitive-value></div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="isAdmin">
           <div class="info-label">
             <mat-icon>assignment</mat-icon>
             <span>Birth Certificate</span>
           </div>
-          <div class="info-value">{{ student.birth_certificate_number || 'N/A' }}</div>
+          <div class="info-value"><app-sensitive-value [value]="student.birth_certificate_number"></app-sensitive-value></div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="isAdmin">
           <div class="info-label">
             <mat-icon>flight</mat-icon>
             <span>Passport Number</span>
           </div>
-          <div class="info-value">{{ student.passport_number || 'N/A' }}</div>
+          <div class="info-value"><app-sensitive-value [value]="student.passport_number"></app-sensitive-value></div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="isAdmin">
           <div class="info-label">
             <mat-icon>event</mat-icon>
             <span>Passport Expiry</span>
           </div>
-          <div class="info-value">{{ student.passport_expiry ? (student.passport_expiry | date:'MMM d, y') : 'N/A' }}</div>
+          <div class="info-value"><app-sensitive-value [value]="student.passport_expiry ? (student.passport_expiry | date:'MMM d, y') : ''"></app-sensitive-value></div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="isAdmin">
           <div class="info-label">
             <mat-icon>badge</mat-icon>
             <span>Student ID Card</span>
           </div>
-          <div class="info-value">{{ student.student_id_card_number || 'N/A' }}</div>
+          <div class="info-value"><app-sensitive-value [value]="student.student_id_card_number"></app-sensitive-value></div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="isAdmin">
           <div class="info-label">
             <mat-icon>how_to_vote</mat-icon>
             <span>Voter ID</span>
           </div>
-          <div class="info-value">{{ student.voter_id || 'N/A' }}</div>
+          <div class="info-value"><app-sensitive-value [value]="student.voter_id"></app-sensitive-value></div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="isAdmin">
           <div class="info-label">
             <mat-icon>receipt</mat-icon>
             <span>Ration Card</span>
           </div>
-          <div class="info-value">{{ student.ration_card_number || 'N/A' }}</div>
+          <div class="info-value"><app-sensitive-value [value]="student.ration_card_number"></app-sensitive-value></div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="isAdmin">
           <div class="info-label">
             <mat-icon>description</mat-icon>
             <span>Domicile Certificate</span>
           </div>
-          <div class="info-value">{{ student.domicile_certificate_number || 'N/A' }}</div>
+          <div class="info-value"><app-sensitive-value [value]="student.domicile_certificate_number"></app-sensitive-value></div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="isAdmin">
           <div class="info-label">
             <mat-icon>account_balance_wallet</mat-icon>
             <span>Income Certificate</span>
           </div>
-          <div class="info-value">{{ student.income_certificate_number || 'N/A' }}</div>
+          <div class="info-value"><app-sensitive-value [value]="student.income_certificate_number"></app-sensitive-value></div>
         </div>
         
-        <div class="info-item">
+        <div class="info-item" *ngIf="isAdmin">
           <div class="info-label">
             <mat-icon>description</mat-icon>
             <span>Caste Certificate</span>
           </div>
-          <div class="info-value">{{ student.caste_certificate_number || 'N/A' }}</div>
+          <div class="info-value"><app-sensitive-value [value]="student.caste_certificate_number"></app-sensitive-value></div>
         </div>
       </div>
     </div>

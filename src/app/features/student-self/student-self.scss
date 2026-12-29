@@ -1,46 +1,27 @@
+.page-container > .view-header-card {
+  background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+  color: var(--white);
+}
+
 .own-page {
-  padding: 24px;
-  display: grid;
-  gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
 }
 
-.own-page h1 {
-  margin: 0;
-  font-size: 22px;
-}
-
-.own-page p.lead {
-  margin: 0;
-  color: #64748b;
+.own-page h2 {
+  margin: 0 0 var(--spacing-md);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .own-card {
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 16px;
-}
-
-.own-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
-}
-
-.own-stat {
-  background: #f8fafc;
-  border-radius: 10px;
-  padding: 12px;
-}
-
-.own-stat .label {
-  font-size: 12px;
-  color: #64748b;
-}
-
-.own-stat .value {
-  font-size: 20px;
-  font-weight: 700;
+  background: var(--card-background);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--spacing-lg);
 }
 
 .own-table {
@@ -51,21 +32,59 @@
 .own-table th,
 .own-table td {
   text-align: left;
-  padding: 8px;
-  border-bottom: 1px solid #e5e7eb;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border-color);
   font-size: 13px;
+  color: var(--text-primary);
+}
+
+.own-table th {
+  color: var(--text-secondary);
+  font-weight: 600;
+  background: var(--gray-50);
 }
 
 .own-actions {
   display: flex;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
   flex-wrap: wrap;
 }
 
 .own-error {
-  color: #b91c1c;
+  color: var(--error-color, var(--danger-color));
+  margin: 0;
 }
 
 .own-empty {
-  color: #64748b;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.own-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--spacing-md);
+}
+
+.own-detail-item {
+  background: var(--gray-50);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-md);
+}
+
+.own-detail-item .label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 4px;
+}
+
+.own-detail-item .value {
+  color: var(--text-primary);
+  font-weight: 600;
 }

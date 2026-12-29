@@ -11,6 +11,7 @@ import { DepartmentService } from '../../../departments/services/department.serv
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { ExportService } from '../../../../shared/services/export.service';
 import { PermissionService } from '../../../../core/services/permission.service';
+import { ProfileVisibilityService } from '../../../../core/services/profile-visibility.service';
 import { Teacher } from '../../../../core/models/teacher.model';
 
 @Component({
@@ -83,14 +84,15 @@ export class TeacherListComponent implements OnInit {
         icon: 'visibility', 
         label: 'View Details', 
         action: (row) => this.viewTeacher(row),
-        permission: 'teachers.view'
+        permission: ['teachers.view', 'accounts.view']
       },
       { 
         icon: 'edit', 
         label: 'Edit', 
         color: 'primary', 
         action: (row) => this.editTeacher(row),
-        permission: 'teachers.edit'
+        permission: 'teachers.edit',
+        show: (row) => this.visibility.role() !== 'teacher' || this.visibility.isOwnTeacher(row?.user_id)
       },
       { 
         icon: 'block', 
@@ -231,10 +233,28 @@ export class TeacherListComponent implements OnInit {
     private router: Router,
     private errorHandler: ErrorHandlerService,
     private exportService: ExportService,
-    private permissionService: PermissionService
+    private permissionService: PermissionService,
+    private visibility: ProfileVisibilityService
   ) {}
   
   ngOnInit(): void {
+    if (this.visibility.role() === 'teacher') {
+      const hidden = new Set([
+        'user.phone',
+        'blood_group',
+        'nationality',
+        'religion',
+        'city',
+        'state',
+        'emergency_contact_name',
+        'emergency_contact_phone'
+      ]);
+      this.tableConfig = {
+        ...this.tableConfig,
+        columns: this.tableConfig.columns.filter(column => !hidden.has(column.key)),
+        exportable: false
+      };
+    }
     // ✅ OPTIMIZED: Load all filter data in parallel instead of sequentially
     this.loadFilterData();
     this.loadTeachers();

@@ -95,14 +95,18 @@ export class StudentFeesComponent implements OnInit, OnChanges {
     });
   }
 
-  getFeeStatusColor(status: string): string {
-    const colors: Record<string, string> = {
-      'Pending': '#ff9800',
-      'Completed': '#4caf50',
-      'Failed': '#f44336',
-      'Refunded': '#9e9e9e'
-    };
-    return colors[status] || '#9e9e9e';
+  getFeeStatusClass(status: string): string {
+    const value = (status || '').toLowerCase();
+    if (value === 'completed' || value === 'paid' || value === 'success') {
+      return 'success';
+    }
+    if (value === 'pending') {
+      return 'warning';
+    }
+    if (value === 'failed' || value === 'overdue') {
+      return 'danger';
+    }
+    return '';
   }
 
   getPaymentMethodIcon(method: string): string {

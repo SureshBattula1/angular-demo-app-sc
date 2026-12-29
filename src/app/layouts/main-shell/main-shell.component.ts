@@ -92,7 +92,7 @@ export class MainShellComponent implements OnInit, OnDestroy {
         { icon: 'how_to_reg', label: 'Admissions', route: '/admissions', permission: ['admissions.view', 'admissions.create'], permissionMode: 'any' },
         { icon: 'school', label: 'Students', route: '/students', permission: ['students.view', 'students.create'], permissionMode: 'any' },
         { icon: 'person', label: 'My Profile', route: '/students', public: false, roles: ['Student'] },
-        { icon: 'person', label: 'Teachers', route: '/teachers', permission: 'teachers.view' },
+        { icon: 'person', label: 'Teachers', route: '/teachers', permission: ['teachers.view', 'accounts.view'], permissionMode: 'any' },
         { icon: 'groups', label: 'Groups', route: '/groups', permission: 'groups.view' }
       ]
     },

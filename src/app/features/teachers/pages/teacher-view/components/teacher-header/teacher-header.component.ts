@@ -15,6 +15,7 @@ export class TeacherHeaderComponent {
   @Input() showProfilePicture = false;
   @Input() profilePictureUrl = '';
   @Input() activeMenu: 'info' | 'attendance' | 'leaves' = 'info';
+  @Input() showHrTabs = true;
   
   @Output() menuClick = new EventEmitter<'info' | 'attendance' | 'leaves'>();
   @Output() imageLoad = new EventEmitter<void>();

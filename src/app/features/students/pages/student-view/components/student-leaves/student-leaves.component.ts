@@ -79,13 +79,17 @@ export class StudentLeavesComponent implements OnInit, OnChanges {
     });
   }
 
-  getLeaveStatusColor(status: string): string {
-    const colors: Record<string, string> = {
-      'Pending': '#ff9800',
-      'Approved': '#4caf50',
-      'Rejected': '#f44336',
-      'Cancelled': '#9e9e9e'
-    };
-    return colors[status] || '#9e9e9e';
+  getLeaveStatusClass(status: string): string {
+    const value = (status || '').toLowerCase();
+    if (value === 'approved') {
+      return 'success';
+    }
+    if (value === 'pending') {
+      return 'warning';
+    }
+    if (value === 'rejected' || value === 'cancelled') {
+      return 'danger';
+    }
+    return '';
   }
 }

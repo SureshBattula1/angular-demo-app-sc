@@ -1,50 +1,50 @@
-<div class="profile-container">
-  <mat-card class="view-card">
-    <mat-card-header>
-      <mat-card-title>
-        <mat-icon class="header-icon">account_circle</mat-icon>
-        <div>My Profile</div>
-      </mat-card-title>
-      <mat-card-subtitle>
-        {{ canEditProfile ? 'View and update your account details' : 'View your account details' }}
-      </mat-card-subtitle>
-    </mat-card-header>
+<div class="page-container">
+  <div class="view-loading-container" *ngIf="isLoading">
+    <mat-spinner diameter="50"></mat-spinner>
+    <p>Loading profile...</p>
+  </div>
 
-    <mat-card-content>
-      <div *ngIf="isLoading" class="loading-overlay">
-        <mat-spinner diameter="50"></mat-spinner>
-        <p>Loading profile...</p>
+  <ng-container *ngIf="!isLoading && user">
+    <div class="view-action-bar" *ngIf="!isEditMode && canEditProfile">
+      <div></div>
+      <div class="action-buttons">
+        <button mat-raised-button color="primary" type="button" (click)="enableEdit()">
+          <mat-icon>edit</mat-icon>
+          Edit Profile
+        </button>
       </div>
+    </div>
 
-      <div *ngIf="!isLoading && user">
-        <div class="profile-hero">
-          <div class="avatar-circle" [class.has-image]="!!getAvatarUrl()">
-            <img *ngIf="getAvatarUrl()" [src]="getAvatarUrl()" [alt]="getFullName()" />
-            <span *ngIf="!getAvatarUrl()">{{ getInitials() }}</span>
+    <mat-card class="view-header-card">
+      <mat-card-content>
+        <div class="view-header">
+          <div class="view-avatar">
+            <img *ngIf="getAvatarUrl()" [src]="getAvatarUrl()" [alt]="getFullName()" (error)="onAvatarError()" />
+            <span *ngIf="!getAvatarUrl()" class="avatar-initials">{{ getInitials() }}</span>
           </div>
-          <div class="hero-text">
-            <h2>{{ getFullName() }}</h2>
-            <p>{{ user.email }}</p>
-            <div class="hero-chips">
-              <mat-chip color="primary">
+          <div class="view-info">
+            <h1 class="view-name">{{ getFullName() }}</h1>
+            <div class="view-meta">
+              <span>
+                <mat-icon>email</mat-icon>
+                {{ user.email }}
+              </span>
+              <span>
                 <mat-icon>shield</mat-icon>
                 {{ getRoleLabel() }}
-              </mat-chip>
-              <mat-chip [style.background-color]="user.is_active ? 'var(--success-color)' : 'var(--error-color)'" [style.color]="'white'">
-                <mat-icon>{{ user.is_active ? 'check_circle' : 'cancel' }}</mat-icon>
+              </span>
+              <span class="status-badge" [class.active]="user.is_active">
+                <mat-icon>circle</mat-icon>
                 {{ user.is_active ? 'Active' : 'Inactive' }}
-              </mat-chip>
+              </span>
             </div>
           </div>
-          <div class="hero-actions" *ngIf="!isEditMode && canEditProfile">
-            <button mat-stroked-button color="primary" type="button" (click)="enableEdit()">
-              <mat-icon>edit</mat-icon>
-              Edit Profile
-            </button>
-          </div>
         </div>
+      </mat-card-content>
+    </mat-card>
 
-        <!-- View mode -->
+    <mat-card class="content-card">
+      <mat-card-content>
         <div class="view-section" *ngIf="!isEditMode">
           <h3 class="section-title">
             <mat-icon>badge</mat-icon>
@@ -59,7 +59,6 @@
               </div>
               <div class="info-value">{{ getFullName() }}</div>
             </div>
-
             <div class="info-card">
               <div class="info-label">
                 <mat-icon>email</mat-icon>
@@ -67,7 +66,6 @@
               </div>
               <div class="info-value">{{ user.email }}</div>
             </div>
-
             <div class="info-card">
               <div class="info-label">
                 <mat-icon>phone</mat-icon>
@@ -75,7 +73,6 @@
               </div>
               <div class="info-value">{{ user.phone || 'Not set' }}</div>
             </div>
-
             <div class="info-card" *ngIf="canEditAllFields">
               <div class="info-label">
                 <mat-icon>smartphone</mat-icon>
@@ -83,7 +80,6 @@
               </div>
               <div class="info-value">{{ user.mobile || 'Not set' }}</div>
             </div>
-
             <div class="info-card">
               <div class="info-label">
                 <mat-icon>security</mat-icon>
@@ -91,7 +87,6 @@
               </div>
               <div class="info-value">{{ getRoleLabel() }}</div>
             </div>
-
             <div class="info-card">
               <div class="info-label">
                 <mat-icon>business</mat-icon>
@@ -99,7 +94,6 @@
               </div>
               <div class="info-value">{{ getBranchName() }}</div>
             </div>
-
             <div class="info-card" *ngIf="user.last_login">
               <div class="info-label">
                 <mat-icon>schedule</mat-icon>
@@ -110,7 +104,6 @@
           </div>
         </div>
 
-        <!-- Edit mode -->
         <div class="view-section" *ngIf="isEditMode">
           <h3 class="section-title">
             <mat-icon>edit</mat-icon>
@@ -120,7 +113,7 @@
           <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="profile-form">
             <div class="avatar-edit" *ngIf="canEditAllFields">
               <div class="avatar-circle" [class.has-image]="!!getAvatarUrl()">
-                <img *ngIf="getAvatarUrl()" [src]="getAvatarUrl()" [alt]="getFullName()" />
+                <img *ngIf="getAvatarUrl()" [src]="getAvatarUrl()" [alt]="getFullName()" (error)="onAvatarError()" />
                 <span *ngIf="!getAvatarUrl()">{{ getInitials() }}</span>
               </div>
               <div class="avatar-edit-actions">
@@ -230,7 +223,6 @@
           </form>
         </div>
 
-        <!-- Change password -->
         <div class="view-section">
           <h3 class="section-title">
             <mat-icon>lock</mat-icon>
@@ -278,7 +270,7 @@
             </div>
 
             <div class="form-actions">
-              <button mat-raised-button color="accent" type="submit" [disabled]="isChangingPassword || passwordForm.invalid">
+              <button mat-raised-button color="primary" type="submit" [disabled]="isChangingPassword || passwordForm.invalid">
                 <mat-spinner *ngIf="isChangingPassword" diameter="18"></mat-spinner>
                 <mat-icon *ngIf="!isChangingPassword">lock_reset</mat-icon>
                 Update Password
@@ -286,12 +278,12 @@
             </div>
           </form>
         </div>
-      </div>
+      </mat-card-content>
+    </mat-card>
+  </ng-container>
 
-      <div *ngIf="!isLoading && !user" class="empty-state">
-        <mat-icon>person_off</mat-icon>
-        <p>Unable to load your profile. Please try logging in again.</p>
-      </div>
-    </mat-card-content>
-  </mat-card>
+  <div *ngIf="!isLoading && !user" class="empty-state">
+    <mat-icon>person_off</mat-icon>
+    <p>Unable to load your profile. Please try logging in again.</p>
+  </div>
 </div>

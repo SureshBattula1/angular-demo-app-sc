@@ -23,6 +23,7 @@
     [showProfilePicture]="showProfilePicture"
     [profilePictureUrl]="profilePictureUrl"
     [activeMenu]="activeMenu"
+    [visibleMenus]="visibleMenus"
     (menuClick)="onMenuClick($event)"
     (imageLoad)="onImageLoad()"
     (imageError)="onImageError()">
@@ -43,58 +44,44 @@
     </app-student-attendance>
 
     <!-- Library Section -->
-    <div class="menu-content library-tab" *ngIf="activeMenu === 'library'">
-      <div class="library-loading" *ngIf="libraryLoading">
-        <div class="loading-container">
-          <mat-spinner diameter="40"></mat-spinner>
-          <p>Loading library data...</p>
-        </div>
+    <div class="student-360-tab" *ngIf="activeMenu === 'library'">
+      <div class="tab-loading" *ngIf="libraryLoading">
+        <mat-spinner diameter="40"></mat-spinner>
+        <p>Loading library data...</p>
       </div>
-      
-      <div class="library-content" *ngIf="!libraryLoading">
-        <div class="section-header">
-          <h2>Library Books</h2>
-          <p>Books issued to this student</p>
+
+      <section class="tab-section" *ngIf="!libraryLoading">
+        <div class="tab-section-header">
+          <div class="section-icon"><mat-icon>menu_book</mat-icon></div>
+          <div class="section-title">
+            <h3>Library Books</h3>
+            <p>Books issued to this student</p>
+          </div>
         </div>
-        
-        <div class="book-issues-list" *ngIf="bookIssues.length > 0">
-          <mat-card *ngFor="let issue of bookIssues" class="book-issue-card">
-            <mat-card-header>
-              <mat-card-title>{{ issue.book?.title || 'Unknown Book' }}</mat-card-title>
-              <mat-card-subtitle>{{ issue.book?.author || 'Unknown Author' }}</mat-card-subtitle>
-            </mat-card-header>
-            <mat-card-content>
-              <div class="issue-details">
-                <div class="detail-item">
-                  <mat-icon>event</mat-icon>
-                  <span><strong>Issued:</strong> {{ issue.issue_date | date:'MMM d, y' }}</span>
+        <div class="tab-section-body">
+          <div class="record-list" *ngIf="bookIssues.length > 0">
+            <article class="record-card" *ngFor="let issue of bookIssues">
+              <div class="record-card-header">
+                <div>
+                  <h4>{{ issue.book?.title || 'Unknown Book' }}</h4>
+                  <div class="record-meta">{{ issue.book?.author || 'Unknown Author' }}</div>
                 </div>
-                <div class="detail-item">
-                  <mat-icon>schedule</mat-icon>
-                  <span><strong>Due:</strong> {{ issue.due_date | date:'MMM d, y' }}</span>
-                </div>
-                <div class="detail-item" *ngIf="issue.return_date">
-                  <mat-icon>check_circle</mat-icon>
-                  <span><strong>Returned:</strong> {{ issue.return_date | date:'MMM d, y' }}</span>
-                </div>
-                <div class="detail-item">
-                  <mat-icon [ngClass]="'status-' + issue.status.toLowerCase()">circle</mat-icon>
-                  <span><strong>Status:</strong> {{ issue.status }}</span>
-                </div>
-                <div class="detail-item" *ngIf="issue.fine_amount && issue.fine_amount > 0">
-                  <mat-icon>attach_money</mat-icon>
-                  <span><strong>Fine:</strong> ₹{{ issue.fine_amount }}</span>
-                </div>
+                <span class="status-chip">{{ issue.status }}</span>
               </div>
-            </mat-card-content>
-          </mat-card>
+              <div class="record-meta">
+                <span><mat-icon>event</mat-icon>Issued: {{ issue.issue_date | date:'MMM d, y' }}</span>
+                <span><mat-icon>schedule</mat-icon>Due: {{ issue.due_date | date:'MMM d, y' }}</span>
+                <span *ngIf="issue.return_date"><mat-icon>check_circle</mat-icon>Returned: {{ issue.return_date | date:'MMM d, y' }}</span>
+                <span *ngIf="issue.fine_amount && issue.fine_amount > 0"><mat-icon>payments</mat-icon>Fine: ₹{{ issue.fine_amount }}</span>
+              </div>
+            </article>
+          </div>
+          <div class="tab-empty" *ngIf="bookIssues.length === 0">
+            <mat-icon>menu_book</mat-icon>
+            <p>No books issued to this student</p>
+          </div>
         </div>
-        
-        <div class="empty-state" *ngIf="bookIssues.length === 0">
-          <mat-icon>menu_book</mat-icon>
-          <p>No books issued to this student</p>
-        </div>
-      </div>
+      </section>
     </div>
     
     <!-- OLD Attendance Code - Keeping for reference during migration -->
@@ -527,6 +514,11 @@
       *ngIf="activeMenu === 'fees'" 
       [student]="student">
     </app-student-fees>
+
+    <app-student-transport
+      *ngIf="activeMenu === 'transport'"
+      [student]="student">
+    </app-student-transport>
     
     <!-- OLD Fees Code - Keeping for reference during migration -->
     <div class="menu-content fees-tab-OLD" *ngIf="false">

@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MaterialModule } from '../../../../shared/modules/material/material.module';
 import { TransportService } from '../../services/transport.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { currentUserId } from '../../../../core/utils/student-self.util';
@@ -8,34 +9,67 @@ import { StudentTransport } from '../../../../core/models/transport.model';
 @Component({
   selector: 'app-student-own-transport',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, MaterialModule],
   template: `
-    <section class="own-page">
-      <h1>My Transport</h1>
-      <p class="lead">Your bus assignment and live location.</p>
-      <p class="own-error" *ngIf="error">{{ error }}</p>
-      <div class="own-card" *ngIf="assignment">
-        <h2>Assignment</h2>
-        <div class="own-grid">
-          <div class="own-stat"><div class="label">Route</div><div class="value">{{ assignment.route_name || assignment.route_number || '—' }}</div></div>
-          <div class="own-stat"><div class="label">Vehicle</div><div class="value">{{ assignment.vehicle_number || '—' }}</div></div>
-          <div class="own-stat"><div class="label">Pickup</div><div class="value">{{ assignment.pickup_stop_name || assignment.stop_name || '—' }}</div></div>
-          <div class="own-stat"><div class="label">Drop</div><div class="value">{{ assignment.drop_stop_name || '—' }}</div></div>
+    <div class="page-container">
+      <mat-card class="view-header-card">
+        <mat-card-content>
+          <div class="view-header">
+            <div class="view-avatar"><mat-icon class="avatar-icon">directions_bus</mat-icon></div>
+            <div class="view-info">
+              <h1 class="view-name">My Transport</h1>
+              <div class="view-meta">
+                <span><mat-icon>alt_route</mat-icon>Bus assignment and live location</span>
+              </div>
+            </div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <section class="own-page">
+        <p class="own-error" *ngIf="error">{{ error }}</p>
+        <div class="summary-section" *ngIf="assignment">
+          <mat-card class="summary-card count-card">
+            <mat-card-content>
+              <div class="summary-icon"><mat-icon>alt_route</mat-icon></div>
+              <div class="summary-details">
+                <h3 class="summary-label">Route</h3>
+                <p class="summary-value">{{ assignment.route_name || assignment.route_number || '—' }}</p>
+              </div>
+            </mat-card-content>
+          </mat-card>
+          <mat-card class="summary-card count-card">
+            <mat-card-content>
+              <div class="summary-icon"><mat-icon>directions_bus</mat-icon></div>
+              <div class="summary-details">
+                <h3 class="summary-label">Vehicle</h3>
+                <p class="summary-value">{{ assignment.vehicle_number || '—' }}</p>
+              </div>
+            </mat-card-content>
+          </mat-card>
         </div>
-        <p>Driver: {{ assignment.driver_name || '—' }} {{ assignment.driver_phone || '' }}</p>
-      </div>
-      <div class="own-card">
-        <h2>Live bus</h2>
-        <p *ngIf="tracking">
-          Status: {{ tracking.status || (tracking.is_running ? 'Running' : 'Idle') }}<br>
-          Speed: {{ tracking.current_speed ?? '—' }} km/h<br>
-          Latitude: {{ tracking.current_latitude ?? '—' }}<br>
-          Longitude: {{ tracking.current_longitude ?? '—' }}<br>
-          Next stop: {{ tracking.next_stop || tracking.current_stop || '—' }}
-        </p>
-        <p class="own-empty" *ngIf="!tracking && !error">Waiting for live bus coordinates.</p>
-      </div>
-    </section>
+        <div class="own-card" *ngIf="assignment">
+          <h2>Assignment</h2>
+          <div class="own-detail-grid">
+            <div class="own-detail-item"><span class="label">Pickup</span><div class="value">{{ assignment.pickup_stop_name || assignment.stop_name || '—' }}</div></div>
+            <div class="own-detail-item"><span class="label">Drop</span><div class="value">{{ assignment.drop_stop_name || '—' }}</div></div>
+            <div class="own-detail-item"><span class="label">Driver</span><div class="value">{{ assignment.driver_name || '—' }}</div></div>
+            <div class="own-detail-item"><span class="label">Driver phone</span><div class="value">{{ assignment.driver_phone || '—' }}</div></div>
+          </div>
+        </div>
+        <div class="own-card">
+          <h2>Live bus</h2>
+          <div class="own-detail-grid" *ngIf="tracking">
+            <div class="own-detail-item"><span class="label">Status</span><div class="value">{{ tracking.status || (tracking.is_running ? 'Running' : 'Idle') }}</div></div>
+            <div class="own-detail-item"><span class="label">Speed</span><div class="value">{{ tracking.current_speed ?? '—' }} km/h</div></div>
+            <div class="own-detail-item"><span class="label">Next stop</span><div class="value">{{ tracking.next_stop || tracking.current_stop || '—' }}</div></div>
+            <div class="own-detail-item"><span class="label">Latitude</span><div class="value">{{ tracking.current_latitude ?? '—' }}</div></div>
+            <div class="own-detail-item"><span class="label">Longitude</span><div class="value">{{ tracking.current_longitude ?? '—' }}</div></div>
+          </div>
+          <p class="own-empty" *ngIf="!tracking && !error">Waiting for live bus coordinates.</p>
+        </div>
+      </section>
+    </div>
   `,
   styleUrls: ['../../../student-self/student-self.scss']
 })

@@ -88,7 +88,7 @@ export const routes: Routes = [
         path: 'teachers',
         loadChildren: () => import('./features/teachers/teachers.routes').then(m => m.TEACHERS_ROUTES),
         canActivate: [permissionGuard],
-        data: { permissions: 'teachers.view' }
+        data: { permissions: ['teachers.view', 'accounts.view'], permissionMode: 'any' }
       },
       {
         path: 'subjects',

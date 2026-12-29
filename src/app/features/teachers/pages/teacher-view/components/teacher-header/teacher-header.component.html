@@ -40,6 +40,7 @@
       <span>Teacher Info</span>
     </button>
     <button 
+      *ngIf="showHrTabs"
       mat-button 
       class="toolbar-menu-item" 
       [class.active]="activeMenu === 'attendance'"
@@ -48,6 +49,7 @@
       <span>Attendance Analytics</span>
     </button>
     <button 
+      *ngIf="showHrTabs"
       mat-button 
       class="toolbar-menu-item" 
       [class.active]="activeMenu === 'leaves'"

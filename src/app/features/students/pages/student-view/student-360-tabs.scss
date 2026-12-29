@@ -1,0 +1,227 @@
+.student-360-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+}
+
+.tab-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--spacing-sm);
+  flex-wrap: wrap;
+}
+
+.tab-section {
+  background: var(--card-background);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.tab-section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md) var(--spacing-lg);
+  background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+  color: var(--white);
+  flex-wrap: wrap;
+}
+
+.tab-section-header .section-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tab-section-header .section-icon mat-icon {
+  color: var(--white);
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.tab-section-header .section-title {
+  flex: 1;
+  min-width: 180px;
+}
+
+.tab-section-header h3 {
+  margin: 0 0 2px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--white);
+}
+
+.tab-section-header p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.tab-section-header button {
+  color: var(--white);
+}
+
+.tab-section-header .mat-mdc-outlined-button,
+.tab-section-header .mdc-button--outlined {
+  --mdc-outlined-button-label-text-color: var(--white);
+  --mdc-outlined-button-outline-color: rgba(255, 255, 255, 0.7);
+  color: var(--white);
+}
+
+.tab-section-body {
+  padding: var(--spacing-lg);
+}
+
+.record-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.record-card {
+  background: var(--gray-50);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--primary-color);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-md);
+}
+
+.record-card.overdue {
+  border-left-color: var(--error-color, var(--danger-color));
+  background: rgba(var(--danger-rgb, 244, 67, 54), 0.06);
+}
+
+.record-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-sm);
+  flex-wrap: wrap;
+}
+
+.record-card h4 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.record-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.record-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.record-meta mat-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  color: var(--primary-color);
+}
+
+.amount-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--primary-color);
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(var(--primary-rgb), 0.12);
+  color: var(--primary-color);
+}
+
+.status-chip.success {
+  background: rgba(var(--success-rgb), 0.12);
+  color: var(--success-color);
+}
+
+.status-chip.warning {
+  background: rgba(var(--warning-rgb, 255, 152, 0), 0.14);
+  color: var(--warning-color);
+}
+
+.status-chip.danger {
+  background: rgba(var(--danger-rgb, 244, 67, 54), 0.12);
+  color: var(--error-color, var(--danger-color));
+}
+
+.tab-empty,
+.tab-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  gap: var(--spacing-md);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.tab-empty mat-icon {
+  font-size: 48px;
+  width: 48px;
+  height: 48px;
+  color: var(--text-disabled, var(--text-secondary));
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--spacing-md);
+}
+
+.detail-grid .detail-item {
+  background: var(--gray-50);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-md);
+}
+
+.detail-grid .detail-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 4px;
+}
+
+.detail-grid .detail-value {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .tab-section-body {
+    padding: var(--spacing-md);
+  }
+
+  .record-card-header {
+    flex-direction: column;
+  }
+}

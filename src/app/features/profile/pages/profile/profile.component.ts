@@ -29,6 +29,7 @@ export class ProfileComponent implements OnInit {
   isEditMode = false;
   avatarFile: File | null = null;
   avatarPreview = '';
+  avatarFailed = false;
 
   profileForm!: FormGroup;
   passwordForm!: FormGroup;
@@ -112,6 +113,7 @@ export class ProfileComponent implements OnInit {
       next: (response) => {
         if (response.success && response.data) {
           this.user = response.data;
+          this.avatarFailed = false;
           this.patchProfileForm(response.data);
         } else {
           this.user = this.authService.currentUser();
@@ -188,6 +190,7 @@ export class ProfileComponent implements OnInit {
       return;
     }
     this.avatarFile = file;
+    this.avatarFailed = false;
     const reader = new FileReader();
     reader.onload = () => {
       this.avatarPreview = String(reader.result || '');
@@ -243,6 +246,7 @@ export class ProfileComponent implements OnInit {
           const updated = (response.user || response.data) as User | undefined;
           if (updated) {
             this.user = updated;
+            this.avatarFailed = false;
             this.patchProfileForm(updated);
           } else {
             this.loadProfile();
@@ -301,10 +305,17 @@ export class ProfileComponent implements OnInit {
   }
 
   getAvatarUrl(): string {
+    if (this.avatarFailed) {
+      return '';
+    }
     if (this.avatarPreview) {
       return this.avatarPreview;
     }
     return this.mediaUrl.resolve(this.user?.avatar);
+  }
+
+  onAvatarError(): void {
+    this.avatarFailed = true;
   }
 
   getBranchName(): string {
@@ -377,5 +388,6 @@ export class ProfileComponent implements OnInit {
   private clearAvatarSelection(): void {
     this.avatarFile = null;
     this.avatarPreview = '';
+    this.avatarFailed = false;
   }
 }

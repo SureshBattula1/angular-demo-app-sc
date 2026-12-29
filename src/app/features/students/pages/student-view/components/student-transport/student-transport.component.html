@@ -1,0 +1,122 @@
+<div class="tab-loading" *ngIf="isLoading">
+  <mat-spinner diameter="40"></mat-spinner>
+  <p>Loading transport details...</p>
+</div>
+
+<div class="student-360-tab" *ngIf="!isLoading">
+  <div class="summary-section" *ngIf="assignment">
+    <mat-card class="summary-card count-card">
+      <mat-card-content>
+        <div class="summary-icon"><mat-icon>alt_route</mat-icon></div>
+        <div class="summary-details">
+          <h3 class="summary-label">Route</h3>
+          <p class="summary-value">{{ assignment.route_name || assignment.route_number || '—' }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="summary-card count-card">
+      <mat-card-content>
+        <div class="summary-icon"><mat-icon>directions_bus</mat-icon></div>
+        <div class="summary-details">
+          <h3 class="summary-label">Vehicle</h3>
+          <p class="summary-value">{{ assignment.vehicle_number || '—' }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="summary-card total-card">
+      <mat-card-content>
+        <div class="summary-icon"><mat-icon>payments</mat-icon></div>
+        <div class="summary-details">
+          <h3 class="summary-label">Annual fee</h3>
+          <p class="summary-value">{{ assignment.annual_fee ? ('₹' + assignment.annual_fee) : '—' }}</p>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <section class="tab-section" *ngIf="assignment">
+    <div class="tab-section-header">
+      <div class="section-icon"><mat-icon>directions_bus</mat-icon></div>
+      <div class="section-title">
+        <h3>Transport Assignment</h3>
+        <p>Route, stops, and driver details</p>
+      </div>
+      <span class="status-chip" [ngClass]="assignment.status === 'Inactive' ? 'danger' : 'success'">
+        {{ assignment.status || 'Active' }}
+      </span>
+    </div>
+    <div class="tab-section-body">
+      <div class="detail-grid">
+        <div class="detail-item">
+          <span class="detail-label">Pickup</span>
+          <div class="detail-value">{{ assignment.pickup_stop_name || assignment.stop_name || '—' }}</div>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Drop</span>
+          <div class="detail-value">{{ assignment.drop_stop_name || '—' }}</div>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Pickup time</span>
+          <div class="detail-value">{{ assignment.pickup_time || '—' }}</div>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Drop time</span>
+          <div class="detail-value">{{ assignment.drop_time || '—' }}</div>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Driver</span>
+          <div class="detail-value">{{ assignment.driver_name || '—' }}</div>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Driver phone</span>
+          <div class="detail-value">{{ assignment.driver_phone || '—' }}</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab-section">
+    <div class="tab-section-header">
+      <div class="section-icon"><mat-icon>my_location</mat-icon></div>
+      <div class="section-title">
+        <h3>Live Bus</h3>
+        <p>Current trip status and location</p>
+      </div>
+    </div>
+    <div class="tab-section-body">
+      <div class="detail-grid" *ngIf="tracking; else noTracking">
+        <div class="detail-item">
+          <span class="detail-label">Status</span>
+          <div class="detail-value">{{ trackingValue('status') }}</div>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Speed</span>
+          <div class="detail-value">{{ trackingValue('current_speed') }} km/h</div>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Next stop</span>
+          <div class="detail-value">{{ trackingValue('next_stop') !== '—' ? trackingValue('next_stop') : trackingValue('current_stop') }}</div>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Latitude</span>
+          <div class="detail-value">{{ trackingValue('current_latitude') }}</div>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">Longitude</span>
+          <div class="detail-value">{{ trackingValue('current_longitude') }}</div>
+        </div>
+      </div>
+      <ng-template #noTracking>
+        <div class="tab-empty">
+          <mat-icon>directions_bus</mat-icon>
+          <p>Live bus tracking is not available right now.</p>
+        </div>
+      </ng-template>
+    </div>
+  </section>
+
+  <div class="tab-empty" *ngIf="!assignment">
+    <mat-icon>directions_bus</mat-icon>
+    <p>No transport assignment found for this student.</p>
+  </div>
+</div>

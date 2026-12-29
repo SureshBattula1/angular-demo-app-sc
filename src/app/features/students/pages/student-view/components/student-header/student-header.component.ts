@@ -42,9 +42,14 @@ export class StudentHeaderComponent implements OnInit, OnChanges {
   @Input() student!: Student;
   @Input() showProfilePicture = false;
   @Input() profilePictureUrl = '';
-  @Input() activeMenu: 'info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'library' = 'info';
+  @Input() activeMenu: 'info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'transport' | 'library' = 'info';
+  @Input() visibleMenus: ('info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'transport' | 'library')[] = ['info', 'attendance', 'leaves', 'exams', 'fees', 'transport', 'library'];
 
-  @Output() menuClick = new EventEmitter<'info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'library'>();
+  showMenu(menu: 'info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'transport' | 'library'): boolean {
+    return this.visibleMenus.includes(menu);
+  }
+
+  @Output() menuClick = new EventEmitter<'info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'transport' | 'library'>();
   @Output() imageLoad = new EventEmitter<void>();
   @Output() imageError = new EventEmitter<void>();
 
@@ -199,7 +204,7 @@ export class StudentHeaderComponent implements OnInit, OnChanges {
     return statusColors[status] || 'status-default';
   }
 
-  onMenuClick(menu: 'info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'library'): void {
+  onMenuClick(menu: 'info' | 'attendance' | 'leaves' | 'exams' | 'fees' | 'transport' | 'library'): void {
     this.menuClick.emit(menu);
   }
 

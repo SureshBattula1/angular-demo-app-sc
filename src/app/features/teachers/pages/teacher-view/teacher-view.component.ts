@@ -6,6 +6,7 @@ import { MaterialModule } from '../../../../shared/modules/material/material.mod
 import { TeacherService } from '../../services/teacher.service';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { PermissionService } from '../../../../core/services/permission.service';
+import { ProfileVisibilityService } from '../../../../core/services/profile-visibility.service';
 import { Teacher } from '../../../../core/models/teacher.model';
 import { AttendanceService } from '../../../attendance/services/attendance.service';
 import { LeaveService } from '../../../leaves/services/leave.service';
@@ -79,6 +80,7 @@ export class TeacherViewComponent implements OnInit, OnDestroy {
   // Permission checks
   hasEditPermission = false;
   hasDeletePermission = false;
+  showHrTabs = true;
 
   constructor(
     private route: ActivatedRoute,
@@ -87,7 +89,8 @@ export class TeacherViewComponent implements OnInit, OnDestroy {
     private attendanceService: AttendanceService,
     private leaveService: LeaveService,
     private errorHandler: ErrorHandlerService,
-    private permissionService: PermissionService
+    private permissionService: PermissionService,
+    private visibility: ProfileVisibilityService
   ) {
     // Initialize date filters to current month
     const now = new Date();
@@ -121,6 +124,10 @@ export class TeacherViewComponent implements OnInit, OnDestroy {
    * Only load data when user clicks on a menu item for the first time
    */
   onMenuClick(menu: 'info' | 'attendance' | 'leaves'): void {
+    if ((menu === 'attendance' || menu === 'leaves') && !this.showHrTabs) {
+      this.activeMenu = 'info';
+      return;
+    }
     this.activeMenu = menu;
     
     // Lazy load data only if not already loaded
@@ -149,7 +156,15 @@ export class TeacherViewComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: (response) => {
         if (response.success && response.data) {
+          if (!this.visibility.canOpenTeacherProfile(response.data.user_id)) {
+            this.router.navigate(['/dashboard'], { queryParams: { error: 'permission_denied' } });
+            return;
+          }
           this.teacher = response.data;
+          const ownTeacher = this.visibility.isOwnTeacher(response.data.user_id);
+          this.showHrTabs = this.visibility.canSeeTeacherHrTabs(ownTeacher);
+          this.hasEditPermission = this.permissionService.hasPermission('teachers.edit')
+            && (this.visibility.role() !== 'teacher' || ownTeacher);
           
           // Initialize profile picture (normalize relative storage paths to absolute URLs)
           const imageCandidate =

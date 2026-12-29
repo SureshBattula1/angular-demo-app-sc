@@ -10,13 +10,21 @@ export class MediaUrlService {
   /**
    * Resolve a stored path or partial URL to a browser-loadable absolute URL.
    */
-  resolve(path: string | null | undefined): string {
+  resolve(path: string | number | null | undefined): string {
     if (path == null) {
       return '';
     }
 
-    const raw = path.trim();
-    if (!raw || raw.toLowerCase() === 'null') {
+    const raw = String(path).trim();
+    const lowered = raw.toLowerCase();
+    if (
+      !raw ||
+      lowered === 'null' ||
+      lowered === 'undefined' ||
+      lowered === 'false' ||
+      lowered === 'nan' ||
+      /^\d+$/.test(raw)
+    ) {
       return '';
     }
 

@@ -10,6 +10,7 @@ import { ErrorHandlerService } from '../../../../core/services/error-handler.ser
 import { Teacher } from '../../../../core/models/teacher.model';
 import { UniversalAttachmentsComponent } from '../../../../shared/components/universal-attachments/universal-attachments.component';
 import { FileUploadService } from '../../../../core/services/file-upload.service';
+import { ProfileVisibilityService } from '../../../../core/services/profile-visibility.service';
 import { environment } from '../../../../../environments/environment';
 
 @Component({
@@ -154,7 +155,8 @@ export class TeacherFormComponent implements OnInit {
     private router: Router,
     private route: ActivatedRoute,
     private errorHandler: ErrorHandlerService,
-    private fileUploadService: FileUploadService
+    private fileUploadService: FileUploadService,
+    private visibility: ProfileVisibilityService
   ) {}
 
   ngOnInit(): void {
@@ -391,6 +393,11 @@ export class TeacherFormComponent implements OnInit {
     this.teacherService.getTeacher(id).subscribe({
       next: (response: any) => {
         if (response.success && response.data) {
+          if (this.visibility.role() === 'teacher' && !this.visibility.isOwnTeacher(response.data.user_id)) {
+            this.errorHandler.showError('You can only edit your own teacher profile');
+            this.router.navigate(['/teachers/view', id]);
+            return;
+          }
           this.currentTeacher = response.data;
           const teacher = response.data;
           

@@ -3,16 +3,40 @@ import { CommonModule } from '@angular/common';
 import { MaterialModule } from '../../../../../../shared/modules/material/material.module';
 import { Student } from '../../../../../../core/models/student.model';
 import { UniversalAttachmentsComponent } from '../../../../../../shared/components/universal-attachments/universal-attachments.component';
+import { SensitiveValueComponent } from '../../../../../../shared/components/sensitive-value/sensitive-value.component';
+import { ProfileVisibilityService } from '../../../../../../core/services/profile-visibility.service';
 
 @Component({
   selector: 'app-student-info',
   standalone: true,
-  imports: [CommonModule, MaterialModule, UniversalAttachmentsComponent],
+  imports: [CommonModule, MaterialModule, UniversalAttachmentsComponent, SensitiveValueComponent],
   templateUrl: './student-info.component.html',
   styleUrls: ['./student-info.component.scss']
 })
 export class StudentInfoComponent {
   @Input() student?: Student;
+
+  constructor(private visibility: ProfileVisibilityService) {}
+
+  get ownStudent(): boolean {
+    return this.visibility.isOwnStudent(this.student?.user_id);
+  }
+
+  get canSeeIncome(): boolean {
+    return this.visibility.canSeeStudentIncome();
+  }
+
+  get canSeeIdentity(): boolean {
+    return this.visibility.canSeeStudentIdentity(this.ownStudent);
+  }
+
+  get canSeeRemarks(): boolean {
+    return this.visibility.canSeeStudentRemarks();
+  }
+
+  get isAdmin(): boolean {
+    return this.visibility.isAdmin();
+  }
 
   getFullName(): string {
     if (!this.student) return '';

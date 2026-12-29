@@ -179,6 +179,7 @@
       <span>Student Info</span>
     </button>
     <button
+      *ngIf="showMenu('attendance')"
       mat-button
       class="toolbar-menu-item"
       [class.active]="activeMenu === 'attendance'"
@@ -187,6 +188,7 @@
       <span>Attendance</span>
     </button>
     <button
+      *ngIf="showMenu('leaves')"
       mat-button
       class="toolbar-menu-item"
       [class.active]="activeMenu === 'leaves'"
@@ -195,6 +197,7 @@
       <span>Leaves</span>
     </button>
     <button
+      *ngIf="showMenu('exams')"
       mat-button
       class="toolbar-menu-item"
       [class.active]="activeMenu === 'exams'"
@@ -203,6 +206,7 @@
       <span>Exams</span>
     </button>
     <button
+      *ngIf="showMenu('fees')"
       mat-button
       class="toolbar-menu-item"
       [class.active]="activeMenu === 'fees'"
@@ -211,6 +215,16 @@
       <span>Fees</span>
     </button>
     <button
+      *ngIf="showMenu('transport')"
+      mat-button
+      class="toolbar-menu-item"
+      [class.active]="activeMenu === 'transport'"
+      (click)="onMenuClick('transport')">
+      <mat-icon>directions_bus</mat-icon>
+      <span>Transport</span>
+    </button>
+    <button
+      *ngIf="showMenu('library')"
       mat-button
       class="toolbar-menu-item"
       [class.active]="activeMenu === 'library'"
