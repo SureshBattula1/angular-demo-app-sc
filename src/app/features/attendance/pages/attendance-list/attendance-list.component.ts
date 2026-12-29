@@ -71,6 +71,7 @@ export class AttendanceListComponent implements OnInit {
   sections: any[] = [];
   private selectedBranchIdForStudentSearch: string | number | null = null;
   selectedBranch: string | number | null = null;
+  private departmentsLoaded = false;
 
   // Date range filters for dashboard
   selectedPeriod = new FormControl('today');
@@ -257,6 +258,7 @@ export class AttendanceListComponent implements OnInit {
       } else if (tabType === 'teacher') {
         this.activeTab = 'teacher';
         this.loadedTabs.add('teacher');
+        this.loadDepartments();
       } else if (tabType === 'student') {
         this.activeTab = 'student';
         this.loadedTabs.add('student');
@@ -268,7 +270,6 @@ export class AttendanceListComponent implements OnInit {
 
     // Load filter options (grades load after branches resolve — see loadBranches)
     this.loadBranches();
-    this.loadDepartments();
 
     // Only load data for the active tab (lazy loading)
     this.loadActiveTabData();
@@ -313,6 +314,9 @@ export class AttendanceListComponent implements OnInit {
 
     // Mark tab as loaded for lazy loading
     this.loadedTabs.add(tab);
+    if (tab === 'teacher') {
+      this.loadDepartments();
+    }
 
     // Update URL query params
     this.router.navigate([], {
@@ -851,6 +855,10 @@ export class AttendanceListComponent implements OnInit {
    * Load departments dynamically for teacher advanced search filter
    */
   loadDepartments(): void {
+    if (this.departmentsLoaded) {
+      return;
+    }
+    this.departmentsLoaded = true;
     this.departmentService.getDepartments({ is_active: true }).subscribe({
       next: (response) => {
         if (response.success && response.data) {
@@ -866,6 +874,7 @@ export class AttendanceListComponent implements OnInit {
         }
       },
       error: () => {
+        this.departmentsLoaded = false;
       }
     });
   }

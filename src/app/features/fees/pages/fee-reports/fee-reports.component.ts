@@ -1,11 +1,11 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { skip } from 'rxjs/operators';
 import { MaterialModule } from '../../../../shared/modules/material/material.module';
 import { DataTableComponent } from '../../../../shared/components/data-table/data-table.component';
-import { TableConfig } from '../../../../shared/components/data-table/data-table.interface';
+import { PaginationEvent, SearchEvent, TableConfig } from '../../../../shared/components/data-table/data-table.interface';
+import { AdvancedSearchConfig } from '../../../../shared/components/advanced-search-sidebar/search-field.interface';
 import { FeeService } from '../../services/fee.service';
 import { FeeTypeService } from '../../services/fee-type.service';
 import { BranchService } from '../../../branches/services/branch.service';
@@ -18,8 +18,6 @@ import { toLocalDateParam } from '../../../../core/utils/local-date.util';
 import { ErrorHandlerService } from '../../../../core/services/error-handler.service';
 import { ExportService } from '../../../../shared/services/export.service';
 import { IndianCurrencyPipe } from '../../../../shared/pipes/indian-currency.pipe';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 
 type FeeReportTab = 'dues' | 'collection' | 'overdue' | 'aging-analysis';
@@ -29,13 +27,9 @@ type FeeReportTab = 'dues' | 'collection' | 'overdue' | 'aging-analysis';
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
-    ReactiveFormsModule,
     MaterialModule,
     DataTableComponent,
     IndianCurrencyPipe,
-    MatDatepickerModule,
-    MatNativeDateModule,
     MatButtonToggleModule
   ],
   templateUrl: './fee-reports.component.html',
@@ -45,31 +39,39 @@ export class FeeReportsComponent implements OnInit, OnDestroy {
   loading = false;
   activeReport: FeeReportTab = 'dues';
   branches: any[] = [];
-  grades: { value: string; label: string }[] = [];
-  sections: { value: string; label: string }[] = [];
-  feeTypes: string[] = [];
   showBranchSelector = false;
   selectedBranch: string | number | '' = '';
   selectedGrade = '';
-  selectedSection = '';
-  selectedFeeType = '';
-  selectedStatus = '';
-  fromDateControl = new FormControl<Date | null>(null);
-  toDateControl = new FormControl<Date | null>(null);
   rows: any[] = [];
   summary: Record<string, unknown> = {};
   agingBuckets: { key: string; count: number; amount: number }[] = [];
   private academicYearSub?: Subscription;
+  private allRows: any[] = [];
+  private appliedFilters: Record<string, unknown> = {};
+  private searchQuery = '';
+  private pageIndex = 0;
+  private pageSize = 25;
 
   tableConfig: TableConfig = {
     columns: [],
     pagination: true,
     searchable: true,
+    advancedSearch: true,
     exportable: true,
     showAddButton: false,
     responsive: true,
+    serverSide: true,
+    totalCount: 0,
     defaultPageSize: 25,
     pageSizeOptions: [10, 25, 50, 100]
+  };
+
+  advancedSearchConfig: AdvancedSearchConfig = {
+    title: 'Advanced Fee Report Search',
+    width: '500px',
+    showReset: true,
+    showSaveSearch: false,
+    fields: []
   };
 
   constructor(
@@ -99,6 +101,7 @@ export class FeeReportsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.applyTableColumns();
+    this.applySearchFields();
     this.loadBranches();
     this.loadFeeTypes();
     this.academicYearSub = this.academicYearContext.selectedYearId$.pipe(skip(1)).subscribe(() => this.loadReport());
@@ -110,47 +113,60 @@ export class FeeReportsComponent implements OnInit, OnDestroy {
 
   selectReport(tab: FeeReportTab): void {
     this.activeReport = tab;
+    this.pageIndex = 0;
     this.applyTableColumns();
+    this.applySearchFields();
     this.loadReport();
   }
 
-  onBranchChange(): void {
+  onAdvancedSearchChange(event: SearchEvent): void {
+    const nextFilters = this.normalizeFilters(event.filters || {});
+    const sameFilters = JSON.stringify(nextFilters) === JSON.stringify(this.appliedFilters);
+    this.searchQuery = (event.query || '').trim();
+    this.pageIndex = 0;
+    if (sameFilters) {
+      this.publishRows();
+      return;
+    }
+    this.appliedFilters = nextFilters;
+    this.selectedBranch = (nextFilters['branch_id'] as string | number | undefined) ?? this.selectedBranch;
+    this.selectedGrade = String(nextFilters['grade'] || '');
+    this.loadReport();
+  }
+
+  onSearchFieldChanged(event: { field: string; value: any }): void {
+    if (event.field === 'branch_id') {
+      this.selectedBranch = event.value || (this.showBranchSelector ? '' : this.selectedBranch);
+      this.selectedGrade = '';
+      this.loadGrades();
+      this.loadSections();
+      this.loadFeeTypes();
+    }
+
+    if (event.field === 'grade') {
+      this.selectedGrade = event.value ? String(event.value) : '';
+      this.loadSections();
+    }
+  }
+
+  onSearchReset(): void {
+    this.appliedFilters = {};
+    this.searchQuery = '';
     this.selectedGrade = '';
-    this.selectedSection = '';
-    this.loadGrades();
-    this.loadSections();
-    this.loadFeeTypes();
-    this.loadReport();
-  }
-
-  onGradeChange(): void {
-    this.selectedSection = '';
-    this.loadSections();
-    this.loadReport();
-  }
-
-  onFilterChange(): void {
-    this.loadReport();
-  }
-
-  onDateRangeChange(): void {
-    this.loadReport();
-  }
-
-  resetFilters(): void {
-    this.selectedGrade = '';
-    this.selectedSection = '';
-    this.selectedFeeType = '';
-    this.selectedStatus = '';
-    this.fromDateControl.setValue(null);
-    this.toDateControl.setValue(null);
     if (this.showBranchSelector) {
       this.selectedBranch = '';
     }
+    this.pageIndex = 0;
     this.loadGrades();
     this.loadSections();
     this.loadFeeTypes();
     this.loadReport();
+  }
+
+  onPaginationChange(event: PaginationEvent): void {
+    this.pageIndex = event.page;
+    this.pageSize = event.pageSize;
+    this.publishRows();
   }
 
   loadBranches(): void {
@@ -170,13 +186,17 @@ export class FeeReportsComponent implements OnInit, OnDestroy {
         const payload = response?.data || {};
         this.summary = payload.summary || {};
         this.agingBuckets = this.readAgingBuckets(payload);
-        this.rows = this.flattenRows(payload);
+        this.allRows = this.flattenRows(payload);
+        this.pageIndex = 0;
+        this.publishRows();
         this.loading = false;
       },
       error: (error) => {
+        this.allRows = [];
         this.rows = [];
         this.summary = {};
         this.agingBuckets = [];
+        this.tableConfig = { ...this.tableConfig, totalCount: 0 };
         this.errorHandler.showError(error);
         this.loading = false;
       }
@@ -212,24 +232,100 @@ export class FeeReportsComponent implements OnInit, OnDestroy {
           this.selectedBranch = locked as string | number;
         }
       }
+      this.applySearchFields();
       this.loadGrades();
       this.loadSections();
       this.loadReport();
     });
   }
 
+  private applySearchFields(): void {
+    const fields: AdvancedSearchConfig['fields'] = [];
+    if (this.showBranchSelector) {
+      fields.push({
+        key: 'branch_id',
+        label: 'Branch',
+        type: 'select',
+        icon: 'business',
+        options: this.branches.map((branch: { id: string | number; name: string }) => ({
+          value: branch.id,
+          label: branch.name
+        }))
+      });
+    }
+    fields.push(
+      {
+        key: 'grade',
+        label: 'Class / Grade',
+        type: 'select',
+        icon: 'school',
+        options: [],
+        dependsOn: this.showBranchSelector ? 'branch_id' : undefined
+      },
+      {
+        key: 'section',
+        label: 'Section',
+        type: 'select',
+        icon: 'class',
+        options: [],
+        dependsOn: 'grade'
+      },
+      {
+        key: 'fee_type',
+        label: 'Fee Type',
+        type: 'select',
+        icon: 'category',
+        options: []
+      }
+    );
+    if (this.activeReport !== 'collection') {
+      fields.push({
+        key: 'status',
+        label: 'Status',
+        type: 'select',
+        icon: 'info',
+        options: [
+          { value: 'Pending', label: 'Pending' },
+          { value: 'PartiallyPaid', label: 'Partially Paid' },
+          { value: 'Overdue', label: 'Overdue' },
+          { value: 'Paid', label: 'Paid' }
+        ]
+      });
+    }
+    fields.push(
+      {
+        key: 'from_date',
+        label: this.activeReport === 'collection' ? 'From Date' : 'Due From',
+        type: 'date',
+        icon: 'event'
+      },
+      {
+        key: 'to_date',
+        label: this.activeReport === 'collection' ? 'To Date' : 'Due To',
+        type: 'date',
+        icon: 'event'
+      }
+    );
+    this.advancedSearchConfig = {
+      ...this.advancedSearchConfig,
+      fields
+    };
+    this.loadGrades();
+    this.loadSections();
+    this.loadFeeTypes();
+  }
+
   private loadGrades(): void {
     const params = this.selectedBranch ? { branch_id: this.selectedBranch } : undefined;
     this.gradeService.getGrades(params).subscribe({
       next: (response) => {
-        this.grades = (response.data || []).map((grade: any) => ({
+        const options = (response.data || []).map((grade: any) => ({
           value: String(grade.value ?? grade.grade ?? grade.level ?? ''),
           label: grade.label ?? grade.name ?? `Grade ${grade.value ?? grade.grade ?? ''}`
         })).filter(grade => grade.value);
+        this.setFieldOptions('grade', options);
       },
-      error: () => {
-        this.grades = [];
-      }
+      error: () => this.setFieldOptions('grade', [])
     });
   }
 
@@ -245,11 +341,9 @@ export class FeeReportsComponent implements OnInit, OnDestroy {
       next: (response: any) => {
         const rows = Array.isArray(response.data) ? response.data : (response.data?.data || []);
         const names = Array.from(new Set(rows.map((section: any) => section.name).filter(Boolean)));
-        this.sections = names.map(name => ({ value: String(name), label: `Section ${name}` }));
+        this.setFieldOptions('section', names.map(name => ({ value: String(name), label: `Section ${name}` })));
       },
-      error: () => {
-        this.sections = [];
-      }
+      error: () => this.setFieldOptions('section', [])
     });
   }
 
@@ -261,38 +355,50 @@ export class FeeReportsComponent implements OnInit, OnDestroy {
     this.feeTypeService.getFeeTypes(params).subscribe({
       next: (response: any) => {
         const rows = Array.isArray(response.data) ? response.data : (response.data?.data || []);
-        this.feeTypes = Array.from(new Set(rows.map((feeType: any) => feeType.name).filter(Boolean)));
+        const names = Array.from(new Set(rows.map((feeType: any) => feeType.name).filter(Boolean)));
+        this.setFieldOptions('fee_type', names.map(name => ({ value: String(name), label: String(name) })));
       },
-      error: () => {
-        this.feeTypes = [];
-      }
+      error: () => this.setFieldOptions('fee_type', [])
     });
   }
 
+  private setFieldOptions(key: string, options: { value: string; label: string }[]): void {
+    const field = this.advancedSearchConfig.fields.find(item => item.key === key);
+    if (field) {
+      field.options = options;
+    }
+  }
+
+  private normalizeFilters(filters: Record<string, unknown>): Record<string, unknown> {
+    const next: Record<string, unknown> = {};
+    Object.keys(filters || {}).forEach(key => {
+      const value = filters[key];
+      if (value !== null && value !== undefined && value !== '') {
+        next[key] = value;
+      }
+    });
+    return next;
+  }
+
   private reportFilters(): Record<string, unknown> {
-    const filters: Record<string, unknown> = {};
+    const filters: Record<string, unknown> = { ...this.appliedFilters };
     if (this.selectedBranch !== null && this.selectedBranch !== undefined && this.selectedBranch !== '') {
       filters['branch_id'] = this.selectedBranch;
     }
-    if (this.selectedGrade) {
-      filters['grade'] = this.selectedGrade;
+    if (this.activeReport === 'collection') {
+      delete filters['status'];
     }
-    if (this.selectedSection) {
-      filters['section'] = this.selectedSection;
-    }
-    if (this.selectedFeeType) {
-      filters['fee_type'] = this.selectedFeeType;
-    }
-    if (this.selectedStatus && this.activeReport !== 'collection') {
-      filters['status'] = this.selectedStatus;
-    }
-    const fromDate = toLocalDateParam(this.fromDateControl.value);
-    const toDate = toLocalDateParam(this.toDateControl.value);
+    const fromDate = toLocalDateParam(filters['from_date'] as string | Date | null | undefined);
+    const toDate = toLocalDateParam(filters['to_date'] as string | Date | null | undefined);
     if (fromDate) {
       filters['from_date'] = fromDate;
+    } else {
+      delete filters['from_date'];
     }
     if (toDate) {
       filters['to_date'] = toDate;
+    } else {
+      delete filters['to_date'];
     }
     const academicYearId = this.academicYearContext.effectiveYearId();
     if (academicYearId != null) {
@@ -303,6 +409,21 @@ export class FeeReportsComponent implements OnInit, OnDestroy {
       filters['academic_year'] = academicYearName;
     }
     return filters;
+  }
+
+  private publishRows(): void {
+    const query = this.searchQuery.toLowerCase();
+    const filtered = query
+      ? this.allRows.filter(row => this.rowMatchesSearch(row, query))
+      : this.allRows;
+    const start = this.pageIndex * this.pageSize;
+    this.rows = filtered.slice(start, start + this.pageSize);
+    this.tableConfig = { ...this.tableConfig, totalCount: filtered.length };
+  }
+
+  private rowMatchesSearch(row: any, query: string): boolean {
+    return ['student_name', 'fee_type', 'current_grade', 'section', 'status', 'payment_status', 'aging_bucket']
+      .some(key => String(row?.[key] ?? '').toLowerCase().includes(query));
   }
 
   private applyTableColumns(): void {

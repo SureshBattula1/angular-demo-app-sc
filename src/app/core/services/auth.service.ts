@@ -169,7 +169,7 @@ export class AuthService {
             this.permissionService.setOperatingBranch(
               response.user.role === 'SuperAdmin' ? 'all' : (response.user.branch_id ?? null)
             );
-            this.permissionService.loadUserPermissions(response.user.id).subscribe();
+            this.permissionService.loadUserPermissions(response.user.id, undefined, true).subscribe();
             this.permissionService.loadModules().subscribe();
             this.branchService.getAccessibleBranches().subscribe();
             this.academicYearContext.bootstrapAfterLogin();
@@ -344,7 +344,7 @@ export class AuthService {
           this.isAuthenticated.set(true);
           const user = response.data;
           if (user.id) {
-            this.permissionService.loadUserPermissions(user.id).subscribe();
+            this.permissionService.loadUserPermissions(user.id, undefined, true).subscribe();
             this.permissionService.loadModules().subscribe();
             this.branchService.getAccessibleBranches().subscribe();
           }

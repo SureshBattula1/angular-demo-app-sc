@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { Observable, BehaviorSubject, tap, shareReplay, finalize } from 'rxjs';
+import { Observable, BehaviorSubject, of, tap, shareReplay, finalize } from 'rxjs';
 import { ApiService, ApiResponse } from './api.service';
 import { isUnusedSchoolModule } from '../config/unused-school-modules';
 
@@ -49,6 +49,10 @@ export class PermissionService {
   
   // BehaviorSubject for backward compatibility
   private permissionsInflight = new Map<string, Observable<ApiResponse>>();
+  private lastPermissionsResponse: ApiResponse | null = null;
+  private permissionsLoadedAt = 0;
+  private permissionsLoadedKey = '';
+  private readonly permissionsTtlMs = 30000;
   private permissionsSubject = new BehaviorSubject<string[]>([]);
   public permissions$ = this.permissionsSubject.asObservable();
 
@@ -59,7 +63,7 @@ export class PermissionService {
   /**
    * Load user permissions from API
    */
-  loadUserPermissions(userId: string | number, branchId?: number | string | 'all' | null): Observable<ApiResponse> {
+  loadUserPermissions(userId: string | number, branchId?: number | string | 'all' | null, force = false): Observable<ApiResponse> {
     const operatingBranch = branchId ?? this.operatingBranchId();
     const params = operatingBranch && operatingBranch !== 'all'
       ? { branch_id: operatingBranch }
@@ -71,6 +75,10 @@ export class PermissionService {
     const existing = this.permissionsInflight.get(inflightKey);
     if (existing) {
       return existing;
+    }
+
+    if (!force && this.hasFreshPermissions(inflightKey) && this.lastPermissionsResponse) {
+      return of(this.lastPermissionsResponse);
     }
 
     const request = this.apiService.get(`/permissions/user/${userId}/permissions`, params).pipe(
@@ -90,6 +98,9 @@ export class PermissionService {
             if (data.enabled_permissions && typeof data.enabled_permissions === 'object') {
               this.applyEnabledPermissions(data.enabled_permissions);
             }
+            this.lastPermissionsResponse = response;
+            this.permissionsLoadedAt = Date.now();
+            this.permissionsLoadedKey = inflightKey;
           }
         },
         error: () => {
@@ -287,6 +298,10 @@ export class PermissionService {
     this.enabledPermissions.set({});
     this.operatingBranchId.set(null);
     this.permissionsSubject.next([]);
+    this.permissionsInflight.clear();
+    this.lastPermissionsResponse = null;
+    this.permissionsLoadedAt = 0;
+    this.permissionsLoadedKey = '';
     localStorage.removeItem(this.PERMISSIONS_KEY);
     localStorage.removeItem(this.MODULES_KEY);
     localStorage.removeItem(this.FEATURES_KEY);
@@ -380,6 +395,13 @@ export class PermissionService {
     return this.loadUserPermissions(userId);
   }
 
+  private hasFreshPermissions(cacheKey: string): boolean {
+    return this.permissionsLoadedKey === cacheKey
+      && this.permissionsLoadedAt > 0
+      && (Date.now() - this.permissionsLoadedAt) < this.permissionsTtlMs
+      && this.userPermissions().length > 0;
+  }
+
   /**
    * Reload campus flags after the user picks a campus so action buttons follow that campus.
    * All Branches keeps the union of enabled flags.
@@ -387,7 +409,7 @@ export class PermissionService {
   applyCampusSelection(userId: string | number, branchId: number | string | 'all' | null): Observable<ApiResponse> {
     const operating = branchId && branchId !== 'all' ? branchId : 'all';
     this.setOperatingBranch(operating);
-    return this.loadUserPermissions(userId, operating);
+    return this.loadUserPermissions(userId, operating, true);
   }
 }
 
