@@ -23,40 +23,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Optional lint/test steps
-      # - name: Lint (ESLint)
-      #   run: npm run lint
-      # - name: Lint (Stylelint)
-      #   run: npm run lint:css
-      # - name: Unit tests
-      #   run: npx ng test --watch=false --browsers=ChromeHeadless
-
       - name: Build
-        run: npm run build
+        run: npm run build -- --configuration production
 
-      - name: Deploy to EC2
-        env:
-          PRIVATE_KEY: ${{ secrets.EC2_SSH_KEY }}
-          HOST: ${{ secrets.EC2_HOST }}
-          USER: ${{ secrets.EC2_USER }}
+      - name: Validate production artifact
         run: |
-          echo "$PRIVATE_KEY" > private_key.pem
-          chmod 600 private_key.pem
-          # Backup current deployment (with sudo)
-          ssh -o StrictHostKeyChecking=no -i private_key.pem $USER@$HOST "sudo rm -rf /var/www/ui-app-backup && sudo cp -r /var/www/ui-app /var/www/ui-app-backup || true"
-          # Deploy new build (correct dist folder)
-          rsync -avz -e "ssh -o StrictHostKeyChecking=no -i private_key.pem" dist/ui-app/ $USER@$HOST:/var/www/ui-app
-          # Restart Nginx
-          ssh -o StrictHostKeyChecking=no -i private_key.pem $USER@$HOST "sudo systemctl restart nginx"
-
-      - name: Rollback if failed
-        if: failure()
-        env:
-          PRIVATE_KEY: ${{ secrets.EC2_SSH_KEY }}
-          HOST: ${{ secrets.EC2_HOST }}
-          USER: ${{ secrets.EC2_USER }}
-        run: |
-          echo "$PRIVATE_KEY" > private_key.pem
-          chmod 600 private_key.pem
-          rsync -avz -e "ssh -o StrictHostKeyChecking=no -i private_key.pem" /var/www/ui-app-backup/ $USER@$HOST:/var/www/ui-app
-          ssh -o StrictHostKeyChecking=no -i private_key.pem $USER@$HOST "sudo systemctl restart nginx"
+          test -f dist/ui-app/browser/index.html
+          grep -R -q "https://api.edu.bigbridz.com/api" dist/ui-app/browser

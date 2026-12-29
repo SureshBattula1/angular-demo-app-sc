@@ -40,3 +40,7 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Local AWS CI/CD inspection backups
+.aws-cicd-backup/
+

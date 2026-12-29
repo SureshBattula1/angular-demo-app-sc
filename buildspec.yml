@@ -1,0 +1,38 @@
+version: 0.2
+
+env:
+  variables:
+    NODE_OPTIONS: --max_old_space_size=4096
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+    commands:
+      - echo "Installing frontend dependencies"
+      - node -v
+      - npm -v
+      - npm ci
+  build:
+    commands:
+      - echo "Building Angular production bundle"
+      - npm run build -- --configuration production
+  post_build:
+    commands:
+      - echo "Validating compiled production files"
+      - test -f dist/ui-app/browser/index.html
+      - test -n "$(ls dist/ui-app/browser/main-*.js 2>/dev/null)"
+      - grep -R -q "https://api.edu.bigbridz.com/api" dist/ui-app/browser
+      - echo "Production API URL verified"
+
+artifacts:
+  base-directory: dist/ui-app/browser
+  files:
+    - "**/*"
+  discard-paths: no
+
+cache:
+  paths:
+    - node_modules/**/*
+    - .angular/cache/**/*
+
